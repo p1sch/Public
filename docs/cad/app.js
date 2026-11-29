@@ -11,6 +11,9 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
   del(k) { try { localStorage.removeItem(k); } catch (e) { /* egal */ } },
 };
+// In der Android-App „Holz-CAD“ stellt das Handy diese Brücke bereit (Speichern, Teilen, Drucken, Sprache)
+const APP = window.HolzCAD || null;
+const blobB64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(b); });
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1201,6 +1204,7 @@ async function menuAction(m) {
     case 'share': {
       const c = exportCanvas();
       c.toBlob(async b => {
+        if (APP) { APP.shareFile(safeName() + '.png', 'image/png', await blobB64(b)); return; }
         const f = new File([b], safeName() + '.png', { type: 'image/png' });
         if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: doc.name }); } catch (x) { /* abgebrochen */ } }
         else { download(b, f.name); toast('Teilen nicht möglich – Bild gespeichert'); }
@@ -1210,7 +1214,7 @@ async function menuAction(m) {
     case 'png': exportCanvas().toBlob(b => download(b, safeName() + '.png'), 'image/png'); break;
     case 'print': {
       const url = exportCanvas().toDataURL('image/png'), box = $('#print');
-      box.innerHTML = ''; const img = new Image(); img.onload = () => setTimeout(() => window.print(), 50); img.src = url; box.appendChild(img);
+      box.innerHTML = ''; const img = new Image(); img.onload = () => setTimeout(() => APP ? APP.print(doc.name) : window.print(), 50); img.src = url; box.appendChild(img);
       break;
     }
     case 'dxf': download(new Blob([toDXF()], { type: 'application/dxf' }), safeName() + '.dxf'); toast('DXF gespeichert (Einheit mm)'); break;
@@ -1221,6 +1225,7 @@ async function menuAction(m) {
   }
 }
 function download(blob, name) {
+  if (APP) { blobB64(blob).then(b => APP.saveFile(name, blob.type || '', b)); return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
@@ -1490,6 +1495,11 @@ $('#aiDlg').addEventListener('cancel', e => { if (aiAbort) { e.preventDefault();
 // Spracheingabe
 function aiStopMic() { if (aiRec) { try { aiRec.stop(); } catch (e) { /* egal */ } } }
 $('#aiMic').addEventListener('click', () => {
+  if (APP && APP.hasSpeech()) { // Spracherkennung des Handys
+    const ta = $('#aiText');
+    window.__holzcadSpeech = t => { t = String(t || '').trim(); if (t) ta.value = [ta.value.trim(), t].filter(Boolean).join(' '); aiStatus(t ? 'Weiter sprechen? Nochmal 🎤 antippen.' : ''); };
+    APP.speech(); return;
+  }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { toast('Spracheingabe hier nicht verfügbar – nutze das Mikrofon der Tastatur'); $('#aiText').focus(); return; }
   if (aiRec) { aiStopMic(); return; }
@@ -1601,7 +1611,15 @@ renderHome();
 updChips();
 const startId = location.hash.slice(1);
 if (startId && index.some(m => m.id === startId)) openDoc(startId);
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// Zurück-Taste in der App: erst Dialoge/Zeichnung schließen
+window.__holzcadBack = () => {
+  if ($('#dlg').open) { $('#dlg').close(); return true; }
+  if ($('#aiDlg').open) { if (aiAbort) aiAbort.abort(); else { aiStopMic(); $('#aiDlg').close(); } return true; }
+  if (!$('#menu').hidden) { closeMenu(); return true; }
+  if (doc && !$('#editor').hidden) { if (draft) { draft = null; refreshPanel(); redraw(); return true; } closeDoc(); return true; }
+  return false;
+};
+if (!APP && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // Für Tests
 window.__holzcad = { get doc() { return doc; }, get view() { return view; }, toDXF: () => toDXF(), setTool, numericStep, fmtLen, evalExpr };
