@@ -171,7 +171,7 @@ public class PositionDialog {
         groupPlatte.addView(rfl);
         LinearLayout rfd = row();
         eFl = num(p.isPlatte() ? (altEintrag ? Fmt.num(p.getFlaeche()) : Fmt.num(p.flaeche)) : "", "m²");
-        String vs = p.isPlatte() && p.verschnitt != null ? Fmt.num(p.verschnitt) : (altEintrag ? "0" : "10");
+        String vs = p.isPlatte() && p.verschnitt != null ? Fmt.num(p.verschnitt) : (altEintrag ? "0" : Fmt.num(Einstellungen.verschnittPlatte(act)));
         eVs = num(vs, "%");
         rfd.addView(field("oder gleich m²", eFl));
         rfd.addView(field("Verschnitt [%]", eVs));
@@ -197,6 +197,8 @@ public class PositionDialog {
         groupMaterial.addView(rm);
         LinearLayout rmv = row();
         eMatVs = num(p.isMaterial() ? Fmt.num(p.verschnitt) : "", "0");
+        if (neu && p.isMaterial() && p.verschnitt == null && Einstellungen.reserveMaterial(act) > 0)
+            eMatVs.setText(Fmt.num(Einstellungen.reserveMaterial(act)));
         rmv.addView(field("Reserve / Verschnitt [%]", eMatVs));
         groupMaterial.addView(rmv);
         groupMaterial.addView(section("Packung (optional) – z. B. Paket à 5,2 m²"));
@@ -325,7 +327,7 @@ public class PositionDialog {
         switch (t) {
             case Position.PLATTE:
                 p.laenge = a.l; p.breite = a.pb; p.hoehe = a.h;
-                if (p.verschnitt == null) p.verschnitt = 10.0;
+                if (p.verschnitt == null) p.verschnitt = 10.0; // Händlerartikel: wie bisher
                 break;
             case Position.HOLZ:
                 p.breite = a.b; p.hoehe = a.h;

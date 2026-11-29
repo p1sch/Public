@@ -109,7 +109,7 @@ public final class TeamSync {
     static void geaendert(Context c, Holzliste h) {
         if (!verknuepft(h)) return;
         setze(c, h.id, "offen", true);
-        anstossen(c);
+        if (Einstellungen.teamsAutomatisch(c)) anstossen(c);
     }
 
     /** Hochladen offener Baustellen und Postausgang im Hintergrund. */

@@ -921,6 +921,11 @@ public class RapportActivity extends Activity {
                                 Toast.LENGTH_LONG).show();
                         return;
                     }
+                    if (TeamSync.verknuepft(baustelle) && Einstellungen.teamsBerichteAutomatisch(this)) {
+                        TeamSync.ablegen(this, baustelle, rapport);
+                        Toast.makeText(this, "✓ Unterschrieben – geht automatisch ins Team „" + baustelle.teamName + "“", Toast.LENGTH_LONG).show();
+                        return;
+                    }
                     new AlertDialog.Builder(this).setTitle("✓ Unterschrieben")
                             .setMessage("PDF jetzt senden (WhatsApp, E-Mail …)?")
                             .setPositiveButton("📤 Senden", (dd, w) -> senden())

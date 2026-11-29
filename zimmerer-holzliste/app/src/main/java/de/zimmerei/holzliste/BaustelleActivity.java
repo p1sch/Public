@@ -50,7 +50,7 @@ public class BaustelleActivity extends Activity {
         sv.addView(inhalt);
         setContentView(sv);
         render();
-        if (TeamSync.verknuepft(liste)) teamAbgleich(true);
+        if (TeamSync.verknuepft(liste) && Einstellungen.teamsAutomatisch(this)) teamAbgleich(true);
         if (state == null && getIntent().getBooleanExtra(EXTRA_AW, false)) AwImport.starten(this, 0);
         else if (state == null && getIntent().getBooleanExtra(EXTRA_NEU, false)) EditorActivity.kopfdatenDialog(this, liste, this::speichern);
     }

@@ -12,6 +12,10 @@ import static de.zimmerei.holzliste.XlsxWriter.style;
 /** Erstellt aus einer Materialliste eine formatierte Excel-Arbeitsmappe. */
 public final class HolzlisteExcel {
 
+    /** Text oben rechts (Firmenname aus den Einstellungen, sonst „Erstellt mit Materialliste-App“). */
+    static String kopfText = "Erstellt mit Materialliste-App";
+
+
     private HolzlisteExcel() {}
 
     // Farbpalette (ARGB)
@@ -101,7 +105,7 @@ public final class HolzlisteExcel {
         s.set(0, C_POS, "MATERIALLISTE", base.bold().size(20).color(BRAUN));
         s.merge(0, C_POS, 0, C_ART + 2);
         s.height(0, 30);
-        s.set(0, C_GP, "Erstellt mit Materialliste-App", base.italic().size(8).color(GRAU).align("right"));
+        s.set(0, C_GP, kopfText, base.italic().size(8).color(GRAU).align("right"));
         s.merge(0, C_GP, 0, C_BEM);
 
         // --- Kopfdaten (Label links, Wert rechts daneben)

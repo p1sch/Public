@@ -176,7 +176,7 @@ final class WerkzeugAnsicht {
                     if (idx < 0) merken(act, liste, w.name);
                     geaendert.run();
                     // Neues Werkzeug: gleich das Fenster für das nächste öffnen (beenden mit „Abbrechen“)
-                    if (idx < 0) {
+                    if (idx < 0 && Einstellungen.weiterWerkzeug(act)) {
                         android.widget.Toast.makeText(act, "✓ " + w.name + " hinzugefügt – nächstes Werkzeug", android.widget.Toast.LENGTH_SHORT).show();
                         bearbeiten(act, liste, -1, geaendert);
                     }

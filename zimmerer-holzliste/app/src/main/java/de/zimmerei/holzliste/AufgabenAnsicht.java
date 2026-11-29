@@ -259,7 +259,7 @@ final class AufgabenAnsicht {
                     else { liste.aufgaben.add(einfuegenBei, a); neuBei = einfuegenBei + 1; }
                     geaendert.run();
                     // Neue Aufgabe: gleich das Fenster für die nächste Aufgabe öffnen (beenden mit „Abbrechen“)
-                    if (idx < 0) {
+                    if (idx < 0 && Einstellungen.weiterAufgaben(act)) {
                         android.widget.Toast.makeText(act, "✓ Aufgabe hinzugefügt – nächste Aufgabe", android.widget.Toast.LENGTH_SHORT).show();
                         naechste(act, liste, neuBei, a, geaendert);
                     }

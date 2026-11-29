@@ -25,9 +25,13 @@ import java.util.Locale;
 public class MainActivity extends Activity {
 
     private final List<Holzliste> listen = new ArrayList<>();
+    /** Einträge der Liste: Holzliste oder String (Zwischenüberschrift). */
+    private final List<Object> eintraege = new ArrayList<>();
     private BaseAdapter adapter;
     private TextView leer;
     private TextView stempel;
+    private TextView teamsKnopf;
+    private LinearLayout knopfZeile;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -43,65 +47,58 @@ public class MainActivity extends Activity {
         lv.setPadding(p, p, p, p);
         adapter = new Adapter();
         lv.setAdapter(adapter);
-        lv.setOnItemClickListener((parent, v, pos, id) -> oeffnen(listen.get(pos), false));
-        lv.setOnItemLongClickListener((parent, v, pos, id) -> { aktionen(listen.get(pos)); return true; });
+        lv.setOnItemClickListener((parent, v, pos, id) -> {
+            if (eintraege.get(pos) instanceof Holzliste) oeffnen((Holzliste) eintraege.get(pos), false);
+        });
+        lv.setOnItemLongClickListener((parent, v, pos, id) -> {
+            if (eintraege.get(pos) instanceof Holzliste) aktionen((Holzliste) eintraege.get(pos));
+            return true;
+        });
 
-        leer = Ui.text(this, "Noch keine Baustelle angelegt.\n\nTippe unten auf  „📄 Neue Baustelle aus PDF“ (Arbeitsanweisung)\noder auf  „＋ Neue Baustelle“.\n\nJede Baustelle hat Material, Werkzeug und Aufgaben.", 16, Ui.GRAU, false);
+        leer = Ui.text(this, "Noch keine Baustelle angelegt.\n\nTippe unten auf  „＋ Neue Baustelle“ –\nleer, aus einer Arbeitsanweisung (PDF) oder aus einem Microsoft Team.\n\nJede Baustelle hat Material, Werkzeug und Aufgaben.", 16, Ui.GRAU, false);
         leer.setGravity(Gravity.CENTER);
         leer.setPadding(Ui.dp(this, 32), 0, Ui.dp(this, 32), 0);
+
+        // Kleine Knöpfe in einer Zeile: Stunden und Teams (in den Einstellungen ein-/ausblendbar)
+        knopfZeile = new LinearLayout(this);
+        knopfZeile.setOrientation(LinearLayout.HORIZONTAL);
+        stempel = Ui.text(this, "", 15, Ui.PRIMAER, true);
+        stempel.setGravity(Gravity.CENTER);
+        stempel.setSingleLine(true);
+        stempel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        stempel.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
+        stempel.setOnClickListener(v -> startActivity(new Intent(this, ZeitActivity.class)));
+        teamsKnopf = Ui.text(this, "", 15, Ui.BLAU, true);
+        teamsKnopf.setGravity(Gravity.CENTER);
+        teamsKnopf.setSingleLine(true);
+        teamsKnopf.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
+        teamsKnopf.setBackground(Ui.rounded(Ui.WEISS, Ui.BLAU, Ui.dp(this, 10), Ui.dp(this, 2)));
+        teamsKnopf.setOnClickListener(v -> startActivity(new Intent(this, TeamsActivity.class)));
+        LinearLayout.LayoutParams lpK1 = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1);
+        LinearLayout.LayoutParams lpK2 = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1);
+        lpK2.setMarginStart(Ui.dp(this, 8));
+        knopfZeile.addView(stempel, lpK1);
+        knopfZeile.addView(teamsKnopf, lpK2);
+        LinearLayout.LayoutParams lpZ = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpZ.setMargins(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), 0);
+        root.addView(knopfZeile, lpZ);
 
         android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
         frame.addView(lv);
         frame.addView(leer, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(frame, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-        // Zeiterfassung: Leiste mit dem aktuellen Stand, antippen öffnet „⏱ Stunden“
-        stempel = Ui.text(this, "", 16, Ui.PRIMAER, true);
-        stempel.setGravity(Gravity.CENTER_VERTICAL);
-        stempel.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
-        stempel.setOnClickListener(v -> startActivity(new Intent(this, ZeitActivity.class)));
-        LinearLayout.LayoutParams lpSt = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 52));
-        lpSt.setMargins(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), 0);
-        root.addView(stempel, lpSt);
-
-        // Microsoft Teams: ein Team pro Baustelle
-        Button teams = new Button(this);
-        teams.setText("👥  Meine Teams");
-        teams.setAllCaps(false);
-        teams.setTextSize(17);
-        teams.setTypeface(Typeface.DEFAULT_BOLD);
-        teams.setTextColor(Ui.BLAU);
-        teams.setBackground(Ui.rounded(Ui.WEISS, Ui.BLAU, Ui.dp(this, 12), Ui.dp(this, 2)));
-        LinearLayout.LayoutParams lpT = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 52));
-        lpT.setMargins(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), 0);
-        teams.setOnClickListener(v -> startActivity(new Intent(this, TeamsActivity.class)));
-        root.addView(teams, lpT);
-
-        // Arbeitsanweisung ganz oben: der schnellste Weg zur fertigen Liste
-        Button aw = new Button(this);
-        aw.setText("📄  Neue Baustelle aus PDF");
-        aw.setAllCaps(false);
-        aw.setTextSize(19);
-        aw.setMaxLines(1);
-        aw.setAutoSizeTextTypeUniformWithConfiguration(12, 19, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-        aw.setTypeface(Typeface.DEFAULT_BOLD);
-        aw.setTextColor(Ui.WEISS);
-        aw.setBackground(Ui.rounded(Ui.AKZENT, 0, Ui.dp(this, 12), 0));
-        LinearLayout.LayoutParams lpAw = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 58));
-        lpAw.setMargins(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), 0);
-        aw.setOnClickListener(v -> neueListe(true));
-        root.addView(aw, lpAw);
-
+        // Ein großer Knopf – fragt dann: aus PDF, aus Team oder leer
         Button neu = new Button(this);
         neu.setText("＋  Neue Baustelle");
         neu.setAllCaps(false);
-        neu.setTextSize(17);
+        neu.setTextSize(19);
         neu.setTypeface(Typeface.DEFAULT_BOLD);
-        neu.setTextColor(Ui.PRIMAER);
-        neu.setBackground(Ui.rounded(Ui.WEISS, Ui.PRIMAER, Ui.dp(this, 12), Ui.dp(this, 2)));
+        neu.setTextColor(Ui.WEISS);
+        neu.setBackground(Ui.rounded(Ui.AKZENT, 0, Ui.dp(this, 12), 0));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 58));
         lp.setMargins(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 14));
-        neu.setOnClickListener(v -> neueListe(false));
+        neu.setOnClickListener(v -> neueBaustelleWaehlen());
         root.addView(neu, lp);
 
         setContentView(root);
@@ -113,10 +110,22 @@ public class MainActivity extends Activity {
         super.onResume();
         listen.clear();
         listen.addAll(Storage.alle(this));
+        sortieren();
+        eintraegeAufbauen();
         adapter.notifyDataSetChanged();
         leer.setVisibility(listen.isEmpty() ? View.VISIBLE : View.GONE);
-        stempelAnzeigen();
-        TeamSync.anstossen(this); // offene Änderungen und Postausgang ins Team
+        knoepfeAnzeigen();
+        if (Einstellungen.teamsAutomatisch(this)) TeamSync.anstossen(this); // offene Änderungen und Postausgang ins Team
+    }
+
+    private void knoepfeAnzeigen() {
+        boolean st = Einstellungen.startStunden(this), tm = Einstellungen.startTeams(this);
+        stempel.setVisibility(st ? View.VISIBLE : View.GONE);
+        teamsKnopf.setVisibility(tm ? View.VISIBLE : View.GONE);
+        ((LinearLayout.LayoutParams) teamsKnopf.getLayoutParams()).setMarginStart(st ? Ui.dp(this, 8) : 0);
+        knopfZeile.setVisibility(st || tm ? View.VISIBLE : View.GONE);
+        if (st) stempelAnzeigen();
+        if (tm) teamsKnopf.setText(TeamsKonto.angemeldet(this) ? "👥 Teams ✓" : "👥 Teams");
     }
 
     private void stempelAnzeigen() {
@@ -126,13 +135,84 @@ public class MainActivity extends Activity {
         long t0 = ZeitActivity.tagesStart(jetzt);
         int heute = Zeiten.summeMin(Zeiten.zeitraum(z, t0, Zeiten.plusTage(t0, 1), null), jetzt);
         int farbe = lauf == null ? Ui.PRIMAER : lauf.inPause() ? Ui.AKZENT : Ui.GRUEN;
-        stempel.setText(lauf == null ? "⏱  Stunden · heute " + Zeiten.hMin(heute) + "   ›"
-                : (lauf.inPause() ? "☕  Pause" : "●  Läuft seit " + Zeiten.uhr(lauf.start))
-                + (lauf.baustelle.isEmpty() ? "" : " · " + lauf.baustelle) + "   ›");
+        stempel.setText(lauf == null ? "⏱ " + Zeiten.hMin(heute)
+                : lauf.inPause() ? "☕ Pause" : "● seit " + Zeiten.uhr(lauf.start));
         stempel.setTextColor(farbe);
-        stempel.setSingleLine(true);
-        stempel.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        stempel.setBackground(Ui.rounded(Ui.WEISS, farbe, Ui.dp(this, 12), Ui.dp(this, 2)));
+        stempel.setBackground(Ui.rounded(Ui.WEISS, farbe, Ui.dp(this, 10), Ui.dp(this, 2)));
+    }
+
+    /** Sortierung laut Einstellungen. */
+    private void sortieren() {
+        String art = Einstellungen.sortierung(this);
+        if (Einstellungen.SORT_NAME.equals(art)) {
+            java.text.Collator c = java.text.Collator.getInstance(Locale.GERMANY);
+            listen.sort((a, b) -> c.compare(a.titel(), b.titel()));
+        } else if (Einstellungen.SORT_DATUM.equals(art)) {
+            listen.sort((a, b) -> Long.compare(datumWert(b), datumWert(a)));
+        } else {
+            listen.sort((a, b) -> Long.compare(b.geaendert, a.geaendert));
+        }
+    }
+
+    private static long datumWert(Holzliste h) {
+        try {
+            Date d = new SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).parse(h.datum == null ? "" : h.datum.trim());
+            return d == null ? 0 : d.getTime();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** Team-Baustellen zuerst (im Vordergrund), danach die Baustellen nur auf dem Handy. */
+    private void eintraegeAufbauen() {
+        eintraege.clear();
+        List<Holzliste> team = new ArrayList<>(), handy = new ArrayList<>();
+        for (Holzliste h : listen) (TeamSync.verknuepft(h) ? team : handy).add(h);
+        if (!team.isEmpty()) {
+            eintraege.add("👥  AUS MEINEN TEAMS");
+            eintraege.addAll(team);
+            if (!handy.isEmpty()) eintraege.add("📱  NUR AUF DEM HANDY");
+        }
+        eintraege.addAll(handy);
+    }
+
+    /** „＋ Neue Baustelle“: leer, aus PDF oder aus einem Microsoft Team. */
+    private void neueBaustelleWaehlen() {
+        String[][] items = {
+                {"📄", "Aus Arbeitsanweisung (PDF)", "Überschriften, Material und Werkzeug aus der PDF vorschlagen lassen"},
+                {"👥", "Aus einem Microsoft Team", "Baustelle aus dem Team laden oder für ein Team anlegen"},
+                {"✏️", "Leer anlegen", "Projekt, Kunde und Datum selbst eintragen"}};
+        BaseAdapter ad = new BaseAdapter() {
+            @Override public int getCount() { return items.length; }
+            @Override public Object getItem(int i) { return items[i]; }
+            @Override public long getItemId(int i) { return i; }
+
+            @Override
+            public View getView(int i, View convert, ViewGroup parent) {
+                LinearLayout l = new LinearLayout(MainActivity.this);
+                l.setOrientation(LinearLayout.HORIZONTAL);
+                l.setGravity(Gravity.CENTER_VERTICAL);
+                int pd = Ui.dp(MainActivity.this, 12);
+                l.setPadding(Ui.dp(MainActivity.this, 20), pd, pd, pd);
+                TextView sym = Ui.text(MainActivity.this, items[i][0], 28, Ui.PRIMAER, false);
+                sym.setGravity(Gravity.CENTER);
+                l.addView(sym, new LinearLayout.LayoutParams(Ui.dp(MainActivity.this, 48), ViewGroup.LayoutParams.WRAP_CONTENT));
+                LinearLayout t = new LinearLayout(MainActivity.this);
+                t.setOrientation(LinearLayout.VERTICAL);
+                t.setPadding(Ui.dp(MainActivity.this, 12), 0, 0, 0);
+                t.addView(Ui.text(MainActivity.this, items[i][1], 18, Ui.TEXT, true));
+                t.addView(Ui.text(MainActivity.this, items[i][2], 14, Ui.GRAU, false));
+                l.addView(t);
+                return l;
+            }
+        };
+        new AlertDialog.Builder(this).setTitle("Neue Baustelle")
+                .setAdapter(ad, (d, w) -> {
+                    if (w == 0) neueListe(true);
+                    else if (w == 1) startActivity(new Intent(this, TeamsActivity.class));
+                    else neueListe(false);
+                })
+                .setNegativeButton("Abbrechen", null).show();
     }
 
     private void neueListe(boolean ausAw) {
@@ -167,14 +247,16 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onCreateOptionsMenu(android.view.Menu menu) {
-        menu.add(0, 1, 0, "Artikellisten (Inventar / DATANORM) …");
-        menu.add(0, 2, 1, "⏱ Stunden / Zeiterfassung");
-        menu.add(0, 3, 2, "📥 Baustelle aus Datei laden (vom PC) …");
+        menu.add(0, 4, 0, "⚙️ Einstellungen");
+        menu.add(0, 1, 1, "Artikellisten (Inventar / DATANORM) …");
+        menu.add(0, 2, 2, "⏱ Stunden / Zeiterfassung");
+        menu.add(0, 3, 3, "📥 Baustelle aus Datei laden (vom PC) …");
         return true;
     }
 
     @Override
     public boolean onOptionsItemSelected(android.view.MenuItem item) {
+        if (item.getItemId() == 4) { startActivity(new Intent(this, EinstellungenActivity.class)); return true; }
         if (item.getItemId() == 1) { KatalogAuswahl.verwalten(this); return true; }
         if (item.getItemId() == 2) { startActivity(new Intent(this, ZeitActivity.class)); return true; }
         if (item.getItemId() == 3) { DateiAustausch.dateiWaehlen(this); return true; }
@@ -189,13 +271,22 @@ public class MainActivity extends Activity {
     }
 
     private class Adapter extends BaseAdapter {
-        @Override public int getCount() { return listen.size(); }
-        @Override public Object getItem(int i) { return listen.get(i); }
+        @Override public int getCount() { return eintraege.size(); }
+        @Override public Object getItem(int i) { return eintraege.get(i); }
         @Override public long getItemId(int i) { return i; }
+        @Override public int getViewTypeCount() { return 2; }
+        @Override public int getItemViewType(int i) { return eintraege.get(i) instanceof String ? 1 : 0; }
+        @Override public boolean areAllItemsEnabled() { return false; }
+        @Override public boolean isEnabled(int i) { return !(eintraege.get(i) instanceof String); }
 
         @Override
         public View getView(int i, View convert, ViewGroup parent) {
-            Holzliste h = listen.get(i);
+            if (eintraege.get(i) instanceof String) {
+                TextView t = Ui.text(MainActivity.this, (String) eintraege.get(i), 13, Ui.PRIMAER, true);
+                t.setPadding(Ui.dp(MainActivity.this, 6), Ui.dp(MainActivity.this, i == 0 ? 4 : 14), 0, Ui.dp(MainActivity.this, 2));
+                return t;
+            }
+            Holzliste h = (Holzliste) eintraege.get(i);
             LinearLayout card = new LinearLayout(MainActivity.this);
             card.setOrientation(LinearLayout.HORIZONTAL);
             card.setGravity(Gravity.CENTER_VERTICAL);

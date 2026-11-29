@@ -617,9 +617,12 @@ public class EditorActivity extends Activity {
             int at = Math.min(index, liste.positionen.size());
             liste.positionen.add(at, pos);
             speichern();
-            if (weitere) {
+            // „+ Nächste“ – oder immer, wenn „Nacheinander hinzufügen“ für Material eingeschaltet ist
+            if (weitere || (!pos.isTitel() && Einstellungen.weiterMaterial(this))) {
                 Position n = new Position();
                 n.typ = pos.typ;
+                if (pos.isMaterial()) n.einheit = pos.einheit;
+                if (!weitere) Toast.makeText(this, "✓ Gespeichert – nächste Eingabe (beenden mit „Abbrechen“)", Toast.LENGTH_SHORT).show();
                 neuePosition(n, at + 1);
             }
         }).show();
@@ -752,7 +755,8 @@ public class EditorActivity extends Activity {
     private Holzliste exportQuelle;
 
     private void schreiben(OutputStream out) throws java.io.IOException {
-        Holzliste q = exportQuelle == null ? liste : exportQuelle;
+        Holzliste q = Einstellungen.fuerExport(this, exportQuelle == null ? liste : exportQuelle);
+        HolzlisteExcel.kopfText = Einstellungen.excelKopf(this);
         if (exportArt < 0) HolzlisteExcel.write(q, out);
         else Bestellliste.write(q, exportArt, out);
     }
