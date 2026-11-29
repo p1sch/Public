@@ -1,0 +1,59 @@
+name: Holz-CAD Android-App bauen
+
+on:
+  push:
+    paths:
+      - 'holz-cad-android/**'
+      - 'docs/cad/**'
+      - '.github/workflows/holzcad-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: holz-cad-android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Android SDK ist auf ubuntu-latest vorinstalliert (ANDROID_HOME)
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: APK bauen (enthält docs/cad)
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: APK umbenennen
+        run: cp app/build/outputs/apk/release/app-release.apk HolzCAD.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HolzCAD-APK
+          path: holz-cad-android/HolzCAD.apk
+
+      - name: Als Release veröffentlichen (Download direkt am Handy)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: holzcad-v1.0.${{ github.run_number }}
+          name: Holz-CAD App 1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          prerelease: false
+          # nicht als "neueste" markieren, damit der Materialliste-Download-Link gleich bleibt
+          make_latest: false
+          files: holz-cad-android/HolzCAD.apk
+          body: |
+            Android-App „Holz-CAD“: 2D-Zeichnen für Aufmaß und Details im Holzbau, mit KI-Zeichnen.
+            Installation: HolzCAD.apk am Handy herunterladen und öffnen
+            (ggf. „Installation aus unbekannten Quellen“ für den Browser erlauben).
+            Zeichnen funktioniert offline; die KI-Funktion braucht Internet und einen eigenen Anthropic-API-Schlüssel.
+            Updates installieren sich über die alte Version – Zeichnungen bleiben erhalten.

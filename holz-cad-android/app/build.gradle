@@ -1,0 +1,66 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Die App zeigt das Holz-CAD aus docs/cad (dieselben Dateien wie die Web-Version).
+// Sie werden beim Bauen in die APK kopiert, damit alles offline läuft.
+def cadAssets = layout.buildDirectory.dir('cadassets')
+tasks.register('copyCad', Copy) {
+    from(rootProject.file('../docs/cad')) {
+        exclude 'sw.js'
+    }
+    into(cadAssets.map { it.dir('cad') })
+}
+
+android {
+    namespace 'de.zimmerei.holzcad'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'de.zimmerei.holzcad'
+        minSdk 26
+        targetSdk 34
+        // Build-Nummer aus GitHub Actions, damit Updates über die alte Version installiert werden können
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer)
+        versionName "1.0." + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += cadAssets
+        }
+    }
+
+    signingConfigs {
+        // Fester Signaturschlüssel nur für diese private App (Sideload), damit Updates
+        // ohne Deinstallation möglich sind. Für eine Play-Store-Veröffentlichung durch
+        // einen geheimen Schlüssel ersetzen.
+        app {
+            storeFile file('holzcad.keystore')
+            storePassword 'holzcad'
+            keyAlias 'holzcad'
+            keyPassword 'holzcad'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.app
+        }
+        debug {
+            signingConfig signingConfigs.app
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+tasks.named('preBuild') { dependsOn 'copyCad' }

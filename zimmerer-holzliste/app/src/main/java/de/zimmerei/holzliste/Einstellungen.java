@@ -1,0 +1,86 @@
+package de.zimmerei.holzliste;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/**
+ * Allgemeine Einstellungen der App (Menü ⋮ → ⚙️ Einstellungen). Alle Standardwerte entsprechen dem bisherigen
+ * Verhalten – wer nichts einstellt, merkt keinen Unterschied.
+ */
+public final class Einstellungen {
+
+    private Einstellungen() {}
+
+    static SharedPreferences prefs(Context c) {
+        return c.getApplicationContext().getSharedPreferences("einstellungen", Context.MODE_PRIVATE);
+    }
+
+    private static boolean b(Context c, String k, boolean std) { return prefs(c).getBoolean(k, std); }
+    private static String s(Context c, String k, String std) { return prefs(c).getString(k, std); }
+    private static double d(Context c, String k, double std) { return prefs(c).getFloat(k, (float) std); }
+
+    static void setze(Context c, String k, boolean v) { prefs(c).edit().putBoolean(k, v).apply(); }
+    static void setze(Context c, String k, String v) { prefs(c).edit().putString(k, v == null ? "" : v.trim()).apply(); }
+    static void setze(Context c, String k, double v) { prefs(c).edit().putFloat(k, (float) v).apply(); }
+
+    // ---------------------------------------------------------------- Allgemein
+    public static final String BEARBEITER = "bearbeiter", FIRMA = "firma";
+
+    public static String bearbeiter(Context c) { return s(c, BEARBEITER, ""); }
+    public static String firma(Context c) { return s(c, FIRMA, ""); }
+
+    // ---------------------------------------------------------------- Startseite
+    public static final String START_STUNDEN = "start_stunden", START_TEAMS = "start_teams", SORTIERUNG = "sortierung";
+    public static final String SORT_GEAENDERT = "geaendert", SORT_NAME = "name", SORT_DATUM = "datum";
+
+    public static boolean startStunden(Context c) { return b(c, START_STUNDEN, true); }
+    public static boolean startTeams(Context c) { return b(c, START_TEAMS, true); }
+    public static String sortierung(Context c) { return s(c, SORTIERUNG, SORT_GEAENDERT); }
+
+    // ---------------------------------------------------------------- Microsoft Teams
+    public static final String TEAMS_AUTO = "teams_auto", TEAMS_BERICHTE_AUTO = "teams_berichte_auto";
+
+    /** Änderungen automatisch im Hintergrund mit dem Team abgleichen (sonst nur über ⟳ in der Baustelle). */
+    public static boolean teamsAutomatisch(Context c) { return b(c, TEAMS_AUTO, true); }
+    /** Unterschriebene Berichte ohne Nachfrage ins Team legen. */
+    public static boolean teamsBerichteAutomatisch(Context c) { return b(c, TEAMS_BERICHTE_AUTO, false); }
+
+    // ---------------------------------------------------------------- Eingabe
+    public static final String VS_PLATTE = "vs_platte", RESERVE_MATERIAL = "reserve_material",
+            WEITER_MATERIAL = "weiter_material", WEITER_WERKZEUG = "weiter_werkzeug", WEITER_AUFGABEN = "weiter_aufgaben";
+
+    public static double verschnittPlatte(Context c) { return d(c, VS_PLATTE, 10); }
+    public static double reserveMaterial(Context c) { return d(c, RESERVE_MATERIAL, 0); }
+    /** Nach „Speichern“ einer neuen Material-Position gleich die nächste öffnen. */
+    public static boolean weiterMaterial(Context c) { return b(c, WEITER_MATERIAL, false); }
+    public static boolean weiterWerkzeug(Context c) { return b(c, WEITER_WERKZEUG, true); }
+    public static boolean weiterAufgaben(Context c) { return b(c, WEITER_AUFGABEN, true); }
+
+    // ---------------------------------------------------------------- Stunden
+    public static final String PAUSEN_HINWEIS = "pausen_hinweis";
+
+    public static boolean pausenHinweis(Context c) { return b(c, PAUSEN_HINWEIS, true); }
+
+    // ---------------------------------------------------------------- Excel
+    public static final String EXCEL_PREISE = "excel_preise";
+
+    public static boolean excelPreise(Context c) { return b(c, EXCEL_PREISE, true); }
+
+    /** Liste für den Excel-Export: ohne Preise, wenn das so eingestellt ist. */
+    public static Holzliste fuerExport(Context c, Holzliste h) {
+        if (excelPreise(c)) return h;
+        try {
+            Holzliste k = Holzliste.fromJson(h.toJson());
+            for (Position p : k.positionen) p.preis = null;
+            return k;
+        } catch (Exception e) {
+            return h;
+        }
+    }
+
+    /** Text oben rechts in der Excel-Liste. */
+    public static String excelKopf(Context c) {
+        String f = firma(c).trim();
+        return f.isEmpty() ? "Erstellt mit Materialliste-App" : f;
+    }
+}

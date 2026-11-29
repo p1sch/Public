@@ -47,6 +47,91 @@ Beispiel: [`beispiel/Beispiel-Materialliste.xlsx`](beispiel/Beispiel-Materiallis
 Zeilen aus der Zwischenablage einfügen (z. B. aus Excel kopiert, Tab- oder Semikolon-getrennt):
 `Bezeichnung; Stück/Menge; Breite; Höhe; Länge; Material; Bemerkung; Einheit`
 
+## 📋 Rapport (Tagesbericht mit Unterschrift)
+
+Auf der Baustellen-Seite → **📋 Rapport** → „＋ Rapport für heute“:
+
+- **⏱ Zeiten** werden aus der Zeiterfassung dieser Baustelle für den Tag übernommen. Kollegen per „＋ Mitarbeiter“
+  ergänzen (Zeiten der letzten Zeile werden vorgeschlagen).
+- **📦 Material** direkt aus der Materialliste der Baustelle ankreuzen, Menge anpassen, wenn nur ein Teil verbaut wurde,
+  oder frei eingeben.
+- **📝 Dokumentation**: Wetter antippen, Temperatur, ausgeführte Arbeiten und Behinderungen – auch per 🎤 Spracheingabe.
+- **📷 Fotos** mit der Kamera oder aus der Galerie (kommen ans Ende der PDF, je eine halbe Seite).
+- **👁 Vorschau** zeigt die Seiten genau wie in der PDF, **✍ Kunde unterschreibt** mit dem Finger am Handy,
+  **📤 PDF senden** per WhatsApp, E-Mail …
+- Änderungen nach dem Unterschreiben entfernen die Unterschrift (der Kunde muss neu unterschreiben).
+
+Menü ⋮ → **🏢 Briefkopf**: Firmenname, Anschrift und Logo (oben rechts auf dem Rapport).
+Menü ⋮ → **💬 Hinweistext-Vorlage**: Text unter „Bemerkung“ für neue Rapporte (mit Vorschlag zum Widerspruchsrecht
+nach VOB/B § 15 Abs. 3 – bitte selbst prüfen).
+
+## 📷 Dokumentation (Bautagebuch) und ✅ Abnahme
+
+Ebenfalls auf der Baustellen-Seite, mit denselben Fotos, Vorschau, Unterschrift und PDF wie der Rapport:
+
+- **📷 Doku**: Bautagebuch-Eintrag mit anwesenden Mitarbeitern (vorgeschlagen aus den gestempelten Zeiten),
+  Wetter, Temperatur, ausgeführten Arbeiten, Behinderungen und Fotos. Unterschrift optional.
+- **✅ Abnahme**: Teil- oder Gesamtabnahme, Leistungszeitraum, Ergebnis (ohne Mängel / mit Mängeln / abgelehnt),
+  Mängelliste mit Status und Frist. Auftraggeber **und** Auftragnehmer unterschreiben am Handy.
+  „→ Offene Mängel als Aufgaben“ legt sie als 🔴 dringende Aufgaben (mit Frist) in der Baustelle an.
+
+## 👥 Microsoft Teams (ein Team pro Baustelle)
+
+Startseite → **👥 Meine Teams** zeigt alle Teams, in denen du Mitglied bist. Ein Team ist eine Baustelle:
+antippen → die Baustelle öffnet sich (beim ersten Mal wird sie aus dem Team geladen oder neu angelegt).
+Eine vorhandene Baustelle verknüpft man über die Kachel **👥 Teams** auf der Baustellen-Seite.
+
+- **Gemeinsamer Stand:** Jede Änderung (Material, Werkzeug, Aufgaben, Rapporte …) wird im Hintergrund ins Team
+  hochgeladen; beim Öffnen der Baustelle holt die App den neuesten Stand. Haben zwei gleichzeitig geändert, fragt
+  die App, welcher Stand gilt – überschrieben wird nie ohne Nachfrage. Ohne Netz wird später nachgeholt.
+- **Berichte ins Team:** Bei Rapport, Dokumentation und Abnahme → „📤 PDF senden“ → **👥 Ins Team**. Die PDF landet im
+  Kanal „Allgemein“ unter *Dateien* in „Rapporte“, „Bautagebuch“ bzw. „Abnahmen“, dazu ein Beitrag im Kanal mit
+  Link – sichtbar für alle am PC. Ohne Netz wartet der Bericht im Postausgang.
+- Im Team liegen die App-Daten unter *Dateien → Materialliste* (`baustelle.json` und Fotos). Diese Dateien bitte nicht
+  von Hand ändern.
+
+### Microsoft Teams einrichten (einmalig, Admin von Microsoft 365)
+
+Die App muss im Microsoft-365-Verzeichnis registriert werden (kostenlos). Die Menüs heißen je nach Stand leicht anders.
+
+1. <https://entra.microsoft.com> öffnen → **Anwendungen → App-Registrierungen → Neue Registrierung**
+   - Name: `Materialliste`
+   - Unterstützte Kontotypen: **Nur Konten in diesem Organisationsverzeichnis**
+   - Umleitungs-URI: Plattform **Öffentlicher Client/nativ (mobil und Desktop)**, Wert **`de.zimmerei.holzliste://auth`**
+   - **Registrieren**
+2. **API-Berechtigungen → Berechtigung hinzufügen → Microsoft Graph → Delegierte Berechtigungen**:
+   `User.Read`, `Team.ReadBasic.All`, `Channel.ReadBasic.All`, `ChannelMessage.Send`, `Files.ReadWrite.All`, `offline_access`
+   → danach **Administratorzustimmung für „Firma“ erteilen**.
+3. Auf der **Übersicht** stehen **Anwendungs-ID (Client-ID)** und **Verzeichnis-ID (Mandanten-ID)**. Beide in der App unter
+   **👥 Meine Teams** eintragen, dann **Mit Microsoft anmelden**. (Die Client-ID ist kein Geheimnis; ein geheimer
+   Schlüssel wird nicht gebraucht.)
+4. Für die **PC-Version im Browser**: unter **Authentifizierung → Plattform hinzufügen → Single-Page-Anwendung** die Adresse
+   **`https://p1sch.github.io/Public/`** eintragen.
+
+Die App arbeitet nur im Namen des angemeldeten Benutzers: Sie sieht nur Teams, in denen er Mitglied ist.
+
+## 💻 PC-Version im Browser
+
+**https://p1sch.github.io/Public/** – dieselben Baustellen aus Microsoft Teams am PC (Code in `docs/` im Repository-Hauptordner):
+Übersicht mit Summen und offenen Mängeln, Materialliste (Rechnung genau wie in der App) **bearbeiten** – Balken, Latten,
+Platten (Plattenanzahl wird berechnet), Material mit Packungen, Preise, Überschriften; ändern, löschen, verschieben –
+mit Export für Excel (CSV),
+Aufgaben anlegen/abhaken/löschen, Werkzeug abhaken, alle Rapporte, Bautagebuch-Einträge und Abnahmen mit Fotos,
+Unterschriften und Link zur PDF im Team, Mängel abhaken, Notiz, Drucken. Änderungen sind sofort auf den Handys
+(beim nächsten Öffnen der Baustelle). Speichert gleichzeitig ein Handy, lädt die Web-App den neuen Stand und wendet die
+eigene Änderung erneut an – es geht nichts verloren.
+
+**Ohne Microsoft:** Startseite → „💻 Ohne Microsoft – auf diesem PC“. Die Baustellen liegen dann im Browser dieses PCs.
+Austausch mit dem Handy per Datei: in der App Baustelle → Menü ⋮ → **„📤 Baustelle als Datei senden (für den PC)“**
+(z. B. per E-Mail an sich selbst), am PC **„📂 Datei vom Handy öffnen“**; zurück mit **„⬇ Datei speichern“** und in der App
+Startseite → Menü ⋮ → **„📥 Baustelle aus Datei laden“**. Fotos und Unterschriften bleiben auf dem Handy.
+
+**Mit Microsoft Teams** – einmal einrichten: Seite öffnen, Client-ID eintragen (oder Link `https://p1sch.github.io/Public/?client=<Client-ID>&mandant=<Verzeichnis-ID>`
+verschicken), anmelden. Voraussetzung: Schritt 4 der Teams-Einrichtung oben und GitHub Pages ist eingeschaltet
+(Repository → Settings → Pages → „Deploy from a branch“, Ordner `/docs`).
+
+Test im Browser gegen ein nachgebautes Microsoft 365: `node web-test/webtest.js` (nach `gradle testDebugUnitTest`, braucht Playwright).
+
 ## Installation
 
 Die APK wird automatisch per GitHub Actions gebaut (`.github/workflows/holzliste-android.yml`)

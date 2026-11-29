@@ -23,12 +23,17 @@ public class Holzliste {
     public String awDatei = "";
     public String awDatum = "";
     public long geaendert;
+    /** Microsoft-Teams-Team dieser Baustelle (leer = nicht verknüpft), Standardkanal und dessen Dateiordner. */
+    public String teamId = "", teamName = "", teamKanal = "", teamDrive = "", teamOrdner = "";
     public final List<Position> positionen = new ArrayList<>();
     /** Reiter „Werkzeug“: was auf die Baustelle mit muss (zum Abhaken beim Laden). */
     public final List<Werkzeug> werkzeug = new ArrayList<>();
 
     /** Reiter „Aufgaben“: To-do-Liste (z. B. aus den Positionen der Arbeitsanweisung). */
     public final List<Aufgabe> aufgaben = new ArrayList<>();
+
+    /** Rapporte (Tagesberichte mit Unterschrift), siehe RapportActivity. */
+    public final List<Rapport> rapporte = new ArrayList<>();
 
     public int anzahlErledigt() {
         int n = 0;
@@ -150,6 +155,15 @@ public class Holzliste {
         o.put("awDatei", awDatei);
         o.put("awDatum", awDatum);
         o.put("geaendert", geaendert);
+        if (teamId != null && !teamId.isEmpty()) {
+            JSONObject t = new JSONObject();
+            t.put("id", teamId);
+            t.put("name", teamName);
+            t.put("kanal", teamKanal);
+            t.put("drive", teamDrive);
+            t.put("ordner", teamOrdner);
+            o.put("team", t);
+        }
         JSONArray a = new JSONArray();
         for (Position p : positionen) a.put(p.toJson());
         o.put("positionen", a);
@@ -159,6 +173,9 @@ public class Holzliste {
         JSONArray au = new JSONArray();
         for (Aufgabe x : aufgaben) au.put(x.toJson());
         o.put("aufgaben", au);
+        JSONArray ra = new JSONArray();
+        for (Rapport x : rapporte) ra.put(x.toJson());
+        o.put("rapporte", ra);
         return o;
     }
 
@@ -174,6 +191,14 @@ public class Holzliste {
         h.awDatei = o.optString("awDatei", "");
         h.awDatum = o.optString("awDatum", "");
         h.geaendert = o.optLong("geaendert", 0);
+        JSONObject t = o.optJSONObject("team");
+        if (t != null) {
+            h.teamId = t.optString("id", "");
+            h.teamName = t.optString("name", "");
+            h.teamKanal = t.optString("kanal", "");
+            h.teamDrive = t.optString("drive", "");
+            h.teamOrdner = t.optString("ordner", "");
+        }
         JSONArray a = o.optJSONArray("positionen");
         if (a != null) {
             for (int i = 0; i < a.length(); i++) {
@@ -193,6 +218,13 @@ public class Holzliste {
             for (int i = 0; i < au.length(); i++) {
                 JSONObject x = au.optJSONObject(i);
                 if (x != null) h.aufgaben.add(Aufgabe.fromJson(x));
+            }
+        }
+        JSONArray ra = o.optJSONArray("rapporte");
+        if (ra != null) {
+            for (int i = 0; i < ra.length(); i++) {
+                JSONObject x = ra.optJSONObject(i);
+                if (x != null) h.rapporte.add(Rapport.fromJson(x));
             }
         }
         return h;

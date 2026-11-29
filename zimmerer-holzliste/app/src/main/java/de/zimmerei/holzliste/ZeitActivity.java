@@ -399,7 +399,7 @@ public class ZeitActivity extends Activity {
         int netto = Zeiten.summeMin(tag, jetzt), pause = 0;
         for (Zeiteintrag x : tag) pause += x.pauseMin(jetzt);
         int fehlt = Zeiten.fehlendePauseMin(netto, pause);
-        if (fehlt <= 0) return;
+        if (fehlt <= 0 || !Einstellungen.pausenHinweis(this)) return;
         int finalPause = pause;
         new AlertDialog.Builder(this).setTitle("Pause vergessen?")
                 .setMessage("Heute " + Zeiten.hMin(netto) + " gearbeitet, " + finalPause + " min Pause.\n\n"
