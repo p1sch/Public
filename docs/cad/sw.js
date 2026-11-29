@@ -1,5 +1,5 @@
 // Offline-Cache für Holz-CAD (funktioniert auf der Baustelle ohne Netz)
-const CACHE = 'holzcad-v2';
+const CACHE = 'holzcad-v3';
 const FILES = ['./', './index.html', './app.js', './style.css', './icon.svg', './icon-192.png', './manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

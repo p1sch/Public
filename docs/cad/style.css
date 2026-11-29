@@ -137,3 +137,5 @@ dialog .help ul{margin:0;padding-left:18px}
 .ai-status.err{color:var(--danger)}
 #aiDlg .ai-mode label{display:flex;margin:0;color:var(--fg);font-size:14px}
 #aiDlg .ai-mode input{display:inline-block;width:20px;height:20px;margin:0;flex:none}
+#aiDlg .ai-web{display:flex;gap:6px;align-items:flex-start;margin:6px 0 0;color:var(--fg);font-size:14px}
+#aiDlg .ai-web input{display:inline-block;width:20px;height:20px;margin:0;flex:none}

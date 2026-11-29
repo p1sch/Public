@@ -23,6 +23,13 @@ const LAYERS = {
   hilf:    { name: 'Hilfslinie',  color: '#9e9e9e', w: 1.0, dxf: 'HILFSLINIE', aci: 8, dash: [6, 4] },
   notiz:   { name: 'Notiz',       color: '#c62828', w: 1.5, dxf: 'NOTIZ',      aci: 1 },
 };
+// Materialien mit Schraffur (wie in Hersteller-Details)
+const MATS = {
+  '': 'ohne Schraffur', holz: 'Holz (Längsansicht)', daemm: 'Dämmung weich (Holzfaser flex, Mineralwolle)',
+  holzfaser: 'Holzfaserplatte (Unterdeck-/Putzträger)', hartdaemm: 'Hartschaum (PIR, EPS, XPS)', osb: 'OSB / Holzwerkstoff',
+  gips: 'Gipsplatte', putz: 'Putz', beton: 'Beton / Estrich', mauerwerk: 'Mauerwerk', stahl: 'Stahl / Blech', luft: 'Luftschicht / Hinterlüftung',
+  folie: 'Folie / Bahn (Linie)',
+};
 const SELCOL = '#1e88e5', DRAFTCOL = '#1e88e5', SNAPCOL = '#e65100';
 // Gängige Querschnitte b/h in cm
 const PRESETS = ['4/6', '6/8', '6/12', '6/14', '6/16', '6/18', '6/20', '6/24', '8/10', '8/12', '8/14', '8/16', '8/18', '8/20', '8/22', '8/24',
@@ -184,7 +191,9 @@ function hitDist(e, p) {
     case 'circle': return Math.abs(dist(e.c, p) - e.r);
     case 'dim': { const f = dimFrame(e); return f ? segDist(p, f.A, f.B).d : Infinity; }
     case 'text': { const w = textW(e); if (p.x >= e.p.x && p.x <= e.p.x + w && p.y >= e.p.y - e.h * 0.25 && p.y <= e.p.y + e.h) return 0; return dist(p, e.p); }
-    case 'poly': if (e.closed && e.pts.length > 2 && pointInPoly(p, e.pts)) { const d = Math.min(...segmentsOf(e).map(s => segDist(p, s[0], s[1]).d)); return Math.min(d, 6 / view.s); }
+    case 'rect': if ((e.mat || e.holz) && p.x > e.x && p.x < e.x + e.w && p.y > e.y && p.y < e.y + e.h) return Math.min(...segmentsOf(e).map(s => segDist(p, s[0], s[1]).d), 6 / view.s);
+    // fällt durch
+    case 'poly': if (e.t === 'poly' && e.closed && e.pts.length > 2 && pointInPoly(p, e.pts)) { const d = Math.min(...segmentsOf(e).map(s => segDist(p, s[0], s[1]).d)); return Math.min(d, 6 / view.s); }
     // fällt durch
     default: { let d = Infinity; for (const s of segmentsOf(e)) d = Math.min(d, segDist(p, s[0], s[1]).d); return d; }
   }
@@ -361,7 +370,45 @@ function setStroke(g, ly, col, K, f = 1) {
   g.strokeStyle = col; g.fillStyle = col; g.lineWidth = ly.w * K * f;
   g.setLineDash(ly.dash ? ly.dash.map(d => d * K) : []); g.lineCap = 'round'; g.lineJoin = 'round';
 }
+function hatch(g, sp, mat, col, K) {
+  if (!mat || mat === 'luft' || mat === 'folie' || sp.length < 3) return;
+  // lokales Achsensystem an der längsten Kante (Schichten laufen meist entlang dieser Kante)
+  let best = 0, u = { x: 1, y: 0 };
+  for (let i = 0; i < sp.length; i++) { const a = sp[i], b = sp[(i + 1) % sp.length], L = dist(a, b); if (L > best) { best = L; u = { x: (b.x - a.x) / L, y: (b.y - a.y) / L }; } }
+  const n = { x: -u.y, y: u.x }, o = sp[0];
+  let u0 = Infinity, u1 = -Infinity, n0 = Infinity, n1 = -Infinity, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of sp) {
+    const a = (p.x - o.x) * u.x + (p.y - o.y) * u.y, b = (p.x - o.x) * n.x + (p.y - o.y) * n.y;
+    u0 = Math.min(u0, a); u1 = Math.max(u1, a); n0 = Math.min(n0, b); n1 = Math.max(n1, b);
+    x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+  }
+  const T = n1 - n0;
+  if (T < 2 || (x1 - x0) * (y1 - y0) > 4e7) return;
+  const P = (a, b) => ({ x: o.x + u.x * a + n.x * b, y: o.y + u.y * a + n.y * b });
+  g.save();
+  g.beginPath(); sp.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.closePath(); g.clip();
+  g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 0.7 * K; g.setLineDash([]); g.globalAlpha = 0.75;
+  const diag = (sStep, dir = 1) => { g.beginPath(); for (let c = -(y1 - y0) - (x1 - x0); c < (x1 - x0) + (y1 - y0); c += sStep) { g.moveTo(x0 + c, dir > 0 ? y1 : y0); g.lineTo(x0 + c + (y1 - y0), dir > 0 ? y0 : y1); } g.stroke(); };
+  const dots = (sStep, r) => { if ((x1 - x0) * (y1 - y0) / (sStep * sStep) > 60000) return; for (let x = x0 + sStep / 2; x < x1; x += sStep) for (let y = y0 + sStep / 2; y < y1; y += sStep) g.fillRect(x - r / 2, y - r / 2, r, r); };
+  switch (mat) {
+    case 'holz': { const st = 5 * K; g.beginPath(); for (let b = n0 + st; b < n1; b += st) { const a = P(u0, b), c = P(u1, b); g.moveTo(a.x, a.y); g.lineTo(c.x, c.y); } g.stroke(); break; }
+    case 'daemm': { // Dämmstoff-Zickzack über die ganze Schichtdicke
+      const per = Math.max(6 * K, T * 0.5); g.beginPath();
+      for (let a = u0, k = 0; a <= u1 + per; a += per / 2, k++) { const p = P(a, k % 2 ? n1 - 1 * K : n0 + 1 * K); k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }
+      g.stroke(); break; }
+    case 'holzfaser': diag(7 * K, 1); dots(7 * K, 1.4 * K); break;
+    case 'hartdaemm': diag(8 * K, 1); diag(8 * K, -1); break;
+    case 'osb': diag(3.5 * K, 1); break;
+    case 'gips': dots(3 * K, 1.1 * K); break;
+    case 'putz': dots(2.5 * K, 0.9 * K); break;
+    case 'beton': dots(5 * K, 1.5 * K); g.globalAlpha = 0.45; diag(14 * K, -1); break;
+    case 'mauerwerk': diag(6 * K, 1); break;
+    case 'stahl': g.globalAlpha = 0.85; g.fillRect(x0, y0, x1 - x0, y1 - y0); break;
+  }
+  g.restore();
+}
 function fillPoly(g, e, v) {
+  if (e.mat) return;
   const ly = LAYERS[e.layer] || LAYERS.bestand;
   g.beginPath(); e.pts.forEach((p, i) => { const s = W2S(p, v); i ? g.lineTo(s.x, s.y) : g.moveTo(s.x, s.y); }); g.closePath();
   g.globalAlpha = 0.09; g.fillStyle = ly.color; g.fill(); g.globalAlpha = 1;
@@ -394,12 +441,14 @@ function drawEnt(g, e, v, K, isSel, colOverride) {
   switch (e.t) {
     case 'line': {
       const a = P(e.a), b = P(e.b);
+      if (e.mat === 'folie') { g.lineWidth = 2.2 * K * (isSel ? 1.3 : 1); g.setLineDash([9 * K, 3 * K, 2 * K, 3 * K]); g.lineCap = 'butt'; }
       g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
-      if (S.labels && e.layer !== 'hilf' && !hasDim(e.a, e.b)) label(g, a, b, fmtLen(dist(e.a, e.b)), K, labelCol);
+      if (S.labels && e.layer !== 'hilf' && !e.mat && !hasDim(e.a, e.b)) label(g, a, b, fmtLen(dist(e.a, e.b)), K, labelCol);
       break;
     }
     case 'rect': {
       const c = rectCorners(e).map(P);
+      hatch(g, c, e.mat, col, K);
       g.beginPath(); c.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.closePath(); g.stroke();
       if (e.holz) {
         g.lineWidth = Math.max(0.8, ly.w * 0.45) * K; g.setLineDash([]);
@@ -409,7 +458,7 @@ function drawEnt(g, e, v, K, isSel, colOverride) {
         const top = mid(c[3], c[2]);
         g.font = `700 ${12 * K}px system-ui,sans-serif`;
         centerText(g, { x: top.x, y: top.y - 10 * K }, e.label, K, labelCol);
-      } else if (S.labels && e.layer !== 'hilf') {
+      } else if (S.labels && e.layer !== 'hilf' && !e.mat) {
         label(g, c[0], c[1], fmtLen(e.w), K, labelCol, -1);
         label(g, c[3], c[0], fmtLen(e.h), K, labelCol, -1);
       }
@@ -425,9 +474,11 @@ function drawEnt(g, e, v, K, isSel, colOverride) {
     case 'poly': {
       if (e.pts.length < 2) break;
       const s = e.pts.map(P);
+      if (e.closed) hatch(g, s, e.mat, col, K);
+      if (e.mat === 'folie') { g.lineWidth = 2.2 * K * (isSel ? 1.3 : 1); g.setLineDash([9 * K, 3 * K, 2 * K, 3 * K]); g.lineCap = 'butt'; }
       g.beginPath(); s.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); if (e.closed) g.closePath(); g.stroke();
-      if (S.labels && e.layer !== 'hilf') segmentsOf(e).forEach(sg => label(g, P(sg[0]), P(sg[1]), fmtLen(dist(sg[0], sg[1])), K, labelCol));
-      if (e.closed && e.pts.length > 2) {
+      if (S.labels && e.layer !== 'hilf' && !e.mat) segmentsOf(e).forEach(sg => label(g, P(sg[0]), P(sg[1]), fmtLen(dist(sg[0], sg[1])), K, labelCol));
+      if (e.closed && e.pts.length > 2 && !e.mat) {
         const A = Math.abs(polyArea(e.pts)) / 1e6;
         centerText(g, P(polyCentroid(e.pts)), fmtNum(A, 2) + ' m²', K, labelCol, 13);
       }
@@ -772,6 +823,10 @@ const field = (p, lab, val, cls = '', type = 'text', mode = 'decimal') =>
   `<label class="f ${cls}">${lab}<input data-p="${p}" type="${type}" inputmode="${mode}" enterkeyhint="done" autocomplete="off" value="${esc(val)}"></label>`;
 const btn = (act, txt, cls = '', extra = '') => `<button class="b ${cls}" data-act="${act}" ${extra}>${txt}</button>`;
 const layerSelect = (val) => `<label class="f">Ebene<select data-p="layer">${Object.entries(LAYERS).map(([k, l]) => `<option value="${k}" ${k === val ? 'selected' : ''}>${l.name}</option>`).join('')}</select></label>`;
+const matSelect = (e) => {
+  const keys = e.t === 'line' ? ['', 'folie'] : Object.keys(MATS);
+  return `<label class="f">Material<select data-p="mat">${keys.map(k => `<option value="${k}" ${k === (e.mat || '') ? 'selected' : ''}>${MATS[k]}</option>`).join('')}</select></label>`;
+};
 const U = () => S.unit;
 const dirButtons = () => `<div class="grp">${[[0, '→'], [90, '↑'], [180, '←'], [270, '↓']].map(([a, s]) => btn('dir', s, 'dir', `data-ang="${a}" title="${a}°"`)).join('')}</div>`;
 
@@ -864,6 +919,7 @@ function selectPanel() {
       case 'dim': h += field('off', `Abstand (${U()})`, v.off) + field('dtxt', 'Text statt Maß', v.dtxt, '', 'text', 'text'); break;
       case 'text': h += field('s', 'Text', v.s, 'wide', 'text', 'text') + field('th', `Größe (${U()})`, v.th); break;
     }
+    if (e.t === 'line' || e.t === 'rect' || e.t === 'poly') h += matSelect(e);
     h += layerSelect(e.layer);
     const inf = infoText(e); h += inf ? `<div class="info">${inf}</div>` : '<div class="info" hidden></div>';
     h += '<div class="sep"></div>';
@@ -890,6 +946,7 @@ function applyProp(e, k, val) {
     case 'label': e.label = val.trim(); return true;
     case 'dtxt': e.txt = val.trim(); return true;
     case 'layer': if (!LAYERS[val]) return false; e.layer = val; return true;
+    case 'mat': if (!(val in MATS)) return false; if (val) e.mat = val; else delete e.mat; return true;
     case 'holz': e.holz = val; return true;
     case 'closed': e.closed = val; return true;
   }
@@ -1300,8 +1357,9 @@ const AI_ENT = {
     text: { type: 'string' },
     size: { type: 'number' },
     holz: { type: 'boolean' },
+    mat: { type: 'string', enum: Object.keys(MATS) },
   },
-  required: ['type', 'layer', 'pts', 'closed', 'r', 'off', 'text', 'size', 'holz'],
+  required: ['type', 'layer', 'pts', 'closed', 'r', 'off', 'text', 'size', 'holz', 'mat'],
   additionalProperties: false,
 };
 const AI_SCHEMA = {
@@ -1321,6 +1379,7 @@ Elemente (Felder, die für einen Typ nicht gelten: 0, "" bzw. false):
 - circle: pts = [Mittelpunkt], r = Radius (z. B. Bolzen, Dübel, Bohrungen).
 - dim: Bemaßung, pts = [Punkt a, Punkt b], off = Abstand der Maßlinie in mm, positiv = links der Richtung a→b (bei a→b nach rechts liegt die Maßlinie darüber), negativ = rechts davon. Der Maßtext entsteht automatisch aus der Länge.
 - text: pts = [linker Grundlinienpunkt], text = Beschriftung, size = Schrifthöhe in mm.
+- mat (Materialschraffur) für rect und geschlossene poly: holz (Holz in Längsansicht, Maserung), daemm (weiche Dämmung: Holzfaser flex, Mineralwolle, Zellulose), holzfaser (Holzfaserplatte: Unterdeck-, Putzträger-, Aufsparrendämmplatte), hartdaemm (PIR, EPS, XPS), osb (OSB, Spanplatte, Holzwerkstoff, Schalung als Platte), gips (Gipskarton, Gipsfaser), putz, beton (Beton, Estrich), mauerwerk, stahl (Stahl, Blech), luft (Hinterlüftung, Luftschicht – ohne Schraffur). Für Linien und offene poly nur "folie" (Dampfbremse, Unterdeck-/Unterspannbahn, Abdichtung, Klebeband) – wird als Strich-Punkt-Linie gezeichnet. Sonst "".
 
 Ebenen: holz = neue Holzbauteile, bestand = vorhandene Bauteile/Mauerwerk/Beton/Stahl, mass = Bemaßung, hilf = Achsen, Hilfs- und Schnittlinien (gestrichelt), notiz = Beschriftungen und Hinweise.
 
@@ -1332,12 +1391,47 @@ Fachliche Regeln:
 - Liegt ein Foto einer Handskizze bei, übernimm Aufbau, Anordnung und die darin eingetragenen Maße. Maße aus dem Text haben Vorrang vor der Skizze; die Skizze ist nicht maßstäblich.
 - Fehlende Angaben ergänzt du fachüblich und realistisch, statt nachzufragen. Nenne die wichtigsten Annahmen kurz in questions (sonst ""). summary: ein bis zwei Sätze auf Deutsch, was gezeichnet wurde.
 
+Zeichnen wie ein Hersteller-Detail:
+- Jede Schicht eines Aufbaus ist ein eigenes Element mit passender mat-Schraffur, in echter Dicke, lückenlos aneinander: Nachbarschichten teilen exakt dieselben Kantenkoordinaten. Geneigte Schichten (Dach) als geschlossene poly, Dicke senkrecht zur Dachebene gemessen; rechne die parallelen Kanten exakt mit der Neigung aus.
+- Geschnittene Latten, Konterlatten, Sparren, Pfetten, Schwellen, Ständer im Querschnitt: rect mit holz = true. Hölzer in Längsansicht: mat = holz.
+- Bahnen und Folien (Dampfbremse, Unterdeckbahn, Abdichtung) als line/offene poly mit mat = folie, direkt auf der Fläche, auf der sie liegen; an Anschlüssen zeigen, wo verklebt wird (kurzer Text "verklebt").
+- Rechts oder unterhalb des Details eine Schichtenliste als Text, von außen nach innen nummeriert, z. B. "1  Dachziegel", "2  Traglattung 30/50", … mit Dicken; passende Nummern als kleine Texte an die Schichten setzen. Produktnamen nur, wenn der Nutzer einen Hersteller nennt oder sie fachlich eindeutig passen; sonst neutrale Bezeichnungen.
+- Wenn die Zeichnung einen Ausschnitt zeigt, die Schichten an der Schnittkante gerade enden lassen (ohne Abschlusslinie quer über alle Schichten ist auch in Ordnung).
+
+Fachwissen Holzbau (übliche Aufbauten; Herstellervorgaben, Statik und Regelwerk gehen im Einzelfall vor):
+Grundregeln
+- Luftdichtheitsebene innen, durchgehend und an allen Stößen und Anschlüssen verklebt (Klebeband an Überlappungen, Anschlusskleber oder Putzanschlussband an Mauerwerk/Beton, Manschetten an Durchdringungen). Innen diffusionsdichter als außen; feuchtevariable Dampfbremsen sind im Holzbau üblich.
+- Außen winddicht und diffusionsoffen: diffusionsoffene Unterdeck-/Unterspannbahn oder Holzfaser-Unterdeckplatte bzw. Holzfaser-Putzträgerplatte.
+- Installationsebene innen vor der Luftdichtung (Lattung 30–60 mm, oft mit Dämmung), damit Leitungen die Luftdichtung nicht durchdringen.
+- Steildach und hinterlüftete Fassade mit Hinterlüftung (Konterlattung bzw. Lattung), Lüftungsöffnungen mit Insektenschutzgitter.
+Steildach mit Zwischensparrendämmung und Holzfaser-Unterdeckplatte (außen → innen)
+- Dachziegel/-steine; Traglattung 30/50 oder 40/60; Konterlattung 30/50 oder 40/60 (Hinterlüftung); Holzfaser-Unterdeckplatte 35–100 mm mit Nut und Feder (z. B. STEICO universal, PAVATEX ISOLAIR); Sparren z. B. 8/20 mit Zwischensparrendämmung in voller Sparrenhöhe (Holzfaser flex oder Mineralwolle); feuchtevariable Dampfbremse (z. B. pro clima INTELLO, mit Klebeband wie TESCON VANA verklebt, an Mauerwerk mit Anschlusskleber wie ORCON F); Lattung/Installationsebene 24/48 oder 30/50; Gipskarton oder Gipsfaser 12,5–15 mm (z. B. Knauf Diamant, Vidiwall).
+- Holzfaser-Unterdeckplatten setzen je nach Produkt und Regelwerk eine Mindestdachneigung voraus (häufig um 15–18°); bei flacheren Dächern Unterdeckbahn oder Unterdach.
+Aufsparrendämmung
+- Mit Holzfaser: sichtbare Sparren, darauf Schalung 24 mm oder Sichtschalung, Dampfbremse/Luftdichtung, Holzfaser-Aufsparrendämmplatten 60–240 mm (z. B. STEICO special dry, PAVATEX PAVATHERM + ISOLAIR), Konterlattung, Traglattung, Deckung. Lange Schrauben durch Konterlattung und Dämmung in die Sparren.
+- Mit PIR (z. B. BauderPIR, WLS 023, 100–200 mm, mit Nut und Feder): Sparren, Schalung, Luftdichtungs-/Dampfsperrbahn, PIR-Elemente mit werkseitiger Deckschicht als Unterdeckung, Konterlattung, Traglattung, Deckung.
+Unterdeck-/Unterspannbahnen
+- Diffusionsoffene Bahnen (z. B. pro clima SOLITEX MENTO, ALUJET Unterdeckbahnen, BauderTOP) liegen über Sparren oder Schalung unter der Konterlattung; Überlappungen und Anschlüsse verklebt, Nageldichtband unter der Konterlattung bei erhöhten Anforderungen.
+Dachdetails
+- Traufe: Sparrenüberstand, Traufbohle/Traufkeil zur Anhebung der untersten Ziegelreihe, Lüftungsöffnung mit Lüftungsgitter, Rinneneinhangblech, Dachrinne, Stirnbrett, ggf. Traufschalung/Untersicht. Unterdeckung in die Rinne entwässern. Innen Luftdichtung an Fußpfette/Mauerwerk mit Anschlusskleber.
+- Sparrenauflager auf Pfette: Kerve (Klaue) üblich 2–4 cm tief, nicht tiefer als etwa ein Viertel der Sparrenhöhe; Befestigung mit Sparrennagel oder Sparrenpfettenanker. Fußpfette auf Mauerwerk/Ringbalken mit Feuchtesperre und Verankerung.
+- First: Firstlatte, Firstziegel auf Firstrolle (Lüftung). Ortgang: Ortgangbrett/Windfeder, Ortgangziegel.
+Holzrahmenbau-Außenwand (außen → innen)
+- Mit WDVS: Putzsystem 8–10 mm auf Holzfaser-Putzträgerplatte 40–100 mm (z. B. PAVATEX DIFFUTHERM 60 mm, STEICO protect); Ständer 6/16 bis 8/24 im Raster 62,5 cm mit Gefachdämmung; OSB 15–18 mm (aussteifend, mit verklebten Stößen zugleich Luftdichtung) oder Dampfbremse; Installationsebene 40–60 mm; Gipsplatte 12,5–15 mm.
+- Hinterlüftet: Holzschalung 20–24 mm; Lattung 30/50 (Hinterlüftung); Holzfaserplatte oder Fassadenbahn als Winddichtung; dann wie oben.
+- Sockel: Holz mindestens 30 cm über Gelände (reduziert mit Spritzwasserschutz); Schwelle auf Abdichtung/Sperrbahn auf Betonplatte, Montagehöhe ausgleichen (Unterstopfung); Sockeldämmung als Perimeterdämmung (XPS) mit Sockelputz; Tropfkante am unteren Fassadenabschluss.
+- Fensteranschluss: innen luftdicht mit dampfbremsendem Fensteranschlussband, außen schlagregendicht und diffusionsoffen, Fuge gedämmt; Fensterbank außen mit Gefälle und Abdichtung darunter, Bordprofile.
+Decken und Flachdach
+- Holzbalkendecke (oben → unten): Bodenbelag; Estrich oder Trockenestrich; Trittschalldämmung; ggf. Schüttung; Rohdecke OSB 22–25 mm; Balken z. B. 8/22 bis 10/24 mit Dämmung im Gefach; Lattung/Federschiene; Gipsplatte.
+- Holzflachdach (außen → innen): Abdichtung (Bitumen zweilagig oder Kunststoffbahn), Gefälledämmung (z. B. PIR), Dampfsperre/Luftdichtung, Schalung, Balken. Unbelüftete Holzflachdächer mit Dämmung im Gefach nur mit feuchtetechnischem Nachweis.
+
 Wird eine bestehende Zeichnung mitgeschickt: Im Modus "hinzufügen" lieferst du nur die neuen Elemente, passend zu den vorhandenen Koordinaten. Im Modus "überarbeiten" lieferst du die komplette neue Zeichnung (alle Elemente, auch unveränderte).`;
 
+const AI_WEB_DOMAINS = ['steico.com', 'proclima.com', 'pavatex.de', 'pavatex.com', 'knauf.com', 'knauf.de', 'bauder.de', 'alujet.de', 'isocell.com', 'gutex.de', 'fermacell.de', 'egger.com', 'siga.swiss', 'ampack.ch', 'doerken.com', 'rothoblaas.de', 'informationsdienst-holz.de', 'dachdecker.de'];
 let aiSketch = null, aiRec = null, aiAbort = null;
 const aiKey = () => LS.get('holzcad.apikey', '');
 function entToAI(e) {
-  const base = { type: e.t, layer: e.layer || 'bestand', pts: [], closed: false, r: 0, off: 0, text: '', size: 0, holz: false };
+  const base = { type: e.t, layer: e.layer || 'bestand', pts: [], closed: false, r: 0, off: 0, text: '', size: 0, holz: false, mat: e.mat || '' };
   const r = n => Math.round(n * 10) / 10, P = p => ({ x: r(p.x), y: r(p.y) });
   switch (e.t) {
     case 'line': return { ...base, pts: [P(e.a), P(e.b)] };
@@ -1350,6 +1444,11 @@ function entToAI(e) {
   return null;
 }
 function aiToEnt(o) {
+  const e = aiToEnt0(o);
+  if (e && o.mat && o.mat in MATS && (e.t === 'rect' || e.t === 'poly' || (e.t === 'line' && o.mat === 'folie'))) e.mat = o.mat;
+  return e;
+}
+function aiToEnt0(o) {
   const ok = p => p && isFinite(p.x) && isFinite(p.y) && Math.abs(p.x) < 1e7 && Math.abs(p.y) < 1e7;
   const pts = (Array.isArray(o.pts) ? o.pts : []).filter(ok).map(cp);
   const layer = LAYERS[o.layer] ? o.layer : 'bestand';
@@ -1379,6 +1478,7 @@ async function openAI() {
   const has = doc.entities.length > 0;
   $('#aiMode').hidden = !has;
   if (!has) $('#aiMode [value="add"]').checked = true;
+  $('#aiWeb').checked = !!S.aiWeb;
   aiStatus(navigator.onLine === false ? 'Kein Internet – die KI braucht eine Verbindung.' : '');
   $('#aiDlg').showModal();
   if (!isTouch) $('#aiText').focus();
@@ -1441,21 +1541,32 @@ $('#aiGo').addEventListener('click', async () => {
   try {
     ({ default: Anthropic } = await import(AI_SDK));
     const client = new Anthropic({ apiKey: aiKey(), dangerouslyAllowBrowser: true, maxRetries: 2 });
-    const stream = client.beta.messages.stream({
+    const web = $('#aiWeb').checked; S.aiWeb = web; saveSettings();
+    const messages = [{ role: 'user', content }];
+    const params = {
       model: AI_MODEL,
       max_tokens: 32000,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
+      cache_control: { type: 'ephemeral' },
       output_config: { effort: 'high', format: { type: 'json_schema', schema: AI_SCHEMA } },
-      system: AI_SYSTEM,
-      messages: [{ role: 'user', content }],
-    }, { signal: aiAbort.signal });
-    const msg = await stream.finalMessage();
+      system: AI_SYSTEM + (web ? '\n\nDu darfst mit web_search auf den Seiten der Holzbau-Hersteller nachsehen, wenn das Detail von deren Systemaufbau oder Produkten abhängt (Schichtfolge, Dicken, Anschlussprodukte). Höchstens wenige gezielte Suchen.' : ''),
+      messages,
+    };
+    if (web) params.tools = [{ type: 'web_search_20260209', name: 'web_search', max_uses: 4, allowed_domains: AI_WEB_DOMAINS }];
+    let msg;
+    for (let round = 0; round < 4; round++) {
+      if (round) aiStatus('Claude liest Herstellerangaben … (' + round + ')');
+      msg = await client.beta.messages.stream(params, { signal: aiAbort.signal }).finalMessage();
+      if (msg.stop_reason !== 'pause_turn') break;
+      messages.push({ role: 'assistant', content: msg.content });
+    }
     if (msg.stop_reason === 'refusal') throw new Error('Die KI hat diese Anfrage abgelehnt. Bitte anders formulieren.');
     if (msg.stop_reason === 'max_tokens') throw new Error('Die Zeichnung wurde zu groß. Bitte in kleinere Teile aufteilen.');
-    const tb = msg.content.find(b => b.type === 'text');
-    if (!tb) throw new Error('Keine Antwort erhalten.');
-    const res = JSON.parse(tb.text);
+    const texts = msg.content.filter(b => b.type === 'text');
+    if (!texts.length) throw new Error('Keine Antwort erhalten.');
+    let res;
+    try { res = JSON.parse(texts[texts.length - 1].text); } catch (x) { res = JSON.parse(texts.map(b => b.text).join('')); }
     const ents = (res.entities || []).map(aiToEnt).filter(Boolean);
     if (!ents.length) throw new Error('Die KI hat keine zeichenbaren Elemente geliefert. ' + (res.questions || ''));
     setTool('select');
@@ -1466,7 +1577,7 @@ $('#aiGo').addEventListener('click', async () => {
     zoomFit();
     $('#aiText').value = '';
     $('#aiMode').hidden = false; $('#aiMode [value="edit"]').checked = true;
-    aiStatus('✓ ' + (res.summary || 'Gezeichnet.') + (res.questions ? '\n\nAnnahmen: ' + res.questions : '') + '\n\nNicht zufrieden? Einfach sagen, was anders sein soll, oder ↶ Rückgängig.');
+    aiStatus('✓ ' + (res.summary || 'Gezeichnet.') + (res.questions ? '\n\nAnnahmen: ' + res.questions : '') + '\n\nNicht zufrieden? Einfach sagen, was anders sein soll, oder ↶ Rückgängig.\nHinweis: KI-Vorschlag – Herstellervorgaben, Statik und Regelwerk prüfen.');
   } catch (e) {
     let m = e && e.message || String(e);
     if (Anthropic && e instanceof Anthropic.APIUserAbortError) m = 'Abgebrochen.';
@@ -1475,6 +1586,7 @@ $('#aiGo').addEventListener('click', async () => {
     else if (Anthropic && e instanceof Anthropic.RateLimitError) m = 'Zu viele Anfragen – bitte kurz warten und nochmal versuchen.';
     else if (Anthropic && e instanceof Anthropic.APIConnectionError) m = 'Keine Verbindung zur KI – Internet prüfen.';
     else if (Anthropic && e instanceof Anthropic.APIError && e.status === 400 && /credit|balance/i.test(m)) m = 'Kein Guthaben im Anthropic-Konto.';
+    else if (Anthropic && e instanceof Anthropic.APIError && e.status === 400 && /web_search|web search/i.test(m)) m = 'Websuche ist im Anthropic-Konto nicht freigeschaltet (Console → Einstellungen). Ohne „Herstellerseiten nachschlagen“ geht es trotzdem.';
     else if (e instanceof SyntaxError) m = 'Antwort der KI war unvollständig – bitte nochmal versuchen.';
     else if (!Anthropic) m = 'KI-Modul konnte nicht geladen werden – Internet prüfen.';
     aiStatus(m, true);
