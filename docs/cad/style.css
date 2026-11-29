@@ -120,3 +120,20 @@ dialog .help ul{margin:0;padding-left:18px}
   #panel .b{padding:7px 9px}
   #tools button{width:58px}
 }
+
+/* KI-Dialog */
+#aiDlg .ai{padding:16px}
+#aiDlg h3{margin:0 0 10px;font-size:17px}
+#aiText{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit;font-size:16px;resize:vertical}
+.ai-row{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.ai-row .btn{padding:8px 12px}
+#aiMic.rec{background:#c62828;color:#fff;border-color:#c62828}
+#aiThumbBox{position:relative;display:inline-flex}
+#aiThumb{height:56px;border-radius:6px;border:1px solid var(--line)}
+#aiThumbDel{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;border:0;background:#2a1f17;color:#fff;font-size:12px;padding:0}
+.ai-mode{display:flex;flex-direction:column;gap:4px;font-size:14px;margin:6px 0}
+.ai-mode label{display:flex;gap:6px;align-items:center}
+.ai-status{font-size:14px;color:var(--muted);min-height:1.4em;margin:8px 0 0;white-space:pre-wrap}
+.ai-status.err{color:var(--danger)}
+#aiDlg .ai-mode label{display:flex;margin:0;color:var(--fg);font-size:14px}
+#aiDlg .ai-mode input{display:inline-block;width:20px;height:20px;margin:0;flex:none}

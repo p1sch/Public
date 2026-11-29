@@ -38,6 +38,7 @@
     <button id="btnUndo" class="icon" title="Rückgängig (Strg+Z)">↶</button>
     <button id="btnRedo" class="icon" title="Wiederholen (Strg+Y)">↷</button>
     <button id="btnFit" class="icon" title="Alles zeigen">⤢</button>
+    <button id="btnAI" class="icon" title="KI-Zeichnen: beschreiben oder Skizze">✨</button>
     <button id="btnMenu" class="icon" title="Menü">⋮</button>
   </header>
   <div id="stage">
@@ -65,6 +66,7 @@
   <button data-m="dxf">DXF für CAD exportieren</button>
   <button data-m="json">Zeichnung exportieren (Datei)</button>
   <button data-m="clear" class="danger">Alles löschen</button>
+  <button data-m="aikey">KI-Schlüssel einrichten</button>
   <button data-m="help">Hilfe</button>
 </div>
 
@@ -77,6 +79,27 @@
       <button value="ok" type="submit" class="primary" id="dlgOk">OK</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="aiDlg">
+  <div class="ai">
+    <h3>✨ Detail beschreiben</h3>
+    <textarea id="aiText" rows="5" placeholder="z. B.: Sparrenauflager auf Mittelpfette. Sparren 8/20, Pfette 14/20, Dachneigung 35 Grad, Kerve 3 cm tief, Sparren steht 30 cm über."></textarea>
+    <div class="ai-row">
+      <button type="button" id="aiMic" class="btn">🎤 Sprechen</button>
+      <label class="btn">📷 Skizze<input type="file" id="aiFile" accept="image/*" hidden></label>
+      <span id="aiThumbBox" hidden><img id="aiThumb" alt="Skizze"><button type="button" id="aiThumbDel" title="Skizze entfernen">✕</button></span>
+    </div>
+    <div class="ai-mode" id="aiMode">
+      <label><input type="radio" name="aimode" value="add" checked> Zur Zeichnung hinzufügen</label>
+      <label><input type="radio" name="aimode" value="edit"> Ganze Zeichnung überarbeiten</label>
+    </div>
+    <p id="aiStatus" class="ai-status"></p>
+    <div class="dlg-actions">
+      <button type="button" id="aiClose" class="btn">Schließen</button>
+      <button type="button" id="aiGo" class="primary">Zeichnen</button>
+    </div>
+  </div>
 </dialog>
 
 <div id="toast" hidden></div>

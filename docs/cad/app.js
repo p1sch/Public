@@ -1033,7 +1033,7 @@ $('#layerSel').addEventListener('change', e => { S.layer = e.target.value; saveS
 
 // ---------- Tastatur ----------
 document.addEventListener('keydown', e => {
-  if (!doc || $('#editor').hidden || $('#dlg').open) return;
+  if (!doc || $('#editor').hidden || $('#dlg').open || $('#aiDlg').open) return;
   const inInput = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName);
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inInput) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !inInput) { e.preventDefault(); redo(); return; }
@@ -1160,6 +1160,7 @@ async function menuAction(m) {
     case 'json': download(new Blob([JSON.stringify(doc, null, 1)], { type: 'application/json' }), safeName() + '.holzcad.json'); break;
     case 'clear': if (doc.entities.length && confirm('Alle Elemente dieser Zeichnung löschen?')) { sel.clear(); draft = null; change(() => { doc.entities = []; }); } break;
     case 'help': showHelp(); break;
+    case 'aikey': aiSetupKey(); break;
   }
 }
 function download(blob, name) {
@@ -1241,7 +1242,7 @@ function ask(title, fields) {
     $('#dlgTitle').textContent = title; $('#dlgOk').hidden = false;
     $('#dlgBody').innerHTML = fields.map(f => f.type === 'select'
       ? `<label>${esc(f.label)}<select name="${f.k}">${f.options.map(([v, n]) => `<option value="${v}" ${v === f.value ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`
-      : `<label>${esc(f.label)}<input name="${f.k}" value="${esc(f.value)}" autocomplete="off"></label>`).join('');
+      : `<label>${esc(f.label)}<input name="${f.k}" type="${f.type || 'text'}" value="${esc(f.value)}" autocomplete="off"></label>`).join('');
     d.onclose = () => {
       if (d.returnValue !== 'ok') return res(null);
       const r = {}; fields.forEach(f => { r[f.k] = $(`#dlgBody [name="${f.k}"]`).value; }); res(r);
@@ -1267,6 +1268,10 @@ function showHelp() {
   <li><b>Fang</b> rastet auf Endpunkte, Mitten, Schnittpunkte. <b>∠</b> zieht auf 90°/45°/15°. <b>Raster</b> rastet auf glatte Werte.</li>
   <li><b>Auswahl</b>: Element antippen → Länge, Winkel, Ebene ändern; Ecken ziehen (verbundene Linien ziehen mit); Kopie, Drehen, Spiegeln, Bemaßen.</li>
   <li><b>Balken</b>: Querschnitt wählen (z. B. 8/16) und antippen – mit Holz-Kreuz und Beschriftung.</li></ul>
+  <h4>✨ KI-Zeichnen</h4>
+  <ul><li>Oben ✨ antippen, das Detail beschreiben (🎤 sprechen oder tippen) und bei Bedarf ein Foto der Handskizze anhängen.</li>
+  <li>Claude zeichnet das Detail mit Bemaßung. Danach kannst du sagen, was anders sein soll („Kerve 2 cm tiefer“).</li>
+  <li>Braucht Internet und einmalig einen eigenen Anthropic-API-Schlüssel (Menü ⋮).</li></ul>
   <h4>Weitergeben</h4>
   <ul><li>Menü ⋮: als Bild teilen (WhatsApp, Mail…), PNG, Drucken/PDF, DXF für CAD-Programme, oder als Datei für ein anderes Gerät.</li>
   <li>Alles wird nur auf diesem Gerät gespeichert und funktioniert auch ohne Netz.</li></ul>
@@ -1276,6 +1281,205 @@ function showHelp() {
 $('#btnHelpHome').addEventListener('click', showHelp);
 let toastT = 0;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2200); }
+
+// ---------- KI-Zeichnen (Claude) ----------
+// Beschreibung (getippt oder gesprochen) + optional Foto einer Handskizze -> Claude liefert Elemente als JSON.
+// Der API-Schlüssel bleibt nur in diesem Browser (localStorage) und geht direkt an api.anthropic.com.
+const AI_SDK = './vendor/anthropic-sdk-1.8.0.mjs';
+const AI_MODEL = 'claude-opus-5-5';
+const AI_PT = { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'], additionalProperties: false };
+const AI_ENT = {
+  type: 'object',
+  properties: {
+    type: { type: 'string', enum: ['line', 'poly', 'rect', 'circle', 'dim', 'text'] },
+    layer: { type: 'string', enum: ['holz', 'bestand', 'mass', 'hilf', 'notiz'] },
+    pts: { type: 'array', items: AI_PT },
+    closed: { type: 'boolean' },
+    r: { type: 'number' },
+    off: { type: 'number' },
+    text: { type: 'string' },
+    size: { type: 'number' },
+    holz: { type: 'boolean' },
+  },
+  required: ['type', 'layer', 'pts', 'closed', 'r', 'off', 'text', 'size', 'holz'],
+  additionalProperties: false,
+};
+const AI_SCHEMA = {
+  type: 'object',
+  properties: { entities: { type: 'array', items: AI_ENT }, summary: { type: 'string' }, questions: { type: 'string' } },
+  required: ['entities', 'summary', 'questions'],
+  additionalProperties: false,
+};
+const AI_SYSTEM = `Du bist technischer Zeichner in einem Zimmereibetrieb (Holzbau, Dachstuhl, Holzrahmenbau, Sanierung). Du erstellst 2D-Zeichnungen für eine einfache CAD-App auf Handy und PC: Details, Anschlüsse, Querschnitte, Ansichten, Schnitte und Aufmaß-Skizzen.
+
+Koordinaten: Millimeter, x nach rechts, y nach oben. Lege die Zeichnung sinnvoll um den Ursprung (0,0), z. B. Unterkante/Auflager auf y = 0.
+
+Elemente (Felder, die für einen Typ nicht gelten: 0, "" bzw. false):
+- line: pts = [Start, Ende].
+- poly: pts = Eckpunkte in Reihenfolge, closed = true für geschlossene Umrisse (z. B. schräg geschnittene Hölzer, Sparren in Neigung, Mauerwerk, Dämmung). Geschlossene Flächen zeigt die App mit m².
+- rect: achsparalleles Rechteck, pts = [zwei gegenüberliegende Ecken]. holz = true zeichnet das Holz-Querschnittskreuz (nur für geschnittenes Holz im Querschnitt). text = optionale Beschriftung über dem Rechteck (z. B. "14/20").
+- circle: pts = [Mittelpunkt], r = Radius (z. B. Bolzen, Dübel, Bohrungen).
+- dim: Bemaßung, pts = [Punkt a, Punkt b], off = Abstand der Maßlinie in mm, positiv = links der Richtung a→b (bei a→b nach rechts liegt die Maßlinie darüber), negativ = rechts davon. Der Maßtext entsteht automatisch aus der Länge.
+- text: pts = [linker Grundlinienpunkt], text = Beschriftung, size = Schrifthöhe in mm.
+
+Ebenen: holz = neue Holzbauteile, bestand = vorhandene Bauteile/Mauerwerk/Beton/Stahl, mass = Bemaßung, hilf = Achsen, Hilfs- und Schnittlinien (gestrichelt), notiz = Beschriftungen und Hinweise.
+
+Fachliche Regeln:
+- Holzquerschnitte werden wie im Zimmererhandwerk als b/h in cm angegeben: 8/20 = 80 mm breit, 200 mm hoch. Im Querschnitt als rect mit holz = true; in Längsansicht ohne Kreuz (rect oder poly).
+- Geneigte Bauteile (Sparren, Streben, Kopfbänder) als geschlossenes poly mit korrekter Neigung; Höhe des Sparrens senkrecht zur Sparrenachse messen. Kerven, Klauen, Versätze, Zapfen und Überstände geometrisch sauber ausbilden.
+- Bemaße die wesentlichen Maße (Querschnitte, Abstände, Überstände, Höhen, Kervtiefe) mit dim auf Ebene mass. Abstand der Maßlinien bei Details etwa 40–120 mm, bei größeren Zeichnungen etwa 1/15 der Zeichnungsgröße; mehrere Maßketten gestaffelt, damit nichts überlappt.
+- Beschrifte die Bauteile kurz (z. B. "Sparren 8/20", "Mittelpfette 14/20", "Dachneigung 35°") mit text auf Ebene notiz; Schrifthöhe etwa 1/30 der Zeichnungsbreite.
+- Liegt ein Foto einer Handskizze bei, übernimm Aufbau, Anordnung und die darin eingetragenen Maße. Maße aus dem Text haben Vorrang vor der Skizze; die Skizze ist nicht maßstäblich.
+- Fehlende Angaben ergänzt du fachüblich und realistisch, statt nachzufragen. Nenne die wichtigsten Annahmen kurz in questions (sonst ""). summary: ein bis zwei Sätze auf Deutsch, was gezeichnet wurde.
+
+Wird eine bestehende Zeichnung mitgeschickt: Im Modus "hinzufügen" lieferst du nur die neuen Elemente, passend zu den vorhandenen Koordinaten. Im Modus "überarbeiten" lieferst du die komplette neue Zeichnung (alle Elemente, auch unveränderte).`;
+
+let aiSketch = null, aiRec = null, aiAbort = null;
+const aiKey = () => LS.get('holzcad.apikey', '');
+function entToAI(e) {
+  const base = { type: e.t, layer: e.layer || 'bestand', pts: [], closed: false, r: 0, off: 0, text: '', size: 0, holz: false };
+  const r = n => Math.round(n * 10) / 10, P = p => ({ x: r(p.x), y: r(p.y) });
+  switch (e.t) {
+    case 'line': return { ...base, pts: [P(e.a), P(e.b)] };
+    case 'poly': return { ...base, pts: e.pts.map(P), closed: !!e.closed };
+    case 'rect': return { ...base, pts: [P({ x: e.x, y: e.y }), P({ x: e.x + e.w, y: e.y + e.h })], holz: !!e.holz, text: e.label || '' };
+    case 'circle': return { ...base, pts: [P(e.c)], r: r(e.r) };
+    case 'dim': return { ...base, pts: [P(e.a), P(e.b)], off: r(e.off), text: e.txt || '' };
+    case 'text': return { ...base, pts: [P(e.p)], text: e.s, size: r(e.h) };
+  }
+  return null;
+}
+function aiToEnt(o) {
+  const ok = p => p && isFinite(p.x) && isFinite(p.y) && Math.abs(p.x) < 1e7 && Math.abs(p.y) < 1e7;
+  const pts = (Array.isArray(o.pts) ? o.pts : []).filter(ok).map(cp);
+  const layer = LAYERS[o.layer] ? o.layer : 'bestand';
+  switch (o.type) {
+    case 'line': return pts.length >= 2 && dist(pts[0], pts[1]) > 1e-6 ? { t: 'line', a: pts[0], b: pts[1], layer } : null;
+    case 'poly': return pts.length >= 2 ? { t: 'poly', pts, closed: !!o.closed && pts.length > 2, layer } : null;
+    case 'rect': { if (pts.length < 2) return null; const r = rectFrom(pts[0], pts[1]); if (!(r.w > 0 && r.h > 0)) return null;
+      const e = { t: 'rect', ...r, holz: !!o.holz, layer }; if (o.text) e.label = String(o.text).slice(0, 40); return e; }
+    case 'circle': return pts.length >= 1 && o.r > 0 ? { t: 'circle', c: pts[0], r: +o.r, layer } : null;
+    case 'dim': { if (pts.length < 2 || dist(pts[0], pts[1]) < 1e-6) return null; const e = { t: 'dim', a: pts[0], b: pts[1], off: isFinite(o.off) ? +o.off : 0, layer: 'mass' }; if (o.text) e.txt = String(o.text).slice(0, 40); return e; }
+    case 'text': return pts.length >= 1 && String(o.text || '').trim() ? { t: 'text', p: pts[0], s: String(o.text).slice(0, 200), h: o.size > 0 ? +o.size : defaultTextH(), layer } : null;
+  }
+  return null;
+}
+function aiStatus(msg, err) { const s = $('#aiStatus'); s.textContent = msg; s.classList.toggle('err', !!err); }
+function aiBusy(b) { $('#aiGo').disabled = b; $('#aiGo').textContent = b ? 'Zeichnet …' : 'Zeichnen'; $('#aiClose').textContent = b ? 'Abbrechen' : 'Schließen'; }
+async function aiSetupKey() {
+  const r = await ask('KI-Schlüssel (Anthropic)', [{ k: 'key', label: 'API-Schlüssel (beginnt mit sk-ant-…). Bekommst du unter console.anthropic.com → API Keys. Er wird nur auf diesem Gerät gespeichert und direkt an Anthropic geschickt. Abrechnung über dein Anthropic-Konto, je Zeichnung meist nur einige Cent. Feld leeren = Schlüssel löschen.', value: aiKey(), type: 'password' }]);
+  if (!r) return false;
+  const k = r.key.trim();
+  if (k) LS.set('holzcad.apikey', k); else LS.del('holzcad.apikey');
+  toast(k ? 'KI-Schlüssel gespeichert' : 'KI-Schlüssel gelöscht');
+  return !!k;
+}
+async function openAI() {
+  if (!aiKey() && !(await aiSetupKey())) return;
+  const has = doc.entities.length > 0;
+  $('#aiMode').hidden = !has;
+  if (!has) $('#aiMode [value="add"]').checked = true;
+  aiStatus(navigator.onLine === false ? 'Kein Internet – die KI braucht eine Verbindung.' : '');
+  $('#aiDlg').showModal();
+  if (!isTouch) $('#aiText').focus();
+}
+$('#btnAI').addEventListener('click', openAI);
+$('#aiClose').addEventListener('click', () => { if (aiAbort) { aiAbort.abort(); return; } aiStopMic(); $('#aiDlg').close(); });
+$('#aiDlg').addEventListener('cancel', e => { if (aiAbort) { e.preventDefault(); aiAbort.abort(); } aiStopMic(); });
+
+// Spracheingabe
+function aiStopMic() { if (aiRec) { try { aiRec.stop(); } catch (e) { /* egal */ } } }
+$('#aiMic').addEventListener('click', () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast('Spracheingabe hier nicht verfügbar – nutze das Mikrofon der Tastatur'); $('#aiText').focus(); return; }
+  if (aiRec) { aiStopMic(); return; }
+  const ta = $('#aiText'), base = ta.value.trim();
+  let done = '';
+  const rec = new SR(); aiRec = rec;
+  rec.lang = 'de-DE'; rec.continuous = true; rec.interimResults = true;
+  rec.onresult = ev => {
+    let interim = '';
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const t = ev.results[i][0].transcript;
+      if (ev.results[i].isFinal) done += (done ? ' ' : '') + t.trim(); else interim += t;
+    }
+    ta.value = [base, done, interim.trim()].filter(Boolean).join(' ');
+  };
+  rec.onerror = ev => { if (ev.error === 'not-allowed') toast('Mikrofon nicht erlaubt'); else if (ev.error !== 'no-speech' && ev.error !== 'aborted') toast('Spracheingabe: ' + ev.error); };
+  rec.onend = () => { aiRec = null; $('#aiMic').classList.remove('rec'); $('#aiMic').textContent = '🎤 Sprechen'; ta.value = [base, done].filter(Boolean).join(' '); };
+  try { rec.start(); $('#aiMic').classList.add('rec'); $('#aiMic').textContent = '⏹ Stopp'; aiStatus('Ich höre zu … beschreibe das Detail.'); }
+  catch (e) { aiRec = null; toast('Spracheingabe konnte nicht starten'); }
+});
+
+// Skizze: verkleinern (max. 1568 px), damit es schnell und günstig bleibt
+$('#aiFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const bmp = await createImageBitmap(f);
+    const k = Math.min(1, 1568 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const url = c.toDataURL('image/jpeg', 0.85);
+    aiSketch = { data: url.split(',')[1], url };
+    $('#aiThumb').src = url; $('#aiThumbBox').hidden = false;
+  } catch (x) { toast('Bild konnte nicht gelesen werden'); }
+});
+$('#aiThumbDel').addEventListener('click', () => { aiSketch = null; $('#aiThumbBox').hidden = true; });
+
+$('#aiGo').addEventListener('click', async () => {
+  aiStopMic();
+  const text = $('#aiText').value.trim();
+  if (!text && !aiSketch) { aiStatus('Bitte beschreiben oder eine Skizze anhängen.', true); return; }
+  const mode = doc.entities.length && $('#aiMode [value="edit"]').checked ? 'edit' : 'add';
+  const content = [];
+  if (aiSketch) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: aiSketch.data } }, { type: 'text', text: 'Das Bild ist meine grobe Handskizze als Vorlage.' });
+  if (doc.entities.length) content.push({ type: 'text', text: `Bestehende Zeichnung (Modus: ${mode === 'edit' ? 'überarbeiten' : 'hinzufügen'}):\n` + JSON.stringify({ entities: doc.entities.map(entToAI).filter(Boolean) }) });
+  content.push({ type: 'text', text: 'Auftrag: ' + (text || 'Zeichne die Skizze sauber als CAD-Detail.') });
+  aiBusy(true); aiStatus('Claude zeichnet … das dauert meist 20–60 Sekunden.');
+  aiAbort = new AbortController();
+  let Anthropic;
+  try {
+    ({ default: Anthropic } = await import(AI_SDK));
+    const client = new Anthropic({ apiKey: aiKey(), dangerouslyAllowBrowser: true, maxRetries: 2 });
+    const stream = client.beta.messages.stream({
+      model: AI_MODEL,
+      max_tokens: 32000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { effort: 'high', format: { type: 'json_schema', schema: AI_SCHEMA } },
+      system: AI_SYSTEM,
+      messages: [{ role: 'user', content }],
+    }, { signal: aiAbort.signal });
+    const msg = await stream.finalMessage();
+    if (msg.stop_reason === 'refusal') throw new Error('Die KI hat diese Anfrage abgelehnt. Bitte anders formulieren.');
+    if (msg.stop_reason === 'max_tokens') throw new Error('Die Zeichnung wurde zu groß. Bitte in kleinere Teile aufteilen.');
+    const tb = msg.content.find(b => b.type === 'text');
+    if (!tb) throw new Error('Keine Antwort erhalten.');
+    const res = JSON.parse(tb.text);
+    const ents = (res.entities || []).map(aiToEnt).filter(Boolean);
+    if (!ents.length) throw new Error('Die KI hat keine zeichenbaren Elemente geliefert. ' + (res.questions || ''));
+    setTool('select');
+    change(() => {
+      if (mode === 'edit') doc.entities = [];
+      sel.clear(); ents.forEach(addEnt);
+    });
+    zoomFit();
+    $('#aiText').value = '';
+    $('#aiMode').hidden = false; $('#aiMode [value="edit"]').checked = true;
+    aiStatus('✓ ' + (res.summary || 'Gezeichnet.') + (res.questions ? '\n\nAnnahmen: ' + res.questions : '') + '\n\nNicht zufrieden? Einfach sagen, was anders sein soll, oder ↶ Rückgängig.');
+  } catch (e) {
+    let m = e && e.message || String(e);
+    if (Anthropic && e instanceof Anthropic.APIUserAbortError) m = 'Abgebrochen.';
+    else if (Anthropic && e instanceof Anthropic.AuthenticationError) m = 'KI-Schlüssel ungültig – bitte im Menü ⋮ neu eintragen.';
+    else if (Anthropic && e instanceof Anthropic.PermissionDeniedError) m = 'Kein Zugriff mit diesem Schlüssel (Guthaben/Berechtigung im Anthropic-Konto prüfen).';
+    else if (Anthropic && e instanceof Anthropic.RateLimitError) m = 'Zu viele Anfragen – bitte kurz warten und nochmal versuchen.';
+    else if (Anthropic && e instanceof Anthropic.APIConnectionError) m = 'Keine Verbindung zur KI – Internet prüfen.';
+    else if (Anthropic && e instanceof Anthropic.APIError && e.status === 400 && /credit|balance/i.test(m)) m = 'Kein Guthaben im Anthropic-Konto.';
+    else if (e instanceof SyntaxError) m = 'Antwort der KI war unvollständig – bitte nochmal versuchen.';
+    else if (!Anthropic) m = 'KI-Modul konnte nicht geladen werden – Internet prüfen.';
+    aiStatus(m, true);
+  } finally { aiAbort = null; aiBusy(false); }
+});
 
 // ---------- Start ----------
 new ResizeObserver(() => { if (doc) resize(); }).observe($('#stage'));
