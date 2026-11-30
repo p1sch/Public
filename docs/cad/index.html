@@ -48,6 +48,7 @@
       <button data-chip="snap">Fang</button>
       <button data-chip="ortho">∠</button>
       <button data-chip="labels">Längen</button>
+      <button data-chip="bg" hidden>Bild</button>
       <button data-chip="unit">mm</button>
       <select id="layerSel" title="Aktive Ebene"></select>
     </div>
@@ -66,7 +67,10 @@
   <button data-m="dxf">DXF für CAD exportieren</button>
   <button data-m="json">Zeichnung exportieren (Datei)</button>
   <button data-m="clear" class="danger">Alles löschen</button>
-  <button data-m="aikey">KI-Schlüssel einrichten</button>
+  <button data-m="bg">Skizze/Foto als Hintergrund</button>
+  <button data-m="bgcal" data-needbg>Hintergrund maßstäblich machen</button>
+  <button data-m="bgdel" data-needbg>Hintergrund entfernen</button>
+  <button data-m="aikey">KI-Schlüssel (optional)</button>
   <button data-m="help">Hilfe</button>
 </div>
 
@@ -95,6 +99,15 @@
       <label><input type="radio" name="aimode" value="edit"> Ganze Zeichnung überarbeiten</label>
     </div>
     <label class="ai-web"><input type="checkbox" id="aiWeb"> Herstellerseiten nachschlagen (Steico, pro clima, Knauf …) – genauer, aber langsamer</label>
+    <div id="aiAppBox" class="ai-app" hidden>
+      <p class="ai-hint"><b>Ohne API-Schlüssel – über die Claude-App:</b> „An Claude senden“ übergibt Skizze und Auftrag an die Claude-App (dein Abo). Dort die Antwort abwarten, kopieren und hier einfügen.</p>
+      <textarea id="aiPaste" rows="3" placeholder="Antwort von Claude hier einfügen"></textarea>
+      <div class="ai-row">
+        <button type="button" id="aiClip" class="btn">📋 Aus Zwischenablage</button>
+        <button type="button" id="aiApply" class="btn">✓ Übernehmen</button>
+      </div>
+      <button type="button" id="aiUseKey" class="linkbtn">Ich habe doch einen API-Schlüssel</button>
+    </div>
     <p id="aiStatus" class="ai-status"></p>
     <div class="dlg-actions">
       <button type="button" id="aiClose" class="btn">Schließen</button>
@@ -103,6 +116,7 @@
   </div>
 </dialog>
 
+<input type="file" id="bgFile" accept="image/*" hidden>
 <div id="toast" hidden></div>
 <div id="print"></div>
 
