@@ -35,6 +35,8 @@ public final class Einstellungen {
 
     public static boolean startStunden(Context c) { return b(c, START_STUNDEN, true); }
     public static boolean startTeams(Context c) { return b(c, START_TEAMS, true); }
+    public static final String START_OUTLOOK = "start_outlook";
+    public static boolean startOutlook(Context c) { return b(c, START_OUTLOOK, true); }
     public static String sortierung(Context c) { return s(c, SORTIERUNG, SORT_GEAENDERT); }
 
     // ---------------------------------------------------------------- Microsoft Teams

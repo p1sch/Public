@@ -30,7 +30,7 @@ public class MainActivity extends Activity {
     private BaseAdapter adapter;
     private TextView leer;
     private TextView stempel;
-    private TextView teamsKnopf;
+    private TextView teamsKnopf, outlookKnopf;
     private LinearLayout knopfZeile;
 
     @Override
@@ -74,11 +74,18 @@ public class MainActivity extends Activity {
         teamsKnopf.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
         teamsKnopf.setBackground(Ui.rounded(Ui.WEISS, Ui.BLAU, Ui.dp(this, 10), Ui.dp(this, 2)));
         teamsKnopf.setOnClickListener(v -> startActivity(new Intent(this, TeamsActivity.class)));
+        outlookKnopf = Ui.text(this, "📧 Outlook", 15, OUTLOOK_BLAU, true);
+        outlookKnopf.setGravity(Gravity.CENTER);
+        outlookKnopf.setSingleLine(true);
+        outlookKnopf.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
+        outlookKnopf.setBackground(Ui.rounded(Ui.WEISS, OUTLOOK_BLAU, Ui.dp(this, 10), Ui.dp(this, 2)));
+        outlookKnopf.setOnClickListener(v -> outlookOeffnen());
         LinearLayout.LayoutParams lpK1 = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1);
         LinearLayout.LayoutParams lpK2 = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1);
-        lpK2.setMarginStart(Ui.dp(this, 8));
+        LinearLayout.LayoutParams lpK3 = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1);
         knopfZeile.addView(stempel, lpK1);
         knopfZeile.addView(teamsKnopf, lpK2);
+        knopfZeile.addView(outlookKnopf, lpK3);
         LinearLayout.LayoutParams lpZ = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lpZ.setMargins(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), 0);
         root.addView(knopfZeile, lpZ);
@@ -119,13 +126,41 @@ public class MainActivity extends Activity {
     }
 
     private void knoepfeAnzeigen() {
-        boolean st = Einstellungen.startStunden(this), tm = Einstellungen.startTeams(this);
+        boolean st = Einstellungen.startStunden(this), tm = Einstellungen.startTeams(this), ol = Einstellungen.startOutlook(this);
         stempel.setVisibility(st ? View.VISIBLE : View.GONE);
         teamsKnopf.setVisibility(tm ? View.VISIBLE : View.GONE);
+        outlookKnopf.setVisibility(ol ? View.VISIBLE : View.GONE);
         ((LinearLayout.LayoutParams) teamsKnopf.getLayoutParams()).setMarginStart(st ? Ui.dp(this, 8) : 0);
-        knopfZeile.setVisibility(st || tm ? View.VISIBLE : View.GONE);
+        ((LinearLayout.LayoutParams) outlookKnopf.getLayoutParams()).setMarginStart(st || tm ? Ui.dp(this, 8) : 0);
+        knopfZeile.setVisibility(st || tm || ol ? View.VISIBLE : View.GONE);
         if (st) stempelAnzeigen();
         if (tm) teamsKnopf.setText(TeamsKonto.angemeldet(this) ? "👥 Teams ✓" : "👥 Teams");
+    }
+
+    static final int OUTLOOK_BLAU = 0xFF0F6CBD;
+    static final String OUTLOOK_PAKET = "com.microsoft.office.outlook";
+
+    /** Öffnet die Outlook-App; ist sie nicht installiert: Play Store oder Outlook im Browser. */
+    private void outlookOeffnen() {
+        Intent app = getPackageManager().getLaunchIntentForPackage(OUTLOOK_PAKET);
+        if (app != null) {
+            try { startActivity(app); return; } catch (Exception ignored) {}
+        }
+        new AlertDialog.Builder(this).setTitle("📧 Outlook ist nicht installiert")
+                .setMessage("Die Outlook-App wurde auf diesem Handy nicht gefunden.")
+                .setPositiveButton("Im Play Store installieren", (d, w) -> link("market://details?id=" + OUTLOOK_PAKET,
+                        "https://play.google.com/store/apps/details?id=" + OUTLOOK_PAKET))
+                .setNeutralButton("Im Browser öffnen", (d, w) -> link("https://outlook.office.com/mail/", null))
+                .setNegativeButton("Abbrechen", null).show();
+    }
+
+    private void link(String url, String ersatz) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+        } catch (Exception e) {
+            if (ersatz != null) link(ersatz, null);
+            else android.widget.Toast.makeText(this, url, android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 
     private void stempelAnzeigen() {

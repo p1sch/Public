@@ -4,6 +4,11 @@
     <!-- Microsoft Teams: Anmeldung und Abgleich -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Outlook-Knopf auf der Startseite: prüfen, ob die Outlook-App installiert ist -->
+    <queries>
+        <package android:name="com.microsoft.office.outlook" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"

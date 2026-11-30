@@ -78,9 +78,37 @@ public class EinstellungenTest {
         png(d.getWindow().getDecorView(), "31_neue_baustelle");
         d.dismiss();
 
+        // Outlook-Knopf: ohne installierte App → Angebot Play Store / Browser
+        android.widget.TextView outlook = text(main.getWindow().getDecorView(), "📧 Outlook");
+        assertNotNull(outlook);
+        assertTrue(outlook.isShown());
+        outlook.performClick();
+        ShadowLooper.idleMainLooper();
+        AlertDialog ol = (AlertDialog) ShadowDialog.getLatestDialog();
+        assertTrue(ol.isShowing());
+        png(ol.getWindow().getDecorView(), "36_outlook_fehlt");
+        ol.dismiss();
+        // mit installierter Outlook-App → App wird gestartet
+        android.content.pm.PackageInfo pi = new android.content.pm.PackageInfo();
+        pi.packageName = MainActivity.OUTLOOK_PAKET;
+        android.content.Intent start = new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER).setPackage(MainActivity.OUTLOOK_PAKET);
+        android.content.pm.ResolveInfo ri = new android.content.pm.ResolveInfo();
+        ri.activityInfo = new android.content.pm.ActivityInfo();
+        ri.activityInfo.packageName = MainActivity.OUTLOOK_PAKET;
+        ri.activityInfo.name = "com.microsoft.office.outlook.MainActivity";
+        org.robolectric.shadows.ShadowPackageManager spm = org.robolectric.Shadows.shadowOf(main.getPackageManager());
+        spm.installPackage(pi);
+        spm.addResolveInfoForIntent(start, ri);
+        outlook.performClick();
+        ShadowLooper.idleMainLooper();
+        android.content.Intent gestartet = org.robolectric.Shadows.shadowOf(main).getNextStartedActivity();
+        assertNotNull(gestartet);
+        assertEquals(MainActivity.OUTLOOK_PAKET, gestartet.getComponent() != null ? gestartet.getComponent().getPackageName() : gestartet.getPackage());
+
         // Knöpfe ausblenden über die Einstellungen
         Einstellungen.setze(main, Einstellungen.START_STUNDEN, false);
         Einstellungen.setze(main, Einstellungen.START_TEAMS, false);
+        Einstellungen.setze(main, Einstellungen.START_OUTLOOK, false);
         Einstellungen.setze(main, Einstellungen.SORTIERUNG, Einstellungen.SORT_NAME);
         main = Robolectric.buildActivity(MainActivity.class).setup().get();
         ShadowLooper.idleMainLooper();
@@ -167,6 +195,16 @@ public class EinstellungenTest {
             for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
                 T t = finde(((ViewGroup) v).getChildAt(i), k);
                 if (t != null) return t;
+            }
+        return null;
+    }
+
+    private static android.widget.TextView text(View v, String t) {
+        if (v instanceof android.widget.TextView && ((android.widget.TextView) v).getText().toString().startsWith(t)) return (android.widget.TextView) v;
+        if (v instanceof ViewGroup)
+            for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
+                android.widget.TextView x = text(((ViewGroup) v).getChildAt(i), t);
+                if (x != null) return x;
             }
         return null;
     }

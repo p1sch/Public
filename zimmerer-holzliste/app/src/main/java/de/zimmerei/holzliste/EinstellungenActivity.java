@@ -79,6 +79,7 @@ public class EinstellungenActivity extends Activity {
         k = karte("🏠  Startseite");
         schalter(k, "⏱ Stunden-Knopf zeigen", null, Einstellungen.START_STUNDEN, true);
         schalter(k, "👥 Teams-Knopf zeigen", null, Einstellungen.START_TEAMS, true);
+        schalter(k, "📧 Outlook-Knopf zeigen", "Öffnet die Outlook-App", Einstellungen.START_OUTLOOK, true);
         String sort = Einstellungen.sortierung(this);
         String[] sortNamen = {"Zuletzt geändert zuerst", "Nach Name (A–Z)", "Nach Datum (neueste zuerst)"};
         String[] sortWerte = {Einstellungen.SORT_GEAENDERT, Einstellungen.SORT_NAME, Einstellungen.SORT_DATUM};
