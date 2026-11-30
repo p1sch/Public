@@ -1,0 +1,241 @@
+package de.zimmerei.holzliste;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 🔔 Glocke auf der Startseite: neuer Stand in Team-Baustellen (jemand anders hat gespeichert), Erwähnungen
+ * mit deinem Namen in den Kanälen deiner Baustellen-Teams und ungelesene Outlook-E-Mails.
+ * Abgerufen wird im Hintergrund beim Öffnen der Startseite; das Ergebnis liegt zwischengespeichert vor.
+ */
+public final class Glocke {
+
+    private Glocke() {}
+
+    public static final String AENDERUNG = "aenderung", ERWAEHNUNG = "erwaehnung", MAIL = "mail";
+    static final int MAX_MAILS = 25, MAX_BEITRAEGE = 25;
+
+    /** Ein Eintrag in der Glocke. */
+    public static final class Eintrag {
+        public String art = "", titel = "", text = "", link = "", baustelle = "";
+        public long zeit;
+
+        JSONObject json() throws org.json.JSONException {
+            JSONObject o = new JSONObject();
+            o.put("art", art); o.put("titel", titel); o.put("text", text); o.put("link", link);
+            o.put("baustelle", baustelle); o.put("zeit", zeit);
+            return o;
+        }
+
+        static Eintrag von(JSONObject o) {
+            Eintrag e = new Eintrag();
+            e.art = o.optString("art"); e.titel = o.optString("titel"); e.text = o.optString("text");
+            e.link = o.optString("link"); e.baustelle = o.optString("baustelle"); e.zeit = o.optLong("zeit");
+            return e;
+        }
+    }
+
+    /** Ergebnis eines Abrufs: Einträge (neueste zuerst) und Hinweise, was nicht ging. */
+    public static final class Stand {
+        public final List<Eintrag> eintraege = new ArrayList<>();
+        public final List<String> hinweise = new ArrayList<>();
+        public long abgerufen;
+    }
+
+    private static SharedPreferences prefs(Context c) {
+        return c.getApplicationContext().getSharedPreferences("glocke", Context.MODE_PRIVATE);
+    }
+
+    // ================================================================ Gelesen / Anzahl
+
+    /** Wann die Glocke zuletzt geöffnet wurde – was danach kam, gilt als neu. */
+    public static long gesehenAm(Context c) { return prefs(c).getLong("gesehen", 0); }
+
+    public static void gesehen(Context c) { prefs(c).edit().putLong("gesehen", System.currentTimeMillis()).apply(); }
+
+    /** Anzahl neuer Einträge seit dem letzten Öffnen (für die Zahl an der Glocke). */
+    public static int neu(Context c) {
+        long g = gesehenAm(c);
+        int n = 0;
+        for (Eintrag e : gespeichert(c).eintraege) if (e.zeit > g || (AENDERUNG.equals(e.art) && e.zeit == 0)) n++;
+        return n;
+    }
+
+    public static Stand gespeichert(Context c) {
+        Stand s = new Stand();
+        try {
+            JSONObject o = new JSONObject(prefs(c).getString("stand", "{}"));
+            JSONArray a = o.optJSONArray("eintraege");
+            if (a != null) for (int i = 0; i < a.length(); i++) s.eintraege.add(Eintrag.von(a.getJSONObject(i)));
+            JSONArray h = o.optJSONArray("hinweise");
+            if (h != null) for (int i = 0; i < h.length(); i++) s.hinweise.add(h.getString(i));
+            s.abgerufen = o.optLong("abgerufen");
+        } catch (Exception ignored) {
+        }
+        return s;
+    }
+
+    private static void speichern(Context c, Stand s) {
+        try {
+            JSONArray a = new JSONArray();
+            for (Eintrag e : s.eintraege) a.put(e.json());
+            JSONObject o = new JSONObject();
+            o.put("eintraege", a);
+            o.put("hinweise", new JSONArray(s.hinweise));
+            o.put("abgerufen", s.abgerufen);
+            prefs(c).edit().putString("stand", o.toString()).apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    // ================================================================ Abrufen (Hintergrund-Thread)
+
+    /** Holt alles neu (im Hintergrund aufrufen). Fehler einer Quelle landen als Hinweis, die anderen laufen weiter. */
+    public static Stand abrufen(Context c) {
+        Stand s = new Stand();
+        s.abgerufen = System.currentTimeMillis();
+        boolean angemeldet = TeamsKonto.angemeldet(c);
+        Graph g = angemeldet ? TeamSync.graph(c) : null;
+
+        if (Einstellungen.glockeAenderungen(c)) aenderungen(c, g, s);
+        if (angemeldet && Einstellungen.glockeMicrosoft(c) && !TeamsKonto.glockeErlaubt(c) && !testModus)
+            s.hinweise.add("Für E-Mails und Erwähnungen einmal neu bei Microsoft anmelden (⚙️ Einstellungen → 🔔 Glocke).");
+        else if (angemeldet) {
+            if (Einstellungen.glockeErwaehnungen(c)) erwaehnungen(c, g, s);
+            if (Einstellungen.glockeMails(c)) mails(g, s);
+        } else if (Einstellungen.glockeMicrosoft(c)) {
+            s.hinweise.add("Mit Microsoft verbinden, dann erscheinen hier Erwähnungen aus Teams und deine E-Mails.");
+        }
+        s.eintraege.sort((a, b) -> Long.compare(b.zeit, a.zeit));
+        speichern(c, s);
+        return s;
+    }
+
+    /** Nur für Tests: Rechte-Prüfung überspringen. */
+    static boolean testModus;
+
+    /** Team-Baustellen, bei denen jemand anders inzwischen gespeichert hat. */
+    static void aenderungen(Context c, Graph g, Stand s) {
+        for (Holzliste h : Storage.alle(c)) {
+            if (!TeamSync.verknuepft(h)) continue;
+            if (TeamSync.konflikt(c, h.id)) {
+                Eintrag e = new Eintrag();
+                e.art = AENDERUNG; e.baustelle = h.id; e.zeit = System.currentTimeMillis();
+                e.titel = "⚠ " + h.titel() + ": zwei Stände";
+                e.text = "Im Team und auf dem Handy wurde gleichzeitig geändert – antippen und klären";
+                s.eintraege.add(e);
+                continue;
+            }
+            if (g == null) continue;
+            try {
+                Graph.Datei d = g.datei(h.teamDrive, h.teamOrdner, TeamSync.DATEI);
+                String bekannt = TeamSync.bekannterETag(c, h.id);
+                if (d == null || bekannt.isEmpty() || d.eTag.equals(bekannt)) continue;
+                Eintrag e = new Eintrag();
+                e.art = AENDERUNG; e.baustelle = h.id; e.zeit = d.geaendertAm;
+                e.titel = "📋 " + h.titel() + ": neuer Stand im Team";
+                e.text = (d.geaendertVon.isEmpty() ? "Jemand im Team" : d.geaendertVon) + " hat geändert – antippen zum Laden";
+                s.eintraege.add(e);
+            } catch (IOException ex) {
+                hinweis(s, "Teams", ex);
+                return;
+            }
+        }
+    }
+
+    /** Erwähnungen mit deinem Namen in den Kanälen deiner Baustellen-Teams. */
+    static void erwaehnungen(Context c, Graph g, Stand s) {
+        try {
+            String ich = TeamsKonto.meineId(c);
+            if (ich.isEmpty()) {
+                ich = g.meineId();
+                TeamsKonto.setzeMeineId(c, ich);
+            }
+            Map<String, String[]> kanaele = new LinkedHashMap<>(); // teamId/kanal → {teamId, kanalId, teamName}
+            for (Holzliste h : Storage.alle(c))
+                if (TeamSync.verknuepft(h)) kanaele.put(h.teamId + "/" + h.teamKanal, new String[]{h.teamId, h.teamKanal, h.teamName});
+            for (String[] k : kanaele.values()) {
+                for (JSONObject m : g.kanalBeitraege(k[0], k[1], MAX_BEITRAEGE)) {
+                    if (!erwaehnt(m, ich)) continue;
+                    Eintrag e = new Eintrag();
+                    e.art = ERWAEHNUNG;
+                    e.zeit = Graph.zeit(m.optString("createdDateTime"));
+                    String von = absender(m);
+                    e.titel = "💬 " + (von.isEmpty() ? "Jemand" : von) + " hat dich erwähnt · " + k[2];
+                    e.text = kurz(ohneHtml(m.optJSONObject("body") == null ? "" : m.optJSONObject("body").optString("content")), 160);
+                    e.link = m.optString("webUrl", "");
+                    s.eintraege.add(e);
+                }
+            }
+        } catch (IOException ex) {
+            hinweis(s, "Teams-Erwähnungen", ex);
+        }
+    }
+
+    /** Ungelesene E-Mails im Posteingang. */
+    static void mails(Graph g, Stand s) {
+        try {
+            for (JSONObject m : g.ungeleseneMails(MAX_MAILS)) {
+                Eintrag e = new Eintrag();
+                e.art = MAIL;
+                e.zeit = Graph.zeit(m.optString("receivedDateTime"));
+                JSONObject f = m.optJSONObject("from");
+                JSONObject a = f == null ? null : f.optJSONObject("emailAddress");
+                String von = a == null ? "" : a.optString("name", a.optString("address", ""));
+                String betreff = m.optString("subject", "");
+                e.titel = "📧 " + (von.isEmpty() ? "E-Mail" : von) + ": " + (betreff.isEmpty() || "null".equals(betreff) ? "(kein Betreff)" : betreff);
+                e.text = kurz(m.optString("bodyPreview", ""), 140);
+                e.link = m.optString("webLink", "");
+                s.eintraege.add(e);
+            }
+        } catch (IOException ex) {
+            hinweis(s, "E-Mails", ex);
+        }
+    }
+
+    static boolean erwaehnt(JSONObject m, String ich) {
+        JSONArray a = m.optJSONArray("mentions");
+        if (a == null || ich == null || ich.isEmpty()) return false;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject x = a.optJSONObject(i);
+            JSONObject wer = x == null ? null : x.optJSONObject("mentioned");
+            JSONObject u = wer == null ? null : wer.optJSONObject("user");
+            if (u != null && ich.equalsIgnoreCase(u.optString("id"))) return true;
+        }
+        return false;
+    }
+
+    private static String absender(JSONObject m) {
+        JSONObject f = m.optJSONObject("from");
+        JSONObject u = f == null ? null : f.optJSONObject("user");
+        return u == null ? "" : u.optString("displayName", "");
+    }
+
+    static String ohneHtml(String html) {
+        if (html == null) return "";
+        return html.replaceAll("(?s)<[^>]*>", " ").replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<")
+                .replace("&gt;", ">").replace("&quot;", "\"").replaceAll("\\s+", " ").trim();
+    }
+
+    private static String kurz(String s, int n) {
+        s = s == null ? "" : s.trim();
+        return s.length() <= n ? s : s.substring(0, n - 1) + "…";
+    }
+
+    private static void hinweis(Stand s, String quelle, IOException ex) {
+        int code = ex instanceof Graph.Fehler ? ((Graph.Fehler) ex).code : 0;
+        if (code == 401 || code == 403)
+            s.hinweise.add(quelle + ": keine Berechtigung – in ⚙️ Einstellungen → 🔔 Glocke neu anmelden (ggf. Freigabe durch den Admin nötig).");
+        else
+            s.hinweise.add(quelle + ": " + (ex.getMessage() == null ? "nicht erreichbar" : ex.getMessage()));
+    }
+}

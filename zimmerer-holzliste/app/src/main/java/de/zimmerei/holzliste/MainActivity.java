@@ -122,6 +122,7 @@ public class MainActivity extends Activity {
         adapter.notifyDataSetChanged();
         leer.setVisibility(listen.isEmpty() ? View.VISIBLE : View.GONE);
         knoepfeAnzeigen();
+        glockeAbrufen();
         if (Einstellungen.teamsAutomatisch(this)) TeamSync.anstossen(this); // offene Änderungen und Postausgang ins Team
     }
 
@@ -280,8 +281,26 @@ public class MainActivity extends Activity {
                 }).show();
     }
 
+    private long glockeZuletzt;
+
+    /** Glocke im Hintergrund aktualisieren (höchstens alle 2 Minuten), danach die Zahl oben neu zeichnen. */
+    private void glockeAbrufen() {
+        invalidateOptionsMenu();
+        if (!Einstellungen.glocke(this) || System.currentTimeMillis() - glockeZuletzt < 120_000) return;
+        if (!TeamsKonto.angemeldet(this) && !Einstellungen.glockeAenderungen(this)) return;
+        glockeZuletzt = System.currentTimeMillis();
+        new Thread(() -> {
+            Glocke.abrufen(this);
+            runOnUiThread(() -> { if (!isFinishing()) invalidateOptionsMenu(); });
+        }).start();
+    }
+
     @Override
     public boolean onCreateOptionsMenu(android.view.Menu menu) {
+        if (Einstellungen.glocke(this)) {
+            int n = Glocke.neu(this);
+            menu.add(0, 9, 0, n > 0 ? "🔔 " + n : "🔔").setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);
+        }
         menu.add(0, 4, 0, "⚙️ Einstellungen");
         menu.add(0, 1, 1, "Artikellisten (Inventar / DATANORM) …");
         menu.add(0, 2, 2, "⏱ Stunden / Zeiterfassung");
@@ -292,6 +311,7 @@ public class MainActivity extends Activity {
     @Override
     public boolean onOptionsItemSelected(android.view.MenuItem item) {
         if (item.getItemId() == 4) { startActivity(new Intent(this, EinstellungenActivity.class)); return true; }
+        if (item.getItemId() == 9) { startActivity(new Intent(this, GlockeActivity.class)); return true; }
         if (item.getItemId() == 1) { KatalogAuswahl.verwalten(this); return true; }
         if (item.getItemId() == 2) { startActivity(new Intent(this, ZeitActivity.class)); return true; }
         if (item.getItemId() == 3) { DateiAustausch.dateiWaehlen(this); return true; }

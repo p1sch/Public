@@ -68,6 +68,11 @@ public final class TeamSync {
         return c.getApplicationContext().getSharedPreferences("teamsync", Context.MODE_PRIVATE);
     }
 
+    /** Zuletzt bekannter eTag der Team-Datei (für die 🔔 Glocke: Hat jemand anders inzwischen gespeichert?). */
+    static String bekannterETag(Context c, String id) {
+        return zustand(c, id).optString("eTag", "");
+    }
+
     private static JSONObject zustand(Context c, String id) {
         try {
             return new JSONObject(prefs(c).getString(id, "{}"));

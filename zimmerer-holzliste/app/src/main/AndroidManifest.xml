@@ -44,6 +44,11 @@
             android:parentActivityName=".MainActivity" />
 
         <activity
+            android:name=".GlockeActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
             android:name=".ZeitActivity"
             android:exported="false"
             android:parentActivityName=".MainActivity" />

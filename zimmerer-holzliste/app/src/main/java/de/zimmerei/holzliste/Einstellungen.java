@@ -47,6 +47,17 @@ public final class Einstellungen {
     /** Unterschriebene Berichte ohne Nachfrage ins Team legen. */
     public static boolean teamsBerichteAutomatisch(Context c) { return b(c, TEAMS_BERICHTE_AUTO, false); }
 
+    // ---------------------------------------------------------------- 🔔 Glocke
+    public static final String GLOCKE = "glocke", GLOCKE_AENDERUNGEN = "glocke_aenderungen",
+            GLOCKE_ERWAEHNUNGEN = "glocke_erwaehnungen", GLOCKE_MAILS = "glocke_mails";
+
+    public static boolean glocke(Context c) { return b(c, GLOCKE, true); }
+    public static boolean glockeAenderungen(Context c) { return glocke(c) && b(c, GLOCKE_AENDERUNGEN, true); }
+    public static boolean glockeErwaehnungen(Context c) { return glocke(c) && b(c, GLOCKE_ERWAEHNUNGEN, true); }
+    public static boolean glockeMails(Context c) { return glocke(c) && b(c, GLOCKE_MAILS, true); }
+    /** Braucht die Glocke zusätzliche Microsoft-Rechte (E-Mails / Erwähnungen)? */
+    public static boolean glockeMicrosoft(Context c) { return glockeErwaehnungen(c) || glockeMails(c); }
+
     // ---------------------------------------------------------------- Eingabe
     public static final String VS_PLATTE = "vs_platte", RESERVE_MATERIAL = "reserve_material",
             WEITER_MATERIAL = "weiter_material", WEITER_WERKZEUG = "weiter_werkzeug", WEITER_AUFGABEN = "weiter_aufgaben";

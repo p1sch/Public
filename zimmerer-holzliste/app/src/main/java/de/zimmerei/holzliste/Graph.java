@@ -109,6 +109,56 @@ public class Graph {
         return out;
     }
 
+    /** Eigene Benutzer-ID (für „Wer wurde erwähnt?“). */
+    public String meineId() throws IOException {
+        return anfrage("GET", BASIS + "/me?$select=id", null, null, null).json().optString("id", "");
+    }
+
+    /**
+     * Letzte Beiträge eines Kanals mit Antworten (braucht ChannelMessage.Read.All). Liefert Beiträge und Antworten
+     * flach als Liste – jedes Objekt wie von Microsoft (from, body, mentions, createdDateTime, webUrl).
+     */
+    public List<JSONObject> kanalBeitraege(String teamId, String kanalId, int anzahl) throws IOException {
+        List<JSONObject> out = new ArrayList<>();
+        JSONObject o = anfrage("GET", BASIS + "/teams/" + teamId + "/channels/" + kanalId + "/messages?$top=" + anzahl + "&$expand=replies",
+                null, null, null).json();
+        JSONArray a = o.optJSONArray("value");
+        if (a != null) for (int i = 0; i < a.length(); i++) {
+            JSONObject m = a.optJSONObject(i);
+            if (m == null) continue;
+            out.add(m);
+            JSONArray r = m.optJSONArray("replies");
+            if (r != null) for (int k = 0; k < r.length(); k++) if (r.optJSONObject(k) != null) out.add(r.optJSONObject(k));
+        }
+        return out;
+    }
+
+    /** Ungelesene E-Mails im Posteingang (braucht Mail.Read), neueste zuerst. */
+    public List<JSONObject> ungeleseneMails(int anzahl) throws IOException {
+        List<JSONObject> out = new ArrayList<>();
+        JSONObject o = anfrage("GET", BASIS + "/me/mailFolders/inbox/messages?$filter=isRead%20eq%20false&$top=" + anzahl
+                + "&$select=id,subject,from,receivedDateTime,bodyPreview,webLink", null, null, null).json();
+        JSONArray a = o.optJSONArray("value");
+        if (a != null) for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i) != null) out.add(a.optJSONObject(i));
+        out.sort((x, y) -> Long.compare(zeit(y.optString("receivedDateTime")), zeit(x.optString("receivedDateTime"))));
+        return out;
+    }
+
+    /** ISO-Zeit von Microsoft („2026-11-30T07:16:24.123Z“) → Millisekunden, 0 wenn unlesbar. */
+    public static long zeit(String iso) {
+        if (iso == null || iso.isEmpty()) return 0;
+        String s = iso.replaceAll("\\.\\d+", "");
+        if (s.endsWith("Z")) s = s.substring(0, s.length() - 1) + "+0000";
+        s = s.replaceAll("([+-]\\d\\d):(\\d\\d)$", "$1$2");
+        try {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", java.util.Locale.US);
+            java.util.Date d = f.parse(s);
+            return d == null ? 0 : d.getTime();
+        } catch (java.text.ParseException e) {
+            return 0;
+        }
+    }
+
     public String meinName() throws IOException {
         return anfrage("GET", BASIS + "/me?$select=displayName", null, null, null).json().optString("displayName", "");
     }
@@ -147,6 +197,9 @@ public class Graph {
     public static final class Datei {
         public String id, eTag, webUrl, name;
         public long groesse;
+        /** Wer die Datei zuletzt geändert hat und wann (für die 🔔 Glocke). */
+        public String geaendertVon = "";
+        public long geaendertAm;
 
         static Datei von(JSONObject o) {
             Datei d = new Datei();
@@ -155,6 +208,10 @@ public class Graph {
             d.webUrl = o.optString("webUrl");
             d.name = o.optString("name");
             d.groesse = o.optLong("size", 0);
+            JSONObject von = o.optJSONObject("lastModifiedBy");
+            JSONObject u = von == null ? null : von.optJSONObject("user");
+            if (u != null) d.geaendertVon = u.optString("displayName", "");
+            d.geaendertAm = zeit(o.optString("lastModifiedDateTime", ""));
             return d;
         }
     }
@@ -162,7 +219,7 @@ public class Graph {
     /** Datei unter einem Pfad im Ordner, null wenn es sie nicht gibt. */
     public Datei datei(String drive, String ordner, String pfad) throws IOException {
         try {
-            return Datei.von(anfrage("GET", item(drive, ordner, pfad) + "?$select=id,eTag,webUrl,name,size", null, null, null).json());
+            return Datei.von(anfrage("GET", item(drive, ordner, pfad) + "?$select=id,eTag,webUrl,name,size,lastModifiedBy,lastModifiedDateTime", null, null, null).json());
         } catch (Fehler f) {
             if (f.code == 404) return null;
             throw f;

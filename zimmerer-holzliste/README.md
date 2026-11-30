@@ -101,7 +101,10 @@ Die App muss im Microsoft-365-Verzeichnis registriert werden (kostenlos). Die Me
    - **Registrieren**
 2. **API-Berechtigungen → Berechtigung hinzufügen → Microsoft Graph → Delegierte Berechtigungen**:
    `User.Read`, `Team.ReadBasic.All`, `Channel.ReadBasic.All`, `ChannelMessage.Send`, `Files.ReadWrite.All`, `offline_access`
+   und für die **🔔 Glocke** zusätzlich `Mail.Read` (ungelesene E-Mails) und `ChannelMessage.Read.All` (Erwähnungen in Kanälen)
    → danach **Administratorzustimmung für „Firma“ erteilen**.
+   (Wer die Glocke schon vorher benutzt hat: einmal in der App unter ⚙️ Einstellungen → 🔔 Glocke **neu anmelden**.
+   Ohne die beiden zusätzlichen Rechte funktioniert alles andere weiter; die Glocke zeigt dann nur neue Stände der Team-Baustellen.)
 3. Auf der **Übersicht** stehen **Anwendungs-ID (Client-ID)** und **Verzeichnis-ID (Mandanten-ID)**. Beide in der App unter
    **👥 Meine Teams** eintragen, dann **Mit Microsoft anmelden**. (Die Client-ID ist kein Geheimnis; ein geheimer
    Schlüssel wird nicht gebraucht.)

@@ -28,6 +28,24 @@ public final class TeamsKonto {
     public static final String REDIRECT = "de.zimmerei.holzliste://auth";
     public static final String SCOPES = "offline_access User.Read Team.ReadBasic.All Channel.ReadBasic.All "
             + "ChannelMessage.Send Files.ReadWrite.All";
+    /** Zusätzlich für die 🔔 Glocke: E-Mails und Erwähnungen in Kanälen lesen (Admin-Freigabe nötig). */
+    public static final String GLOCKE_SCOPES = "Mail.Read ChannelMessage.Read.All";
+
+    /** Was bei der nächsten Anmeldung angefragt wird. */
+    static String anfrageScopes(Context c) {
+        return Einstellungen.glockeMicrosoft(c) ? SCOPES + " " + GLOCKE_SCOPES : SCOPES;
+    }
+
+    /** Was bei der letzten Anmeldung bestätigt wurde (wird beim Erneuern des Tokens wieder verwendet). */
+    static String bestaetigteScopes(Context c) {
+        String s = prefs(c).getString("scopes", "");
+        return s.isEmpty() ? SCOPES : s;
+    }
+
+    /** Darf die App E-Mails und Kanal-Erwähnungen lesen? (Bei der letzten Anmeldung bestätigt.) */
+    public static boolean glockeErlaubt(Context c) {
+        return bestaetigteScopes(c).contains("Mail.Read");
+    }
 
     private static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("teams", Context.MODE_PRIVATE);
@@ -53,8 +71,12 @@ public final class TeamsKonto {
 
     public static String name(Context c) { return prefs(c).getString("name", ""); }
 
+    static String meineId(Context c) { return prefs(c).getString("meineId", ""); }
+
+    static void setzeMeineId(Context c, String id) { prefs(c).edit().putString("meineId", id).apply(); }
+
     public static void abmelden(Context c) {
-        prefs(c).edit().remove("refresh").remove("access").remove("ablauf").remove("name").apply();
+        prefs(c).edit().remove("refresh").remove("access").remove("ablauf").remove("name").remove("scopes").remove("meineId").apply();
     }
 
     // ================================================================ Anmelden
@@ -74,7 +96,7 @@ public final class TeamsKonto {
                 .appendQueryParameter("response_type", "code")
                 .appendQueryParameter("redirect_uri", REDIRECT)
                 .appendQueryParameter("response_mode", "query")
-                .appendQueryParameter("scope", SCOPES)
+                .appendQueryParameter("scope", anfrageScopes(c))
                 .appendQueryParameter("state", state)
                 .appendQueryParameter("code_challenge", challenge(verifier))
                 .appendQueryParameter("code_challenge_method", "S256")
@@ -97,7 +119,8 @@ public final class TeamsKonto {
         f.put("grant_type", "authorization_code");
         f.put("code", code);
         f.put("code_verifier", prefs(c).getString("verifier", ""));
-        tokensHolen(c, t, f);
+        tokensHolen(c, t, f, anfrageScopes(c));
+        prefs(c).edit().putString("scopes", anfrageScopes(c)).apply();
         prefs(c).edit().remove("verifier").remove("state").apply();
         try {
             String n = new Graph(t, () -> token(c, t)).meinName();
@@ -117,7 +140,7 @@ public final class TeamsKonto {
         Map<String, String> f = new HashMap<>();
         f.put("grant_type", "refresh_token");
         f.put("refresh_token", refresh);
-        tokensHolen(c, t, f);
+        tokensHolen(c, t, f, bestaetigteScopes(c));
         return prefs(c).getString("access", "");
     }
 
@@ -126,10 +149,10 @@ public final class TeamsKonto {
         return new Graph(t, () -> token(c, t));
     }
 
-    private static void tokensHolen(Context c, Graph.Transport t, Map<String, String> felder) throws IOException {
+    private static void tokensHolen(Context c, Graph.Transport t, Map<String, String> felder, String scopes) throws IOException {
         felder.put("client_id", clientId(c));
         felder.put("redirect_uri", REDIRECT);
-        felder.put("scope", SCOPES);
+        felder.put("scope", scopes);
         StringBuilder body = new StringBuilder();
         for (Map.Entry<String, String> e : felder.entrySet()) {
             if (body.length() > 0) body.append('&');

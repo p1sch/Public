@@ -104,6 +104,18 @@ public class EinstellungenActivity extends Activity {
         schalter(k, "Berichte automatisch ins Team", "Unterschriebene Rapporte ohne Nachfrage im Team ablegen",
                 Einstellungen.TEAMS_BERICHTE_AUTO, false);
 
+        k = karte("🔔  Glocke (Neuigkeiten)");
+        schalter(k, "Glocke auf der Startseite", "Zeigt die Zahl neuer Meldungen oben rechts", Einstellungen.GLOCKE, true);
+        schalter(k, "📋 Neuer Stand in Team-Baustellen", "Wenn jemand anders im Team gespeichert hat", Einstellungen.GLOCKE_AENDERUNGEN, true);
+        schalter(k, "💬 Erwähnungen in Teams", "Beiträge mit deinem @Namen in den Kanälen deiner Baustellen", Einstellungen.GLOCKE_ERWAEHNUNGEN, true);
+        schalter(k, "📧 Ungelesene Outlook-E-Mails", null, Einstellungen.GLOCKE_MAILS, true);
+        if (TeamsKonto.angemeldet(this) && Einstellungen.glockeMicrosoft(this) && !TeamsKonto.glockeErlaubt(this))
+            zeile(k, "⚠ Für E-Mails und Erwähnungen neu anmelden", "Einmalig – die App fragt dabei die zusätzlichen Rechte an "
+                    + "(Mail.Read, ChannelMessage.Read.All; der Admin muss sie freigegeben haben)", v -> {
+                TeamsKonto.abmelden(this);
+                startActivity(new Intent(this, TeamsActivity.class));
+            });
+
         k = karte("📦  Eingabe");
         zahlZeile(k, "Verschnitt für Platten", "Vorschlag bei neuen Platten", Einstellungen.VS_PLATTE, Einstellungen.verschnittPlatte(this), "%");
         zahlZeile(k, "Reserve für Material", "Vorschlag bei neuem Material", Einstellungen.RESERVE_MATERIAL, Einstellungen.reserveMaterial(this), "%");
