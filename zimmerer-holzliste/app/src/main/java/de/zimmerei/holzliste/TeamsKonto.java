@@ -146,7 +146,8 @@ public final class TeamsKonto {
         f.put("code", code);
         f.put("code_verifier", prefs(c).getString("verifier", ""));
         tokensHolen(c, t, f, anfrageScopes(c));
-        prefs(c).edit().putString("scopes", anfrageScopes(c)).apply();
+        // neue Anmeldung (evtl. anderes Konto): Rechte merken, eigene Kontonummer für Erwähnungen neu bestimmen
+        prefs(c).edit().putString("scopes", anfrageScopes(c)).remove("meineId").apply();
         prefs(c).edit().remove("verifier").remove("state").apply();
         try {
             String n = new Graph(t, () -> token(c, t)).meinName();

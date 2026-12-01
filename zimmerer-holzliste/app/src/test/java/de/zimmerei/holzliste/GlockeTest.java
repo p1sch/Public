@@ -245,6 +245,43 @@ public class GlockeTest {
         assertNotNull(zeile);
     }
 
+    @Test
+    public void widgetTakt10oder15Minuten() {
+        Activity c = vorbereiten();
+        android.app.job.JobScheduler js = c.getSystemService(android.app.job.JobScheduler.class);
+        WidgetJob.planen(c);
+        android.app.job.JobInfo regel = js.getPendingJob(WidgetJob.REGELMAESSIG);
+        android.app.job.JobInfo naechster = js.getPendingJob(WidgetJob.NAECHSTER);
+        assertNotNull(regel);
+        assertEquals(15 * WidgetJob.MINUTE, regel.getIntervalMillis());
+        assertNotNull(naechster);
+        assertEquals(15 * WidgetJob.MINUTE, naechster.getMinLatencyMillis()); // Standard: 15 Minuten
+        Einstellungen.setzeWidgetTakt(c, 10);
+        WidgetJob.naechsten(c);
+        naechster = js.getPendingJob(WidgetJob.NAECHSTER);
+        assertEquals(10 * WidgetJob.MINUTE, naechster.getMinLatencyMillis());
+        assertTrue(naechster.getMaxExecutionDelayMillis() <= 12 * WidgetJob.MINUTE);
+        WidgetJob.abbrechen(c);
+        assertNull(js.getPendingJob(WidgetJob.NAECHSTER));
+    }
+
+    @Test
+    public void neueAnmeldungBestimmtKontoNeu() throws Exception {
+        Activity c = vorbereiten();
+        TeamsKonto.setzeMeineId(c, "altes-konto");
+        c.getSharedPreferences("teams", 0).edit().putString("state", "s1").putString("verifier", "v1").commit();
+        Graph.Transport login = (m, url, h, body) -> {
+            String j = url.contains("/oauth2/v2.0/token")
+                    ? "{\"access_token\":\"neu\",\"refresh_token\":\"r2\",\"expires_in\":3600}"
+                    : "{\"displayName\":\"Florian\"}";
+            return new Graph.Antwort(200, j.getBytes(StandardCharsets.UTF_8), null);
+        };
+        TeamsKonto.rueckkehr(c, android.net.Uri.parse("de.zimmerei.holzliste://auth?code=abc&state=s1"), login);
+        assertEquals("", TeamsKonto.meineId(c)); // wird beim nächsten Abruf vom neuen Konto geholt (/me)
+        Glocke.abrufen(c);
+        assertEquals("ich-123", TeamsKonto.meineId(c));
+    }
+
     private static void png(View v, String name) throws Exception {
         Bitmap bmp = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888);
         v.draw(new Canvas(bmp));

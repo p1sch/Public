@@ -119,7 +119,7 @@ Die App arbeitet nur im Namen des angemeldeten Benutzers: Sie sieht nur Teams, i
 Auf dem Startbildschirm des Handys lange auf eine freie Stelle drücken → **Widgets** → **Materialliste** → auf den
 Startbildschirm ziehen. Das Widget zeigt die **nächsten Termine** aus dem Outlook-Kalender und alle **Erwähnungen mit
 deinem Namen** (@Name) aus Teams-Kanälen, Teams-Chats und E-Mails, dazu neue Stände der Team-Baustellen.
-Antippen öffnet Termin, Chat oder Mail in Teams/Outlook; **⟳** aktualisiert sofort, sonst alle 30 Minuten im Hintergrund.
+Antippen öffnet Termin, Chat oder Mail in Teams/Outlook; **⟳** aktualisiert sofort, sonst alle 10 oder 15 Minuten im Hintergrund (Einstellung, Standard 15).
 Was abgerufen wird, steht unter ⚙️ Einstellungen → 🔔 Glocke und Widget. Voraussetzung: mit Microsoft angemeldet und die
 Rechte oben freigegeben.
 

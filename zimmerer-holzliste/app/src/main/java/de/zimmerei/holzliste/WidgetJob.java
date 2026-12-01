@@ -7,18 +7,29 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
 
-/** Holt im Hintergrund alle 30 Minuten (und auf ⟳) Termine und Erwähnungen fürs Widget. */
+/**
+ * Holt im Hintergrund Termine und Erwähnungen fürs Widget – alle 10 oder 15 Minuten (Einstellung).
+ * Android erlaubt regelmäßige Aufgaben erst ab 15 Minuten; deshalb wird nach jedem Abruf der nächste
+ * einzeln eingeplant (geht auch mit 10 Minuten). Der 15-Minuten-Takt läuft als Sicherheitsnetz mit,
+ * falls eine Runde ausfällt.
+ */
 public class WidgetJob extends JobService {
 
-    static final int REGELMAESSIG = 4711, SOFORT = 4712;
-    static final long ABSTAND = 30 * 60 * 1000L;
+    static final int REGELMAESSIG = 4711, SOFORT = 4712, NAECHSTER = 4713;
+    static final long MINUTE = 60 * 1000L;
 
     @Override
     public boolean onStartJob(JobParameters p) {
+        Context c = getApplicationContext();
+        if (MaterialWidget.ids(c).length == 0 && p.getJobId() != SOFORT) { // kein Widget mehr da
+            abbrechen(c);
+            return false;
+        }
         new Thread(() -> {
             try {
-                Glocke.abrufen(getApplicationContext()); // aktualisiert danach das Widget
+                Glocke.abrufen(c); // aktualisiert danach das Widget
             } finally {
+                naechsten(c);
                 jobFinished(p, false);
             }
         }).start();
@@ -30,16 +41,33 @@ public class WidgetJob extends JobService {
         return true;
     }
 
+    /** Takt einrichten (beim Anlegen des Widgets, Neustart, Änderung der Einstellung). */
     static void planen(Context c) {
         JobScheduler js = c.getSystemService(JobScheduler.class);
-        if (js == null || js.getPendingJob(REGELMAESSIG) != null) return;
-        js.schedule(new JobInfo.Builder(REGELMAESSIG, new ComponentName(c, WidgetJob.class))
-                .setPeriodic(ABSTAND)
+        if (js == null) return;
+        if (js.getPendingJob(REGELMAESSIG) == null)
+            js.schedule(new JobInfo.Builder(REGELMAESSIG, new ComponentName(c, WidgetJob.class))
+                    .setPeriodic(15 * MINUTE, 5 * MINUTE)
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPersisted(true)
+                    .build());
+        if (js.getPendingJob(NAECHSTER) == null) naechsten(c);
+    }
+
+    /** Nächsten Abruf in 10 bzw. 15 Minuten einplanen. */
+    static void naechsten(Context c) {
+        JobScheduler js = c.getSystemService(JobScheduler.class);
+        if (js == null) return;
+        long takt = Einstellungen.widgetTakt(c) * MINUTE;
+        js.schedule(new JobInfo.Builder(NAECHSTER, new ComponentName(c, WidgetJob.class))
+                .setMinimumLatency(takt)
+                .setOverrideDeadline(takt + 2 * MINUTE)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setPersisted(true)
                 .build());
     }
 
+    /** Sofort aktualisieren (⟳ im Widget). */
     static void jetzt(Context c) {
         JobScheduler js = c.getSystemService(JobScheduler.class);
         if (js == null) return;
@@ -53,5 +81,6 @@ public class WidgetJob extends JobService {
         if (js == null) return;
         js.cancel(REGELMAESSIG);
         js.cancel(SOFORT);
+        js.cancel(NAECHSTER);
     }
 }

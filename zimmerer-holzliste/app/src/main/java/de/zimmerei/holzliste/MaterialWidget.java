@@ -27,7 +27,7 @@ public class MaterialWidget extends AppWidgetProvider {
     public void onUpdate(Context c, AppWidgetManager mgr, int[] ids) {
         for (int id : ids) mgr.updateAppWidget(id, ansicht(c, id, false));
         WidgetJob.planen(c);
-        if (System.currentTimeMillis() - Glocke.gespeichert(c).abgerufen > 25 * 60 * 1000L) WidgetJob.jetzt(c);
+        if (System.currentTimeMillis() - Glocke.gespeichert(c).abgerufen > Einstellungen.widgetTakt(c) * WidgetJob.MINUTE) WidgetJob.jetzt(c);
     }
 
     @Override

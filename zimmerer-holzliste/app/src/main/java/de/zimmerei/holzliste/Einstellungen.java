@@ -70,6 +70,15 @@ public final class Einstellungen {
         return glockeErwaehnungen(c) || glockeMails(c) || glockeChats(c) || glockeMailErwaehnungen(c) || glockeTermine(c);
     }
 
+    public static final String WIDGET_TAKT = "widget_takt";
+    /** Widget alle 10 oder 15 Minuten aktualisieren (Android erlaubt regelmäßige Aufgaben ab 15 min; 10 min wird verkettet). */
+    public static int widgetTakt(Context c) {
+        int m = prefs(c).getInt(WIDGET_TAKT, 15);
+        return m <= 10 ? 10 : 15;
+    }
+
+    static void setzeWidgetTakt(Context c, int min) { prefs(c).edit().putInt(WIDGET_TAKT, min).apply(); }
+
     // ---------------------------------------------------------------- Eingabe
     public static final String VS_PLATTE = "vs_platte", RESERVE_MATERIAL = "reserve_material",
             WEITER_MATERIAL = "weiter_material", WEITER_WERKZEUG = "weiter_werkzeug", WEITER_AUFGABEN = "weiter_aufgaben";

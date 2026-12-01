@@ -113,6 +113,15 @@ public class EinstellungenActivity extends Activity {
         schalter(k, "📧 E-Mails mit @Erwähnung", null, Einstellungen.GLOCKE_MAIL_ERW, true);
         schalter(k, "📧 Ungelesene Outlook-E-Mails", null, Einstellungen.GLOCKE_MAILS, true);
         schalter(k, "📅 Termine aus dem Outlook-Kalender", "Die nächsten 7 Tage – auch im Widget", Einstellungen.GLOCKE_TERMINE, true);
+        int takt = Einstellungen.widgetTakt(this);
+        zeile(k, "📱 Widget aktualisieren", "alle " + takt + " Minuten (Android kann bei Energiesparen verzögern)", v ->
+                new AlertDialog.Builder(this).setTitle("Widget aktualisieren")
+                        .setSingleChoiceItems(new String[]{"alle 10 Minuten", "alle 15 Minuten"}, takt == 10 ? 0 : 1, (d, w) -> {
+                            Einstellungen.setzeWidgetTakt(this, w == 0 ? 10 : 15);
+                            WidgetJob.naechsten(this);
+                            d.dismiss();
+                            aufbauen();
+                        }).setNegativeButton("Abbrechen", null).show());
         if (TeamsKonto.angemeldet(this) && !TeamsKonto.glockeErlaubt(this))
             zeile(k, "⚠ Für Erwähnungen, E-Mails und Termine neu anmelden", "Einmalig – die App fragt dabei die zusätzlichen Rechte an ("
                     + android.text.TextUtils.join(", ", TeamsKonto.fehlendeScopes(this)) + "; der Admin muss sie freigegeben haben)", v -> {
