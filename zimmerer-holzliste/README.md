@@ -144,6 +144,12 @@ Rechte oben freigegeben.
 Handy alle 15 oder 20 Minuten (Einstellung; Ton wählbar unter ⚙️ Einstellungen → 🔔 Glocke und Widget → 🎵 Ton).
 In der Benachrichtigung setzt „👁 Alle gesehen“ alles auf einmal auf in Bearbeitung. Termine klingeln nicht.
 
+## ⏱ „Stunden geschrieben?“
+
+Montag bis Freitag um **17:30 Uhr** (Uhrzeit unter ⚙️ Einstellungen → Stunden änderbar) erinnert das Handy – aber nur, wenn
+etwas fehlt: **noch eingestempelt** („Feierabend? Antippen zum Ausstempeln“) oder **heute noch nichts eingetragen**.
+Antippen öffnet die Zeiterfassung. Ersetzt den früheren Pausen-Hinweis.
+
 ## 💬 Firmen-Chat (wie eine WhatsApp-Gruppe)
 
 Auf der Startseite **💬 Chat** antippen: ein gemeinsamer Chat für alle Mitarbeiter – eigene Nachrichten grün rechts,

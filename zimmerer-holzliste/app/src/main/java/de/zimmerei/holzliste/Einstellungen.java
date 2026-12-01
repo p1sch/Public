@@ -104,7 +104,15 @@ public final class Einstellungen {
     // ---------------------------------------------------------------- Stunden
     public static final String PAUSEN_HINWEIS = "pausen_hinweis";
 
-    public static boolean pausenHinweis(Context c) { return b(c, PAUSEN_HINWEIS, true); }
+    /** Ersetzt durch die Erinnerung „Stunden geschrieben?“ – der alte Pausen-Hinweis ist aus. */
+    public static boolean pausenHinweis(Context c) { return false; }
+
+    /** ⏱ „Stunden geschrieben?“ nach Feierabend (Mo–Fr). */
+    public static final String STUNDEN_ERINNERUNG = "stunden_erinnerung", STUNDEN_ERINNERUNG_ZEIT = "stunden_erinnerung_zeit";
+    public static boolean stundenErinnerung(Context c) { return b(c, STUNDEN_ERINNERUNG, true); }
+    /** Uhrzeit in Minuten nach Mitternacht, Standard 17:30. */
+    public static int stundenErinnerungZeit(Context c) { return prefs(c).getInt(STUNDEN_ERINNERUNG_ZEIT, 17 * 60 + 30); }
+    static void setzeStundenErinnerungZeit(Context c, int min) { prefs(c).edit().putInt(STUNDEN_ERINNERUNG_ZEIT, min).apply(); }
 
     // ---------------------------------------------------------------- Excel
     public static final String EXCEL_PREISE = "excel_preise";

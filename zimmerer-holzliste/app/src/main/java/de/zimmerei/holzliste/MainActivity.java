@@ -332,8 +332,9 @@ public class MainActivity extends Activity {
     }
 
     private void erinnerungEinrichtenSicher() {
-        if (!Erinnerung.aktiv(this)) return;
-        WidgetJob.planen(this);
+        StundenErinnerung.planen(this);
+        if (!Erinnerung.aktiv(this) && !Einstellungen.stundenErinnerung(this)) return;
+        if (Erinnerung.aktiv(this)) WidgetJob.planen(this);
         if (android.os.Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
                 && !Einstellungen.prefs(this).getBoolean("benachrichtigung_gefragt", false)) {

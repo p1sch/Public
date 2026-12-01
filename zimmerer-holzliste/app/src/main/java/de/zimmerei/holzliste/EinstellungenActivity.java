@@ -181,7 +181,15 @@ public class EinstellungenActivity extends Activity {
         k = karte("⏱  Stunden");
         zeile(k, "Soll-Stunden pro Woche", Fmt.num(Zeiten.sollWoche(this)) + " h (0 = keine Soll-Anzeige)", v -> zahlDialog("Soll-Stunden pro Woche",
                 Zeiten.sollWoche(this), "h", x -> { Zeiten.setSollWoche(this, x); aufbauen(); }));
-        schalter(k, "Pausen-Hinweis", "Beim Gehen erinnern, wenn die gesetzliche Pause fehlt", Einstellungen.PAUSEN_HINWEIS, true);
+        schalter(k, "⏱ „Stunden geschrieben?“", "Mo–Fr nach Feierabend erinnern – nur wenn noch eingestempelt oder nichts eingetragen",
+                Einstellungen.STUNDEN_ERINNERUNG, true);
+        int sz = Einstellungen.stundenErinnerungZeit(this);
+        zeile(k, "Uhrzeit der Erinnerung", String.format(java.util.Locale.GERMANY, "%02d:%02d Uhr", sz / 60, sz % 60), v ->
+                new android.app.TimePickerDialog(this, (tp, h, m) -> {
+                    Einstellungen.setzeStundenErinnerungZeit(this, h * 60 + m);
+                    StundenErinnerung.planen(this);
+                    aufbauen();
+                }, sz / 60, sz % 60, true).show());
 
         k = karte("📊  Excel");
         schalter(k, "Preise in die Excel-Liste", "Aus: Preise und Beträge bleiben in der Datei leer (z. B. für den Kunden)",

@@ -99,6 +99,16 @@
             android:name=".Erinnerung"
             android:exported="false" />
 
+        <!-- ⏱ „Stunden geschrieben?“ nach Feierabend; nach Neustart/Update neu stellen -->
+        <receiver
+            android:name=".StundenErinnerung"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".MaterialWidget"
             android:exported="true"
