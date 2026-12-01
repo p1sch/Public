@@ -30,7 +30,7 @@ public final class TeamsKonto {
             + "ChannelMessage.Send Files.ReadWrite.All";
     /** Zusätzlich für die 🔔 Glocke und das Widget (Admin-Freigabe nötig). */
     public static final String MAIL = "Mail.Read", KANAL_LESEN = "ChannelMessage.Read.All", CHAT = "Chat.Read",
-            KALENDER = "Calendars.Read";
+            KALENDER = "Calendars.Read", MITGLIEDER = "TeamMember.Read.All";
     public static final String GLOCKE_SCOPES = MAIL + " " + KANAL_LESEN + " " + CHAT + " " + KALENDER;
 
     /** Welche Zusatz-Rechte die eingeschalteten Glocken-/Widget-Funktionen brauchen. */
@@ -40,6 +40,7 @@ public final class TeamsKonto {
         if (Einstellungen.glockeMails(c) || Einstellungen.glockeMailErwaehnungen(c)) l.add(MAIL);
         if (Einstellungen.glockeChats(c)) l.add(CHAT);
         if (Einstellungen.glockeTermine(c)) l.add(KALENDER);
+        l.add(MITGLIEDER); // Aufgaben per @ zuweisen
         return l;
     }
 

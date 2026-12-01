@@ -221,6 +221,7 @@ public final class Glocke {
         if (fehlt.contains(TeamsKonto.CHAT)) t.add("Chats");
         if (fehlt.contains(TeamsKonto.MAIL)) t.add("E-Mails");
         if (fehlt.contains(TeamsKonto.KALENDER)) t.add("Termine");
+        if (fehlt.contains(TeamsKonto.MITGLIEDER)) t.add("Aufgaben zuweisen");
         return android.text.TextUtils.join(", ", t);
     }
 

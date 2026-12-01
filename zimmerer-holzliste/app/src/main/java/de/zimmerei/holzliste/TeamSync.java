@@ -130,6 +130,7 @@ public final class TeamSync {
                 }
             }
             postausgang(app);
+            aufgabenMelden(app);
         };
         if (synchron) r.run();
         else HINTERGRUND.execute(r);
@@ -426,6 +427,47 @@ public final class TeamSync {
             }
         }
         return n;
+    }
+
+    /**
+     * Zugewiesene Aufgaben: wer neu per @ zugewiesen wurde, bekommt im Kanal der Baustelle eine echte Teams-Erwähnung
+     * (→ Teams-Benachrichtigung, Glocke, Widget, Erinnerungston). Schickt nur das Handy, das zugewiesen hat.
+     */
+    static synchronized int aufgabenMelden(Context c) {
+        int n = 0;
+        String ich = TeamsKonto.meineId(c);
+        for (Holzliste h : Storage.alle(c)) {
+            if (!verknuepft(h) || h.teamKanal == null || h.teamKanal.isEmpty()) continue;
+            boolean geaendert = false;
+            for (Aufgabe a : h.aufgaben) {
+                if (a.erledigt) continue;
+                if (!a.zugewiesenVon.isEmpty() && !a.zugewiesenVon.equalsIgnoreCase(ich)) continue;
+                List<Graph.Person> neu = a.offeneMeldungen();
+                if (neu.isEmpty()) continue;
+                try {
+                    graph(c).nachrichtSenden(h.teamId, h.teamKanal, null, aufgabeText(h, a, neu), neu);
+                    for (Graph.Person p : neu) a.gemeldet.add(p.id);
+                    geaendert = true;
+                    n++;
+                } catch (Exception e) {
+                    return n; // ohne Netz: beim nächsten Abgleich wieder versuchen
+                }
+            }
+            if (geaendert) Storage.speichern(c, h);
+        }
+        return n;
+    }
+
+    /** z. B. „@Max Polier – neue Aufgabe für dich: Sparren prüfen \n 🔴 Dringend · EFH Huber – Dachstuhl · Zimmererarbeiten“. */
+    static String aufgabeText(Holzliste h, Aufgabe a, List<Graph.Person> wer) {
+        StringBuilder s = new StringBuilder();
+        for (Graph.Person p : wer) s.append('@').append(p.name).append(' ');
+        s.append("– ✅ neue Aufgabe für ").append(wer.size() == 1 ? "dich" : "euch").append(": ").append(a.text);
+        s.append('\n').append(Werkzeug.prioSymbol(a.prio)).append(' ').append(Aufgabe.prioName(a.prio)).append(" · ").append(h.titel());
+        if (!a.abschnitt.isEmpty()) s.append(" · ").append(a.abschnitt);
+        if (!a.info.isEmpty()) s.append(" · ").append(a.info);
+        if (a.heute) s.append(" · ☀️ heute");
+        return s.toString();
     }
 
     static String ordner(Rapport r) {

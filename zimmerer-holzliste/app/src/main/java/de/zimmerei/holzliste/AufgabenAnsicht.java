@@ -164,6 +164,12 @@ final class AufgabenAnsicht {
         if (heuteAnsicht && !a.abschnitt.isEmpty()) info = info.isEmpty() ? a.abschnitt : a.abschnitt + " · " + info;
         if (!heuteAnsicht && a.heute) info = "☀️ heute" + (info.isEmpty() ? "" : " · " + info);
         if (!info.isEmpty()) mitte.addView(Ui.text(act, info, 13, Ui.GRAU, false));
+        if (!a.zugewiesen.isEmpty()) {
+            boolean ich = a.istZugewiesen(TeamsKonto.meineId(act));
+            String w = ich ? (a.zugewiesen.size() == 1 ? "für dich" : "für dich + " + (a.zugewiesen.size() - 1)) : a.namen();
+            boolean wartet = !a.offeneMeldungen().isEmpty() && !a.erledigt;
+            mitte.addView(Ui.text(act, "👤 " + w + (wartet ? "  ·  ⟳ Teams-Nachricht wartet" : ""), 13, ich ? Ui.AKZENT : Ui.BLAU, true));
+        }
         card.addView(mitte, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         TextView mehr = Ui.text(act, "⋮", 26, Ui.GRAU, true);
@@ -244,6 +250,27 @@ final class AufgabenAnsicht {
         cHeute.setText("☀️ Heute erledigen");
         cHeute.setChecked(a.heute);
         l.addView(cHeute);
+        // 👤 Zuweisen per @ (Team-Mitglieder) – die Person bekommt eine Teams-Erwähnung
+        java.util.List<Graph.Person> wer = new java.util.ArrayList<>(a.zugewiesen);
+        TextView zuw = Ui.text(act, "", 15, Ui.BLAU, true);
+        zuw.setPadding(Ui.dp(act, 4), Ui.dp(act, 12), 0, Ui.dp(act, 8));
+        Runnable zuwText = () -> zuw.setText(wer.isEmpty() ? "👤  Zuweisen … (oder @ im Text tippen)" : "👤  " + namen(wer) + "   ✎");
+        zuwText.run();
+        zuw.setOnClickListener(v -> zuweisenWaehlen(act, liste, wer, zuwText));
+        l.addView(zuw);
+        eText.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int st, int c, int n) {}
+            public void onTextChanged(CharSequence s, int st, int vor, int n) {
+                if (n == 1 && st < s.length() && s.charAt(st) == '@') { // „@“ getippt → Team-Mitglieder zur Auswahl
+                    eText.post(() -> {
+                        android.text.Editable e = eText.getText();
+                        if (st < e.length() && e.charAt(st) == '@') e.delete(st, st + 1);
+                        zuweisenWaehlen(act, liste, wer, zuwText);
+                    });
+                }
+            }
+            public void afterTextChanged(android.text.Editable s) {}
+        });
         AlertDialog d = new AlertDialog.Builder(act).setTitle(idx >= 0 ? "✅ Aufgabe ändern" : "✅ Neue Aufgabe").setView(sv)
                 .setPositiveButton(idx >= 0 ? "Übernehmen" : "Hinzufügen", (x, y) -> {
                     a.text = eText.getText().toString().trim();
@@ -253,6 +280,11 @@ final class AufgabenAnsicht {
                     View sel = rg.findViewById(rg.getCheckedRadioButtonId());
                     if (sel != null) a.prio = (Integer) sel.getTag();
                     a.heute = cHeute.isChecked();
+                    boolean neueZuweisung = false;
+                    for (Graph.Person p : wer) if (!a.istZugewiesen(p.id)) neueZuweisung = true;
+                    a.zugewiesen.clear();
+                    a.zugewiesen.addAll(wer);
+                    if (neueZuweisung) a.zugewiesenVon = TeamsKonto.meineId(act); // dieses Handy schickt die Teams-Erwähnung
                     int neuBei = -1;
                     if (idx >= 0) liste.aufgaben.set(idx, a);
                     else if (einfuegenBei < 0 || einfuegenBei > liste.aufgaben.size()) liste.aufgaben.add(a);
@@ -268,6 +300,55 @@ final class AufgabenAnsicht {
         d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
         d.show();
         eText.requestFocus();
+    }
+
+    static String namen(java.util.List<Graph.Person> l) {
+        StringBuilder s = new StringBuilder();
+        for (Graph.Person p : l) s.append(s.length() > 0 ? ", " : "").append(p.name);
+        return s.toString();
+    }
+
+    /** Team-Mitglieder der Baustelle laden und ankreuzen lassen. */
+    static void zuweisenWaehlen(Activity act, Holzliste liste, java.util.List<Graph.Person> wer, Runnable fertig) {
+        if (!TeamSync.verknuepft(liste)) {
+            new AlertDialog.Builder(act).setTitle("👤 Zuweisen")
+                    .setMessage("Zuweisen geht bei Baustellen, die mit einem Microsoft-Team verknüpft sind – die Person bekommt dann eine "
+                            + "Teams-Benachrichtigung.\n\nIn der Baustelle die Kachel „Teams“ antippen und ein Team wählen.")
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
+        android.widget.Toast.makeText(act, "Team-Mitglieder werden geladen …", android.widget.Toast.LENGTH_SHORT).show();
+        TeamSync.imHintergrund(() -> {
+            Graph g = TeamSync.graph(act);
+            if (TeamsKonto.meineId(act).isEmpty()) TeamsKonto.setzeMeineId(act, g.meineId());
+            return g.mitglieder(liste.teamId);
+        }, (alle, f) -> {
+            if (f != null || alle == null) {
+                new AlertDialog.Builder(act).setTitle("Team-Mitglieder nicht lesbar")
+                        .setMessage("Für das Zuweisen braucht die App das Recht „TeamMember.Read.All“. Der Admin gibt es in der "
+                                + "App-Registrierung frei, danach einmal unter ⚙️ Einstellungen → Glocke und Widget neu anmelden."
+                                + (f == null || f.getMessage() == null ? "" : "\n\n(" + f.getMessage() + ")"))
+                        .setPositiveButton("OK", null).show();
+                return;
+            }
+            String[] n = new String[alle.size()];
+            boolean[] an = new boolean[alle.size()];
+            String ich = TeamsKonto.meineId(act);
+            for (int i = 0; i < alle.size(); i++) {
+                Graph.Person p = alle.get(i);
+                n[i] = p.name + (p.id.equalsIgnoreCase(ich) ? " (ich)" : "");
+                for (Graph.Person x : wer) if (x.id.equalsIgnoreCase(p.id)) an[i] = true;
+            }
+            new AlertDialog.Builder(act).setTitle("👤 Wer soll das machen?")
+                    .setMultiChoiceItems(n, an, (d, w, c) -> an[w] = c)
+                    .setPositiveButton("Zuweisen", (d, w) -> {
+                        wer.clear();
+                        for (int i = 0; i < alle.size(); i++) if (an[i]) wer.add(alle.get(i));
+                        fertig.run();
+                    })
+                    .setNeutralButton("Niemand", (d, w) -> { wer.clear(); fertig.run(); })
+                    .setNegativeButton("Abbrechen", null).show();
+        });
     }
 
     /** Öffnet die Eingabe für die nächste Aufgabe mit gleichem Abschnitt, gleicher Dringlichkeit und „Heute“. */

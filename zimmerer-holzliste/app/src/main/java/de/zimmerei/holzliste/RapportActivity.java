@@ -67,7 +67,6 @@ public class RapportActivity extends Activity {
     private EditText eintragFeld, behFeld;
     private String kameraDatei;
     /** Firmendialog offen: Vorschau des Logos nach der Auswahl auffrischen. */
-    private ImageView logoVorschau;
 
     // ================================================================ Lebenszyklus
 
@@ -165,12 +164,6 @@ public class RapportActivity extends Activity {
         TextView kopf = Ui.text(this, baustelle.titel(), 20, Ui.DUNKEL, true);
         kopf.setPadding(Ui.dp(this, 4), 0, 0, Ui.dp(this, 10));
         inhalt.addView(kopf);
-
-        if (RapportDateien.firmaName(this).isEmpty()) {
-            View f = karte("🏢  Briefkopf einrichten", "Firmenname, Anschrift und Logo für die PDF eintragen", Ui.AKZENT);
-            f.setOnClickListener(v -> firmaDialog());
-            inhalt.addView(f, zeile(10));
-        }
 
         Button neu = knopf(abn ? "＋  Neue Abnahme" : doku ? "＋  Eintrag für heute" : "＋  Rapport für heute", Ui.PRIMAER, Ui.WEISS, false);
         neu.setOnClickListener(v -> neuerRapport(ZeitActivity.jetzt()));
@@ -1064,46 +1057,7 @@ public class RapportActivity extends Activity {
         }
     }
 
-    // ================================================================ Einstellungen: Briefkopf, Hinweistext
-
-    private void firmaDialog() {
-        LinearLayout b = new LinearLayout(this);
-        b.setOrientation(LinearLayout.VERTICAL);
-        b.addView(beschriftung("Firmenname"));
-        EditText name = eingabe(RapportDateien.firmaName(this), "z. B. Zimmerei Muster GmbH", false);
-        name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        b.addView(name);
-        b.addView(beschriftung("Anschrift, Telefon, E-Mail (eine Angabe pro Zeile)"));
-        EditText adr = eingabe(RapportDateien.firmaAdresse(this), "Straße 1\n12345 Ort\nTel. 0123 456789", true);
-        b.addView(adr);
-        b.addView(beschriftung("Logo (oben rechts auf dem Rapport)"));
-        logoVorschau = new ImageView(this);
-        logoVorschau.setAdjustViewBounds(true);
-        logoVorschau.setMaxHeight(Ui.dp(this, 80));
-        Bitmap lg = RapportDateien.bild(RapportDateien.logo(this), 600);
-        if (lg != null) logoVorschau.setImageBitmap(lg);
-        b.addView(logoVorschau, zeile(4));
-        LinearLayout r = new LinearLayout(this);
-        Button waehlen = feldKnopf("🖼  Logo wählen …");
-        waehlen.setOnClickListener(v -> {
-            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-            i.setType("image/*");
-            i.addCategory(Intent.CATEGORY_OPENABLE);
-            starte(Intent.createChooser(i, "Logo auswählen"), REQ_LOGO);
-        });
-        Button weg = feldKnopf("✕  Entfernen");
-        weg.setOnClickListener(v -> { RapportDateien.logo(this).delete(); logoVorschau.setImageDrawable(null); });
-        r.addView(waehlen, halb(true));
-        r.addView(weg, halb(false));
-        b.addView(r);
-        new AlertDialog.Builder(this).setTitle("🏢 Briefkopf").setView(scroll(b))
-                .setPositiveButton("Speichern", (d, w) -> {
-                    RapportDateien.setFirma(this, name.getText().toString().trim(), adr.getText().toString().trim());
-                    render();
-                })
-                .setNegativeButton("Abbrechen", null)
-                .setOnDismissListener(d -> logoVorschau = null).show();
-    }
+    // ================================================================ Hinweistext (Briefkopf: ⚙️ Einstellungen → Firma & Briefkopf)
 
     private void vorlageDialog() {
         LinearLayout b = new LinearLayout(this);
@@ -1126,7 +1080,6 @@ public class RapportActivity extends Activity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(0, 1, 0, "🏢 Briefkopf (Firma & Logo) …");
         menu.add(0, 2, 1, "💬 Hinweistext-Vorlage …");
         if (rapport != null) {
             menu.add(0, 3, 2, "💬 Vorlage in " + (rapport.istRapport() ? "diesen Rapport" : "dieses Dokument") + " übernehmen");
@@ -1139,7 +1092,6 @@ public class RapportActivity extends Activity {
     public boolean onOptionsItemSelected(MenuItem item) {
         switch (item.getItemId()) {
             case android.R.id.home: finish(); return true;
-            case 1: firmaDialog(); return true;
             case 2: vorlageDialog(); return true;
             case 3:
                 rapport.bemerkung = RapportDateien.bemerkungVorlage(this);
@@ -1166,16 +1118,6 @@ public class RapportActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req == REQ_LOGO && res == RESULT_OK && data != null && data.getData() != null) {
-            try {
-                RapportDateien.logoSpeichern(this, data.getData());
-                if (logoVorschau != null) logoVorschau.setImageBitmap(RapportDateien.bild(RapportDateien.logo(this), 600));
-                Toast.makeText(this, "Logo übernommen", Toast.LENGTH_SHORT).show();
-            } catch (Exception e) {
-                Toast.makeText(this, "Logo konnte nicht gelesen werden: " + e.getMessage(), Toast.LENGTH_LONG).show();
-            }
-            return;
-        }
         if (rapport == null) return;
         if (req == REQ_KAMERA) {
             File f = kameraDatei == null ? null : new File(new File(getCacheDir(), "export"), kameraDatei);

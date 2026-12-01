@@ -54,6 +54,7 @@ public class TeamsTest {
         final List<Graph.Team> teams = new ArrayList<>();
         final Map<String, Eintrag> dateien = new LinkedHashMap<>(); // "drive/pfad" → Datei
         final List<String> beitraege = new ArrayList<>();
+        final List<JSONObject> beitragJson = new ArrayList<>();
         int naechste = 1;
         boolean offline;
 
@@ -91,6 +92,8 @@ public class TeamsTest {
                 for (Graph.Team t : teams) a.put(obj("id", t.id, "displayName", t.name, "description", t.beschreibung));
                 return json(200, obj("value", a).toString());
             }
+            if (ohneQuery.matches("/teams/[^/]+/members")) return json(200, "{\"value\":[{\"userId\":\"max-1\",\"displayName\":\"Max Muster\"},"
+                    + "{\"userId\":\"azubi-2\",\"displayName\":\"Tim Azubi\"},{\"userId\":\"eva-3\",\"displayName\":\"Eva Büro\"}]}");
             if (ohneQuery.matches("/teams/[^/]+/primaryChannel")) return json(200, obj("id", "kanal-" + ohneQuery.split("/")[2], "displayName", "Allgemein").toString());
             if (ohneQuery.matches("/teams/[^/]+/channels/[^/]+/filesFolder")) {
                 String t = ohneQuery.split("/")[2];
@@ -99,6 +102,7 @@ public class TeamsTest {
             if (ohneQuery.matches("/teams/[^/]+/channels/[^/]+/messages") && m.equals("POST")) {
                 try {
                     beitraege.add(new JSONObject(new String(body, StandardCharsets.UTF_8)).getJSONObject("body").getString("content"));
+                    beitragJson.add(new JSONObject(new String(body, StandardCharsets.UTF_8)));
                 } catch (org.json.JSONException ex) {
                     throw new AssertionError(ex);
                 }
@@ -492,6 +496,52 @@ public class TeamsTest {
         Rapport.MatZeile zurueck = Rapport.ausPosition(z.positionen.get(0));
         assertEquals("OSB/3", zurueck.bezeichnung);
         assertEquals(12.0, zurueck.menge, 0.001);
+    }
+
+    @Test
+    public void aufgabeZuweisenSchicktTeamsErwaehnung() throws Exception {
+        Holzliste a = baustelleMitRapport();
+        TeamSync.verknuepfen(c, a, m365.teams.get(0));
+        Holzliste h = Storage.laden(c, a.id);
+        TeamsKonto.setzeMeineId(c, "max-1");
+        List<Graph.Person> mitglieder = TeamSync.graph(c).mitglieder(h.teamId);
+        assertEquals("Eva Büro", mitglieder.get(0).name);
+        assertEquals("Tim Azubi", mitglieder.get(2).name);
+        int vorher = m365.beitraege.size();
+
+        Aufgabe auf = new Aufgabe("Zimmererarbeiten", "Sparren an der Traufe kürzen", "Pos. 2.2");
+        auf.prio = Werkzeug.ROT;
+        auf.zugewiesen.add(mitglieder.get(2)); // Tim Azubi
+        auf.zugewiesenVon = "max-1";
+        h.aufgaben.add(auf);
+        Storage.speichern(c, h); // stößt den Abgleich an → Teams-Erwähnung
+        assertEquals(vorher + 1, m365.beitraege.size());
+        String html = m365.beitraege.get(m365.beitraege.size() - 1);
+        assertTrue(html, html.contains("<at id=\"0\">Tim Azubi</at>"));
+        assertTrue(html, html.contains("neue Aufgabe für dich: Sparren an der Traufe kürzen"));
+        assertTrue(html, html.contains("Dringend"));
+        JSONObject men = m365.beitragJson.get(m365.beitragJson.size() - 1).getJSONArray("mentions").getJSONObject(0);
+        assertEquals("azubi-2", men.getJSONObject("mentioned").getJSONObject("user").getString("id"));
+
+        // gemeldet wird gespeichert → kein zweites Mal
+        Holzliste z = Storage.laden(c, h.id);
+        assertTrue(z.aufgaben.get(z.aufgaben.size() - 1).gemeldet.contains("azubi-2"));
+        TeamSync.anstossen(c);
+        assertEquals(vorher + 1, m365.beitraege.size());
+
+        // ein anderes Handy (andere ID) schickt nichts für fremde Zuweisungen
+        Aufgabe fremd = new Aufgabe("", "Aufräumen", "");
+        fremd.zugewiesen.add(mitglieder.get(0));
+        fremd.zugewiesenVon = "jemand-anders";
+        z.aufgaben.add(fremd);
+        Storage.speichern(c, z);
+        assertEquals(vorher + 1, m365.beitraege.size());
+
+        // Speichern/Laden der Zuweisung
+        Aufgabe json = Aufgabe.fromJson(auf.toJson());
+        assertEquals("Tim Azubi", json.namen());
+        assertTrue(json.istZugewiesen("azubi-2"));
+        assertEquals("max-1", json.zugewiesenVon);
     }
 
     @Test

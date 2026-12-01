@@ -14,6 +14,31 @@ public class Aufgabe {
     public int prio = Werkzeug.GELB;
     /** Für heute ausgewählt (Tages-To-do). */
     public boolean heute;
+    /** Per @ zugewiesene Team-Mitglieder (Microsoft-ID + Name). */
+    public final java.util.List<Graph.Person> zugewiesen = new java.util.ArrayList<>();
+    /** Wer schon per Teams-Erwähnung benachrichtigt wurde (IDs). */
+    public final java.util.Set<String> gemeldet = new java.util.LinkedHashSet<>();
+    /** Microsoft-ID dessen, der zugewiesen hat – nur dessen Handy schickt die Benachrichtigung (keine doppelten). */
+    public String zugewiesenVon = "";
+
+    /** Noch nicht benachrichtigte Zugewiesene. */
+    public java.util.List<Graph.Person> offeneMeldungen() {
+        java.util.List<Graph.Person> l = new java.util.ArrayList<>();
+        for (Graph.Person p : zugewiesen) if (!gemeldet.contains(p.id)) l.add(p);
+        return l;
+    }
+
+    public boolean istZugewiesen(String id) {
+        if (id == null || id.isEmpty()) return false;
+        for (Graph.Person p : zugewiesen) if (id.equalsIgnoreCase(p.id)) return true;
+        return false;
+    }
+
+    public String namen() {
+        StringBuilder s = new StringBuilder();
+        for (Graph.Person p : zugewiesen) s.append(s.length() > 0 ? ", " : "").append(p.name);
+        return s.toString();
+    }
 
     public static String prioName(int p) { return p == Werkzeug.ROT ? "Dringend" : p == Werkzeug.GRUEN ? "Hat Zeit" : "Normal"; }
 
@@ -30,6 +55,9 @@ public class Aufgabe {
         a.erledigt = erledigt;
         a.prio = prio;
         a.heute = heute;
+        a.zugewiesen.addAll(zugewiesen);
+        a.gemeldet.addAll(gemeldet);
+        a.zugewiesenVon = zugewiesenVon;
         return a;
     }
 
@@ -41,6 +69,13 @@ public class Aufgabe {
         o.put("erledigt", erledigt);
         o.put("prio", prio);
         o.put("heute", heute);
+        if (!zugewiesen.isEmpty()) {
+            org.json.JSONArray z = new org.json.JSONArray();
+            for (Graph.Person p : zugewiesen) z.put(new JSONObject().put("id", p.id).put("name", p.name));
+            o.put("zugewiesen", z);
+            o.put("gemeldet", new org.json.JSONArray(gemeldet));
+            o.put("zugewiesenVon", zugewiesenVon);
+        }
         return o;
     }
 
@@ -49,6 +84,14 @@ public class Aufgabe {
         a.erledigt = o.optBoolean("erledigt", false);
         a.prio = o.optInt("prio", Werkzeug.GELB);
         a.heute = o.optBoolean("heute", false);
+        org.json.JSONArray z = o.optJSONArray("zugewiesen");
+        if (z != null) for (int i = 0; i < z.length(); i++) {
+            JSONObject p = z.optJSONObject(i);
+            if (p != null && !p.optString("id").isEmpty()) a.zugewiesen.add(new Graph.Person(p.optString("id"), p.optString("name")));
+        }
+        org.json.JSONArray g = o.optJSONArray("gemeldet");
+        if (g != null) for (int i = 0; i < g.length(); i++) a.gemeldet.add(g.optString(i));
+        a.zugewiesenVon = o.optString("zugewiesenVon", "");
         return a;
     }
 }

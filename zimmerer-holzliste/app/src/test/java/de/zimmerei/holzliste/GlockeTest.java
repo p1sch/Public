@@ -170,7 +170,8 @@ public class GlockeTest {
             assertFalse(u, u.contains("/chats"));
             assertFalse(u, u.contains("calendarView"));
         }
-        assertTrue(TeamsKonto.anfrageScopes(c).equals(TeamsKonto.SCOPES)); // nichts eingeschaltet → keine Zusatzrechte
+        // Glocke aus → keine Glocken-Rechte, nur noch das für „Aufgaben zuweisen“
+        assertEquals(TeamsKonto.SCOPES + " " + TeamsKonto.MITGLIEDER, TeamsKonto.anfrageScopes(c));
     }
 
     @Test
@@ -184,12 +185,12 @@ public class GlockeTest {
         for (String x : new String[]{"Mail.Read", "ChannelMessage.Read.All", "Chat.Read", "Calendars.Read"})
             assertTrue(x, TeamsKonto.anfrageScopes(c).contains(x));
         assertEquals(TeamsKonto.SCOPES, TeamsKonto.bestaetigteScopes(c));
-        assertEquals(4, TeamsKonto.fehlendeScopes(c).size());
+        assertEquals(5, TeamsKonto.fehlendeScopes(c).size()); // + TeamMember.Read.All (Aufgaben zuweisen)
         // nach einer Anmeldung mit nur Kalender-Recht fehlen noch drei
         c.getSharedPreferences("teams", 0).edit().putString("scopes", TeamsKonto.SCOPES + " Calendars.Read").commit();
         assertTrue(TeamsKonto.hat(c, "Calendars.Read"));
         assertFalse(TeamsKonto.hat(c, "Chat.Read"));
-        assertEquals(3, TeamsKonto.fehlendeScopes(c).size());
+        assertEquals(4, TeamsKonto.fehlendeScopes(c).size());
     }
 
     @Test

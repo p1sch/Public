@@ -73,7 +73,7 @@ Nummer. Nicht abgeschlossene Entwürfe löschen sich nach 7 Tagen von selbst:
   **📤 PDF senden** per WhatsApp, E-Mail …
 - Änderungen nach dem Unterschreiben entfernen die Unterschrift (der Kunde muss neu unterschreiben).
 
-Menü ⋮ → **🏢 Briefkopf**: Firmenname, Anschrift und Logo (oben rechts auf dem Rapport).
+Einmalig unter ⚙️ Einstellungen → **🏢 Firma & Briefkopf**: Firmenname, Anschrift und Logo – gilt für alle PDFs (Rapport, Bautagebuch, Abnahme) und die Excel-Liste.
 Menü ⋮ → **💬 Hinweistext-Vorlage**: Text unter „Bemerkung“ für neue Rapporte (mit Vorschlag zum Widerspruchsrecht
 nach VOB/B § 15 Abs. 3 – bitte selbst prüfen).
 
@@ -117,7 +117,7 @@ Die App muss im Microsoft-365-Verzeichnis registriert werden (kostenlos). Die Me
 2. **API-Berechtigungen → Berechtigung hinzufügen → Microsoft Graph → Delegierte Berechtigungen**:
    `User.Read`, `Team.ReadBasic.All`, `Channel.ReadBasic.All`, `ChannelMessage.Send`, `Files.ReadWrite.All`, `offline_access`
    und für die **🔔 Glocke und das Widget** zusätzlich `Mail.Read` (E-Mails, E-Mail-Erwähnungen), `ChannelMessage.Read.All`
-   (Erwähnungen in Kanälen), `Chat.Read` (Erwähnungen in Chats) und `Calendars.Read` (Termine)
+   (Erwähnungen in Kanälen), `Chat.Read` (Erwähnungen in Chats), `Calendars.Read` (Termine) und `TeamMember.Read.All` (Aufgaben per @ zuweisen)
    → danach **Administratorzustimmung für „Firma“ erteilen**.
    (Wer schon angemeldet war: einmal in der App unter ⚙️ Einstellungen → 🔔 Glocke und Widget **neu anmelden**.
    Fehlt ein Recht, funktioniert alles andere weiter; die App fragt nur die Rechte der eingeschalteten Funktionen an.)
@@ -149,6 +149,13 @@ In der Benachrichtigung setzt „👁 Alle gesehen“ alles auf einmal auf in Be
 Montag bis Freitag um **17:30 Uhr** (Uhrzeit unter ⚙️ Einstellungen → Stunden änderbar) erinnert das Handy – aber nur, wenn
 etwas fehlt: **noch eingestempelt** („Feierabend? Antippen zum Ausstempeln“) oder **heute noch nichts eingetragen**.
 Antippen öffnet die Zeiterfassung. Ersetzt den früheren Pausen-Hinweis.
+
+## 👤 Aufgaben zuweisen
+
+Bei einer Team-Baustelle in der Aufgabe **@** tippen (oder „👤 Zuweisen …“) und Kollegen aus dem Team ankreuzen. Die
+Person bekommt im Kanal der Baustelle eine echte **Teams-Erwähnung** („@Tim – ✅ neue Aufgabe für dich: …“) – also eine
+Teams-Benachrichtigung, und in der App Glocke, Widget und Erinnerungston. In der Liste steht „👤 für dich“ bzw. der Name.
+Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
 
 ## 💬 Firmen-Chat (wie eine WhatsApp-Gruppe)
 

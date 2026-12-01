@@ -276,6 +276,21 @@ public class Graph {
      * Chat-Nachricht in einen Kanal senden – als neuer Beitrag oder (antwortAuf != null) als Antwort. Jedes „@Name“ einer
      * erwähnten Person wird eine echte Teams-Erwähnung (die Person bekommt eine Benachrichtigung).
      */
+    /** Mitglieder eines Teams (braucht TeamMember.Read.All), alphabetisch. */
+    public List<Person> mitglieder(String teamId) throws IOException {
+        List<Person> out = new ArrayList<>();
+        JSONObject o = anfrage("GET", BASIS + "/teams/" + teamId + "/members", null, null, null).json();
+        JSONArray a = o.optJSONArray("value");
+        if (a != null) for (int i = 0; i < a.length(); i++) {
+            JSONObject m = a.optJSONObject(i);
+            if (m == null) continue;
+            String id = m.optString("userId", ""), name = m.optString("displayName", "");
+            if (!id.isEmpty() && !name.isEmpty() && !"null".equals(name)) out.add(new Person(id, name));
+        }
+        out.sort((x, y) -> x.name.compareToIgnoreCase(y.name));
+        return out;
+    }
+
     public JSONObject nachrichtSenden(String teamId, String kanalId, String antwortAuf, String text, List<Person> erwaehnt) throws IOException {
         try {
             JSONObject b = new JSONObject();

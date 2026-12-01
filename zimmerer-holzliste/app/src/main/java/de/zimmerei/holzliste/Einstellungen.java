@@ -27,7 +27,11 @@ public final class Einstellungen {
     public static final String BEARBEITER = "bearbeiter", FIRMA = "firma";
 
     public static String bearbeiter(Context c) { return s(c, BEARBEITER, ""); }
-    public static String firma(Context c) { return s(c, FIRMA, ""); }
+    /** Firmenname – einer für PDF-Briefkopf und Excel (früher getrennt; der Briefkopf hat Vorrang). */
+    public static String firma(Context c) {
+        String b = RapportDateien.firmaName(c).trim();
+        return b.isEmpty() ? s(c, FIRMA, "") : b;
+    }
 
     // ---------------------------------------------------------------- Startseite
     public static final String START_STUNDEN = "start_stunden", START_TEAMS = "start_teams", SORTIERUNG = "sortierung";

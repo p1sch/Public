@@ -35,7 +35,63 @@ import java.util.Locale;
 /** ⚙️ Einstellungen: Allgemein, Startseite, Microsoft Teams, Eingabe, Stunden, Excel, Daten, Über. */
 public class EinstellungenActivity extends Activity {
 
-    static final int REQ_SICHERUNG_SPEICHERN = 91, REQ_SICHERUNG_LADEN = 92, REQ_TON = 93;
+    static final int REQ_SICHERUNG_SPEICHERN = 91, REQ_SICHERUNG_LADEN = 92, REQ_TON = 93, REQ_LOGO = 94;
+    private android.widget.ImageView logoVorschau;
+
+    /** 🏢 Briefkopf: einmal einrichten, gilt für Rapport, Bautagebuch, Abnahme und Excel. */
+    void briefkopfDialog() {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(this, 20);
+        b.setPadding(p, Ui.dp(this, 8), p, 0);
+        b.addView(Ui.text(this, "Firmenname", 12, Ui.GRAU, false));
+        android.widget.EditText name = new android.widget.EditText(this);
+        name.setText(Einstellungen.firma(this));
+        name.setHint("z. B. Zimmerei Muster GmbH");
+        name.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        b.addView(name);
+        b.addView(Ui.text(this, "Anschrift, Telefon, E-Mail (eine Angabe pro Zeile)", 12, Ui.GRAU, false));
+        android.widget.EditText adr = new android.widget.EditText(this);
+        adr.setText(RapportDateien.firmaAdresse(this));
+        adr.setHint("Straße 1\n12345 Ort\nTel. 0123 456789");
+        adr.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        adr.setMinLines(3);
+        b.addView(adr);
+        b.addView(Ui.text(this, "Logo (oben rechts auf den PDFs)", 12, Ui.GRAU, false));
+        logoVorschau = new android.widget.ImageView(this);
+        logoVorschau.setAdjustViewBounds(true);
+        logoVorschau.setMaxHeight(Ui.dp(this, 80));
+        android.graphics.Bitmap lg = RapportDateien.bild(RapportDateien.logo(this), 600);
+        if (lg != null) logoVorschau.setImageBitmap(lg);
+        b.addView(logoVorschau);
+        LinearLayout r = new LinearLayout(this);
+        android.widget.Button waehlen = new android.widget.Button(this);
+        waehlen.setText("🖼 Logo wählen …");
+        waehlen.setAllCaps(false);
+        waehlen.setOnClickListener(v -> {
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+            try { startActivityForResult(Intent.createChooser(i, "Logo auswählen"), REQ_LOGO); }
+            catch (Exception e) { Toast.makeText(this, "Keine passende App gefunden", Toast.LENGTH_SHORT).show(); }
+        });
+        android.widget.Button weg = new android.widget.Button(this);
+        weg.setText("✕ Entfernen");
+        weg.setAllCaps(false);
+        weg.setOnClickListener(v -> { RapportDateien.logo(this).delete(); logoVorschau.setImageDrawable(null); });
+        r.addView(waehlen, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        r.addView(weg, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        b.addView(r);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(b);
+        new AlertDialog.Builder(this).setTitle("🏢 Firma & Briefkopf").setView(sv)
+                .setPositiveButton("Speichern", (d, w) -> {
+                    String n = name.getText().toString().trim();
+                    RapportDateien.setFirma(this, n, adr.getText().toString().trim());
+                    Einstellungen.setze(this, Einstellungen.FIRMA, n); // Excel nimmt denselben Namen
+                    aufbauen();
+                })
+                .setNegativeButton("Abbrechen", null)
+                .setOnDismissListener(d -> logoVorschau = null).show();
+    }
     static final String RELEASES = "https://github.com/p1sch/Public/releases";
 
     private LinearLayout inhalt;
@@ -85,7 +141,11 @@ public class EinstellungenActivity extends Activity {
 
         LinearLayout k = karte("👤  Allgemein");
         textZeile(k, "Dein Name", "Wird als Bearbeiter in neue Baustellen und Listen eingetragen", Einstellungen.BEARBEITER, "z. B. Florian");
-        textZeile(k, "Firmenname", "Steht oben rechts in der Excel-Liste", Einstellungen.FIRMA, "z. B. Zimmerei Muster");
+
+        k = karte("🏢  Firma & Briefkopf");
+        String fn = Einstellungen.firma(this);
+        zeile(k, "Firmenname, Anschrift, Logo", fn.isEmpty() ? "Noch nicht eingetragen – steht oben auf Rapport, Bautagebuch, Abnahme und in der Excel-Liste"
+                : fn + (RapportDateien.logo(this).exists() ? " · mit Logo" : "") + " – für alle PDFs und die Excel-Liste", v -> briefkopfDialog());
 
         k = karte("🏠  Startseite");
         schalter(k, "⏱ Stunden-Knopf zeigen", null, Einstellungen.START_STUNDEN, true);
@@ -384,6 +444,18 @@ public class EinstellungenActivity extends Activity {
             startActivity(i);
         })) return;
         if (KatalogAuswahl.onActivityResult(this, req, res, data)) return;
+        if (req == REQ_LOGO) {
+            if (res != RESULT_OK || data == null || data.getData() == null) return;
+            try {
+                RapportDateien.logoSpeichern(this, data.getData());
+                if (logoVorschau != null) logoVorschau.setImageBitmap(RapportDateien.bild(RapportDateien.logo(this), 600));
+                Toast.makeText(this, "Logo übernommen", Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                Toast.makeText(this, "Logo konnte nicht gelesen werden: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+            aufbauen();
+            return;
+        }
         if (req == REQ_TON) {
             if (res != RESULT_OK || data == null) return;
             Uri u = data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
