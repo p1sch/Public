@@ -175,7 +175,7 @@ public class RapportActivity extends Activity {
         Button neu = knopf(abn ? "＋  Neue Abnahme" : doku ? "＋  Eintrag für heute" : "＋  Rapport für heute", Ui.PRIMAER, Ui.WEISS, false);
         neu.setOnClickListener(v -> neuerRapport(ZeitActivity.jetzt()));
         inhalt.addView(neu, hoch(56, 6));
-        Button anderer = knopf("📅  " + (abn ? "Abnahme" : doku ? "Eintrag" : "Rapport") + " für anderen Tag …", Ui.WEISS, Ui.PRIMAER, true);
+        Button anderer = knopf("📅  Nachträglich: " + (abn ? "Abnahme" : doku ? "Eintrag" : "Rapport") + " für anderen Tag …", Ui.WEISS, Ui.PRIMAER, true);
         anderer.setOnClickListener(v -> datumWaehlen(ZeitActivity.jetzt(), this::neuerRapport));
         inhalt.addView(anderer, hoch(48, 16));
 
@@ -287,7 +287,7 @@ public class RapportActivity extends Activity {
             speichern(true);
         }));
         kopf.addView(datum, zeile(0));
-        if (r.lfdNr > 0) {
+        if (r.nummeriert()) {
             // Titel = Nummer_Art_Baustelle (aus dem Team)_Tätigkeit – nur die Tätigkeit trägt man selbst ein
             r.titel = Rapport.titelFuer(baustelle, r);
             kopf.addView(beschriftung("Tätigkeit"));

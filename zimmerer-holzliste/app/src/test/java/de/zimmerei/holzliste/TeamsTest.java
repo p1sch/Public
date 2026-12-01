@@ -385,6 +385,31 @@ public class TeamsTest {
     }
 
     @Test
+    public void nachtraeglicheBerichteBekommenUnternummern() throws Exception {
+        Holzliste h = ScreenshotTest.beispiel();
+        h.rapporte.clear();
+        for (int tag : new int[]{25, 26, 28}) h.rapporte.add(Rapport.neu(Rapport.RAPPORT, ZeiterfassungTest.um(tag, 11, 18, 0), h, new ArrayList<>(), "", 0));
+        assertEquals("03_Rapport_EFH Huber – Dachstuhl", h.rapporte.get(2).titel);
+        // Wochen später für den 27. nachgetragen → hängt hinter Nr. 2
+        Rapport n1 = Rapport.neu(Rapport.RAPPORT, ZeiterfassungTest.um(27, 11, 18, 0), h, new ArrayList<>(), "", 0);
+        h.rapporte.add(n1);
+        assertEquals("02.1_Rapport_EFH Huber – Dachstuhl", n1.titel);
+        Rapport n2 = Rapport.neu(Rapport.RAPPORT, ZeiterfassungTest.um(26, 11, 18, 0), h, new ArrayList<>(), "", 0);
+        h.rapporte.add(n2);
+        assertEquals("02.2", n2.nummerText());
+        n2.taetigkeit = "Nacharbeit";
+        n2.titel = Rapport.titelFuer(h, n2);
+        assertEquals("02.2_Rapport_EFH_Huber_Dachstuhl_Nacharbeit.pdf", RapportPdf.dateiname(h, n2));
+        // der nächste normale Bericht zählt weiter, als gäbe es die Unternummern nicht
+        Rapport weiter = Rapport.neu(Rapport.RAPPORT, ZeiterfassungTest.um(29, 11, 18, 0), h, new ArrayList<>(), "", 0);
+        assertEquals("04", weiter.nummerText());
+        // bleibt nach Speichern/Laden erhalten
+        Rapport zurueck = Rapport.fromJson(n1.toJson());
+        assertEquals(2, zurueck.lfdNr);
+        assertEquals(1, zurueck.unterNr);
+    }
+
+    @Test
     public void speichernSchicktUnterschriebenOderNichtInsTeam() throws Exception {
         Holzliste a = baustelleMitRapport();
         TeamSync.verknuepfen(c, a, m365.teams.get(0));

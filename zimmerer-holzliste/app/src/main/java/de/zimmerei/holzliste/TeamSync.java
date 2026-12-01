@@ -412,7 +412,7 @@ public final class TeamSync {
             }
             try {
                 Graph g = graph(c);
-                if (r.lfdNr > 0) r.titel = Rapport.titelFuer(h, r); // Team-Name aktuell halten
+                if (r.nummeriert()) r.titel = Rapport.titelFuer(h, r); // Team-Name aktuell halten
                 ByteArrayOutputStream pdf = new ByteArrayOutputStream();
                 pdfMacher.pdf(c, h, r, pdf);
                 String pfad = ordner(r) + "/" + RapportPdf.dateiname(h, r);
@@ -435,7 +435,7 @@ public final class TeamSync {
     /** Beitrag im Kanal, z. B. „📋 Rapport 25.11.2026 – 17:15 h · 3 Material · ✍ unterschrieben“. */
     static String beitragHtml(Holzliste h, Rapport r, String url, String datei) {
         StringBuilder s = new StringBuilder();
-        if (r.lfdNr > 0) s.append("<p><b>").append(Rapport.symbol(r.art)).append(' ').append(esc(r.titel)).append("</b> – ")
+        if (r.nummeriert()) s.append("<p><b>").append(Rapport.symbol(r.art)).append(' ').append(esc(r.titel)).append("</b> – ")
                 .append(Zeiten.datum(r.tag)).append("</p><p>");
         else s.append("<p><b>").append(Rapport.symbol(r.art)).append(' ').append(esc(r.titel)).append(' ')
                 .append(Zeiten.datum(r.tag)).append("</b> – ").append(esc(h.titel())).append("</p><p>");

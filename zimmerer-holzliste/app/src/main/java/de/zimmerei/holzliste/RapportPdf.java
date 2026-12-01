@@ -95,8 +95,8 @@ public final class RapportPdf {
 
     /** Dateiname wie „Rapport_2026-11-25_Seehaus.pdf“. */
     public static String dateiname(Holzliste b, Rapport r) {
-        if (r.lfdNr > 0 && !r.titel.trim().isEmpty()) { // neues Format: wie der Titel, z. B. 01_Rapport_EFH_Huber_Dachstuhl_Richten.pdf
-            String s = r.titel.trim().replaceAll("[^A-Za-z0-9ÄÖÜäöüß_\\-]+", "_").replaceAll("_+", "_").replaceAll("^_|_$", "");
+        if (r.nummeriert() && !r.titel.trim().isEmpty()) { // neues Format: wie der Titel, z. B. 01_Rapport_EFH_Huber_Dachstuhl_Richten.pdf
+            String s = r.titel.trim().replaceAll("[^A-Za-z0-9ÄÖÜäöüß_.\\-]+", "_").replaceAll("\\.{2,}", ".").replaceAll("_+", "_").replaceAll("^_|_$", "");
             if (s.length() > 90) s = s.substring(0, 90);
             return s + ".pdf";
         }

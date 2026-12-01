@@ -52,7 +52,9 @@ Zeilen aus der Zwischenablage einfügen (z. B. aus Excel kopiert, Tab- oder Semi
 Auf der Baustellen-Seite → **📋 Rapport** → „＋ Rapport für heute“. Der Titel wird automatisch gebildet als
 **Nummer_Art_Baustelle_Tätigkeit**, z. B. `01_Rapport_EFH Huber – Dachstuhl_Dachstuhl richten` – die Baustelle heißt wie das
 gewählte Team, die **Tätigkeit** trägt man selbst ein. Die Nummer läuft je Baustelle fortlaufend (Bautagebuch und Abnahme
-zählen getrennt); die PDF heißt genauso:
+zählen getrennt); die PDF heißt genauso. **Nachträglich** (Tage oder Wochen später) über „📅 Nachträglich: Rapport für
+anderen Tag …“: gibt es schon Berichte für spätere Tage, bekommt der nachgetragene die Nummer des Berichts davor mit
+Unternummer – z. B. `02.1_Rapport_…`, `02.2_Rapport_…`; die normale Zählung läuft danach unverändert weiter:
 
 - **⏱ Zeiten** werden aus der Zeiterfassung dieser Baustelle für den Tag übernommen. Kollegen per „＋ Mitarbeiter“
   ergänzen (Zeiten der letzten Zeile werden vorgeschlagen).

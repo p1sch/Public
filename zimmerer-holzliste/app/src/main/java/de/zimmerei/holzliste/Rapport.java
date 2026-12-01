@@ -36,6 +36,17 @@ public class Rapport {
     public String nummer = "";
     /** Laufende Nummer je Baustelle und Art (Rapport Nr. 1, 2, 3 …), 0 = alter Bericht ohne Nummer. */
     public int lfdNr;
+    /** Unternummer bei nachträglich eingefügten Berichten: 2.1, 2.2 … (0 = normaler Bericht). */
+    public int unterNr;
+
+    /** Bericht mit Nummer im Titel (neues Format)? */
+    public boolean nummeriert() { return lfdNr > 0 || unterNr > 0; }
+
+    /** „02“ oder bei nachträglichen Berichten „02.1“. */
+    public String nummerText() {
+        String s = String.format(Locale.GERMANY, "%02d", lfdNr);
+        return unterNr > 0 ? s + "." + unterNr : s;
+    }
     /** Tätigkeit für den Titel (selbst eingetragen), z. B. „Dachstuhl richten“. */
     public String taetigkeit = "";
     public final List<ZeitZeile> zeiten = new ArrayList<>();
@@ -210,7 +221,7 @@ public class Rapport {
     public static String titelFuer(Holzliste baustelle, Rapport r) {
         String bau = baustelle == null ? "" : TeamSync.verknuepft(baustelle) && !baustelle.teamName.trim().isEmpty()
                 ? baustelle.teamName.trim() : baustelle.titel();
-        StringBuilder s = new StringBuilder(String.format(Locale.GERMANY, "%02d", Math.max(1, r.lfdNr)))
+        StringBuilder s = new StringBuilder(r.nummerText())
                 .append('_').append(standardTitel(r.art));
         if (!bau.isEmpty()) s.append('_').append(bau);
         String t = r.taetigkeit == null ? "" : r.taetigkeit.trim();
@@ -218,12 +229,32 @@ public class Rapport {
         return s.toString();
     }
 
+    /**
+     * Nummer vergeben. Gibt es schon Berichte dieser Art für spätere Tage, ist dieser nachträglich: er bekommt die
+     * Nummer des letzten Berichts davor mit Unternummer (2.1, 2.2 …). Sonst die nächste laufende Nummer.
+     */
+    static void nummerVergeben(Holzliste baustelle, Rapport r) {
+        boolean spaeter = false;
+        int davor = 0;
+        if (baustelle != null) for (Rapport x : baustelle.rapporte) {
+            if (!r.art.equals(x.art) || x == r) continue;
+            if (Zeiten.tagesStart(x.tag) > r.tag) spaeter = true;
+            else if (x.unterNr == 0) davor = Math.max(davor, x.lfdNr);
+        }
+        if (!spaeter) { r.lfdNr = naechsteNr(baustelle, r.art); r.unterNr = 0; return; }
+        int unter = 0;
+        for (Rapport x : baustelle.rapporte)
+            if (r.art.equals(x.art) && x != r && x.lfdNr == davor) unter = Math.max(unter, x.unterNr);
+        r.lfdNr = davor;
+        r.unterNr = unter + 1;
+    }
+
     /** Nächste freie laufende Nummer für diese Art in der Baustelle (ältere Berichte ohne Nummer zählen mit). */
     public static int naechsteNr(Holzliste baustelle, String art) {
         if (baustelle == null) return 1;
         int max = 0, anzahl = 0;
         for (Rapport x : baustelle.rapporte) {
-            if (!art.equals(x.art)) continue;
+            if (!art.equals(x.art) || x.unterNr > 0) continue; // nachträgliche zählen nicht mit
             anzahl++;
             max = Math.max(max, x.lfdNr);
         }
@@ -242,9 +273,9 @@ public class Rapport {
     public static Rapport neu(String art, long tag, Holzliste baustelle, List<Zeiteintrag> alleZeiten, String bemerkungVorlage, long jetzt) {
         Rapport r = new Rapport();
         r.art = art;
-        r.lfdNr = naechsteNr(baustelle, art);
-        r.titel = titelFuer(baustelle, r);
         r.tag = Zeiten.tagesStart(tag);
+        nummerVergeben(baustelle, r);
+        r.titel = titelFuer(baustelle, r);
         r.nummer = neueNummer(jetzt);
         if (RAPPORT.equals(art)) {
             r.bemerkung = bemerkungVorlage == null ? "" : bemerkungVorlage;
@@ -333,6 +364,7 @@ public class Rapport {
         o.put("titel", titel);
         o.put("nummer", nummer);
         if (lfdNr > 0) o.put("lfdNr", lfdNr);
+        if (unterNr > 0) o.put("unterNr", unterNr);
         if (!taetigkeit.isEmpty()) o.put("taetigkeit", taetigkeit);
         JSONArray z = new JSONArray();
         for (ZeitZeile x : zeiten) z.put(x.toJson());
@@ -374,6 +406,7 @@ public class Rapport {
         r.titel = o.optString("titel", "Rapport");
         r.nummer = o.optString("nummer", "");
         r.lfdNr = o.optInt("lfdNr", 0);
+        r.unterNr = o.optInt("unterNr", 0);
         r.taetigkeit = o.optString("taetigkeit", "");
         JSONArray z = o.optJSONArray("zeiten");
         if (z != null) for (int i = 0; i < z.length(); i++) {
