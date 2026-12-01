@@ -211,7 +211,7 @@ public class RapportTest {
 
         // Dokumentation: Anwesende kommen aus den gestempelten Zeiten, keine Stundentabelle
         Rapport d = Rapport.neu(Rapport.DOKU, tag, h, Zeiten.alle(c), "Vorlage nur für Rapporte", tag);
-        assertEquals("Bautagebuch", d.titel);
+        assertEquals("Bautagebuch Nr. 1", d.titel);
         assertEquals("Max Muster", d.anwesend);
         assertTrue(d.zeiten.isEmpty());
         assertEquals("", d.bemerkung);
@@ -225,7 +225,7 @@ public class RapportTest {
 
         // Abnahme mit Mängeln: zwei Unterschriften, Mängel werden zu dringenden Aufgaben
         Rapport a = Rapport.neu(Rapport.ABNAHME, tag, h, Zeiten.alle(c), "", tag);
-        assertEquals("Abnahmeprotokoll", a.titel);
+        assertEquals("Abnahmeprotokoll Nr. 1", a.titel);
         assertEquals(Zeiten.tagesStart(tag), a.leistungBis);
         a.abnahmeArt = Rapport.TEILABNAHME;
         a.ergebnis = Rapport.MIT_MAENGELN;

@@ -154,7 +154,7 @@ public class EinstellungenTest {
         assertTrue(Einstellungen.weiterWerkzeug(ctx));
         assertTrue(Einstellungen.weiterAufgaben(ctx));
         assertTrue(Einstellungen.teamsAutomatisch(ctx));
-        assertFalse(Einstellungen.teamsBerichteAutomatisch(ctx));
+        assertTrue("Berichte gehen standardmäßig automatisch ins Team", Einstellungen.teamsBerichteAutomatisch(ctx));
     }
 
     @Test

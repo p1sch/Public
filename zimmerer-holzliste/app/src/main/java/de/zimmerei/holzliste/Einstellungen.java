@@ -47,7 +47,7 @@ public final class Einstellungen {
     /** Änderungen automatisch im Hintergrund mit dem Team abgleichen (sonst nur über ⟳ in der Baustelle). */
     public static boolean teamsAutomatisch(Context c) { return b(c, TEAMS_AUTO, true); }
     /** Unterschriebene Berichte ohne Nachfrage ins Team legen. */
-    public static boolean teamsBerichteAutomatisch(Context c) { return b(c, TEAMS_BERICHTE_AUTO, false); }
+    public static boolean teamsBerichteAutomatisch(Context c) { return b(c, TEAMS_BERICHTE_AUTO, true); }
 
     // ---------------------------------------------------------------- 🔔 Glocke
     public static final String GLOCKE = "glocke", GLOCKE_AENDERUNGEN = "glocke_aenderungen",

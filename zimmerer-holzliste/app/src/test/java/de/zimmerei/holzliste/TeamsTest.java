@@ -336,11 +336,12 @@ public class TeamsTest {
         assertFalse(TeamSync.wartet(c, r.id));
         assertTrue(TeamSync.abgelegtAm(c, r.id) > 0);
         String pdf = m365.text("drive-t1", "Rapporte/" + RapportPdf.dateiname(h, r));
-        assertEquals("%PDF-1.4 Rapport", pdf);
+        assertEquals("%PDF-1.4 Rapport Nr. 1", pdf);
         assertTrue(TeamSync.abgelegtUrl(c, r.id).startsWith("https://firma.sharepoint.com/Rapporte/"));
         assertEquals(1, m365.beitraege.size());
         String b = m365.beitraege.get(0);
-        assertTrue(b, b.contains("📋 Rapport 25.11.2026"));
+        assertTrue(b, b.contains("📋 Rapport Nr. 1 25.11.2026"));
+        assertTrue("ohne Unterschrift trotzdem gesendet – und so gekennzeichnet", b.contains("noch nicht unterschrieben"));
         assertTrue(b, b.contains("EFH Huber – Dachstuhl"));
         assertTrue(b, b.contains("1 Foto"));
         assertTrue(b, b.contains("https://firma.sharepoint.com/Rapporte/"));
@@ -355,6 +356,57 @@ public class TeamsTest {
         TeamSync.ablegen(c, h, ab);
         assertNotNull(m365.text("drive-t1", "Abnahmen/" + RapportPdf.dateiname(h, ab)));
         assertTrue(m365.beitraege.get(1).contains("1 offene Mängel"));
+    }
+
+    @Test
+    public void fortlaufendeNummernJeBaustelle() throws Exception {
+        Holzliste h = baustelleMitRapport();
+        assertEquals("Rapport Nr. 1", h.rapporte.get(0).titel);
+        Rapport r2 = Rapport.neu(Rapport.RAPPORT, ZeiterfassungTest.um(26, 11, 18, 0), h, new ArrayList<>(), "", 0);
+        assertEquals(2, r2.lfdNr);
+        assertEquals("Rapport Nr. 2", r2.titel);
+        h.rapporte.add(r2);
+        // Bautagebuch und Abnahme zählen getrennt
+        assertEquals("Bautagebuch Nr. 1", Rapport.neu(Rapport.DOKU, ZeiterfassungTest.um(26, 11, 9, 0), h, new ArrayList<>(), "", 0).titel);
+        // gelöschter Bericht: Nummer wird nicht doppelt vergeben
+        h.rapporte.remove(0);
+        assertEquals(3, Rapport.naechsteNr(h, Rapport.RAPPORT));
+        // alte Berichte ohne Nummer zählen mit; Nummer überlebt Speichern/Laden
+        Rapport alt = new Rapport(); alt.art = Rapport.RAPPORT;
+        h.rapporte.add(alt);
+        assertEquals(3, Rapport.naechsteNr(h, Rapport.RAPPORT));
+        Storage.speichern(c, h);
+        assertEquals(2, Storage.laden(c, h.id).rapporte.get(0).lfdNr);
+    }
+
+    @Test
+    public void speichernSchicktUnterschriebenOderNichtInsTeam() throws Exception {
+        Holzliste a = baustelleMitRapport();
+        TeamSync.verknuepfen(c, a, m365.teams.get(0));
+        Holzliste h = Storage.laden(c, a.id);
+        Rapport r = h.rapporte.get(0);
+        assertFalse(r.unterschrieben());
+        android.content.Intent i = new android.content.Intent(c, RapportActivity.class);
+        i.putExtra(RapportActivity.EXTRA_BAUSTELLE, h.id);
+        i.putExtra(RapportActivity.EXTRA_RAPPORT, r.id);
+        RapportActivity act = Robolectric.buildActivity(RapportActivity.class, i).setup().get();
+        android.widget.Button knopf = null;
+        for (android.view.View v : alle(act.getWindow().getDecorView()))
+            if (v instanceof android.widget.Button && ((android.widget.Button) v).getText().toString().contains("Speichern & ins Team")) knopf = (android.widget.Button) v;
+        assertNotNull("Knopf „Speichern & ins Team“", knopf);
+        knopf.performClick();
+        assertTrue(act.isFinishing());
+        assertTrue(TeamSync.abgelegtAm(c, r.id) > 0);
+        assertNotNull(m365.text("drive-t1", "Rapporte/" + RapportPdf.dateiname(h, r)));
+        assertEquals(1, m365.beitraege.size());
+        assertTrue(m365.beitraege.get(0).contains("Rapport Nr. 1"));
+    }
+
+    static List<android.view.View> alle(android.view.View v) {
+        List<android.view.View> l = new ArrayList<>();
+        l.add(v);
+        if (v instanceof android.view.ViewGroup) for (int k = 0; k < ((android.view.ViewGroup) v).getChildCount(); k++) l.addAll(alle(((android.view.ViewGroup) v).getChildAt(k)));
+        return l;
     }
 
     @Test

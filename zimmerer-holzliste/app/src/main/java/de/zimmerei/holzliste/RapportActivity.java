@@ -346,6 +346,10 @@ public class RapportActivity extends Activity {
             unter.setOnClickListener(v -> unterschreiben(false));
             inhalt.addView(unter, hoch(56, 8));
         }
+        boolean insTeam = TeamSync.verknuepft(baustelle) && Einstellungen.teamsBerichteAutomatisch(this);
+        Button sichern = knopf(insTeam ? "💾  Speichern & ins Team" : "💾  Speichern", Ui.GRUEN, Ui.WEISS, false);
+        sichern.setOnClickListener(v -> speichernUndAblegen());
+        inhalt.addView(sichern, hoch(56, 8));
         Button senden = knopf("📤  PDF senden", Ui.PRIMAER, Ui.WEISS, false);
         senden.setOnClickListener(v -> senden());
         inhalt.addView(senden, hoch(56, 0));
@@ -938,6 +942,19 @@ public class RapportActivity extends Activity {
         d.show();
     }
 
+    /** 💾 Speichern – bei einer Team-Baustelle (Einstellung an) gleich ins Team, auch ohne Unterschrift. */
+    void speichernUndAblegen() {
+        speichern(false);
+        if (TeamSync.verknuepft(baustelle) && Einstellungen.teamsBerichteAutomatisch(this)) {
+            TeamSync.ablegen(this, baustelle, rapport);
+            Toast.makeText(this, "✓ Gespeichert – geht ins Team „" + baustelle.teamName + "“"
+                    + (rapport.unterschrieben() || rapport.istDoku() ? "" : " (noch ohne Unterschrift)"), Toast.LENGTH_LONG).show();
+        } else {
+            Toast.makeText(this, "✓ Gespeichert", Toast.LENGTH_SHORT).show();
+        }
+        finish();
+    }
+
     /** Bei einer Team-Baustelle: ins Team ablegen oder mit einer anderen App senden. */
     private void senden() {
         speichern(false);
@@ -945,6 +962,7 @@ public class RapportActivity extends Activity {
         long am = TeamSync.abgelegtAm(this, rapport.id);
         String stand = TeamSync.wartet(this, rapport.id) ? "⟳ wartet im Postausgang aufs Netz"
                 : am == 0 ? "noch nicht im Team" : "✓ im Team abgelegt am " + Zeiten.datum(am) + " " + Zeiten.uhr(am);
+        if (!rapport.unterschrieben() && !rapport.istDoku()) stand += "\n○ noch nicht unterschrieben – wird trotzdem gesendet";
         new AlertDialog.Builder(this).setTitle("📤 " + name(rapport.art) + " senden")
                 .setMessage(stand)
                 .setPositiveButton("👥 Ins Team „" + baustelle.teamName + "“", (d, w) -> {

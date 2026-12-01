@@ -451,6 +451,7 @@ public final class TeamSync {
         }
         if (!r.fotos.isEmpty()) s.append(" · ").append(r.fotos.size()).append(r.fotos.size() == 1 ? " Foto" : " Fotos");
         if (r.unterschrieben()) s.append(" · ✍ unterschrieben").append(r.unterzeichner.isEmpty() ? "" : " von " + esc(r.unterzeichner));
+        else if (!r.istDoku()) s.append(" · ○ noch nicht unterschrieben");
         s.append("</p><p>📄 <a href=\"").append(esc(url)).append("\">").append(esc(datei)).append("</a></p>");
         return s.toString();
     }

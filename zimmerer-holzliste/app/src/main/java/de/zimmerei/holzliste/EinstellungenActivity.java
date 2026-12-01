@@ -107,8 +107,8 @@ public class EinstellungenActivity extends Activity {
         });
         schalter(k, "Automatisch abgleichen", "Änderungen gehen im Hintergrund ins Team. Aus: nur über ⟳ in der Baustelle",
                 Einstellungen.TEAMS_AUTO, true);
-        schalter(k, "Berichte automatisch ins Team", "Unterschriebene Rapporte ohne Nachfrage im Team ablegen",
-                Einstellungen.TEAMS_BERICHTE_AUTO, false);
+        schalter(k, "Berichte automatisch ins Team", "Beim Speichern und nach dem Unterschreiben: PDF in die Team-Dateien und ein Beitrag im Kanal – auch ohne Unterschrift",
+                Einstellungen.TEAMS_BERICHTE_AUTO, true);
 
         k = karte("🔔  Glocke und Widget");
         schalter(k, "Glocke auf der Startseite", "Zeigt die Zahl neuer Meldungen oben rechts", Einstellungen.GLOCKE, true);

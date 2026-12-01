@@ -49,7 +49,8 @@ Zeilen aus der Zwischenablage einfügen (z. B. aus Excel kopiert, Tab- oder Semi
 
 ## 📋 Rapport (Tagesbericht mit Unterschrift)
 
-Auf der Baustellen-Seite → **📋 Rapport** → „＋ Rapport für heute“:
+Auf der Baustellen-Seite → **📋 Rapport** → „＋ Rapport für heute“. Jeder Bericht bekommt eine **fortlaufende Nummer**
+im Titel („Rapport Nr. 1“, „Nr. 2“ …; Bautagebuch und Abnahme zählen je Baustelle getrennt):
 
 - **⏱ Zeiten** werden aus der Zeiterfassung dieser Baustelle für den Tag übernommen. Kollegen per „＋ Mitarbeiter“
   ergänzen (Zeiten der letzten Zeile werden vorgeschlagen).
@@ -84,7 +85,10 @@ Eine vorhandene Baustelle verknüpft man über die Kachel **👥 Teams** auf der
 - **Gemeinsamer Stand:** Jede Änderung (Material, Werkzeug, Aufgaben, Rapporte …) wird im Hintergrund ins Team
   hochgeladen; beim Öffnen der Baustelle holt die App den neuesten Stand. Haben zwei gleichzeitig geändert, fragt
   die App, welcher Stand gilt – überschrieben wird nie ohne Nachfrage. Ohne Netz wird später nachgeholt.
-- **Berichte ins Team:** Bei Rapport, Dokumentation und Abnahme → „📤 PDF senden“ → **👥 Ins Team**. Die PDF landet im
+- **Berichte ins Team (automatisch):** Bei Rapport, Dokumentation und Abnahme genügt **💾 Speichern & ins Team** – auch
+  ohne Unterschrift (der Beitrag zeigt dann „○ noch nicht unterschrieben“). Nach dem Unterschreiben geht der Bericht
+  ebenfalls von selbst ins Team. Abschaltbar unter ⚙️ Einstellungen → „Berichte automatisch ins Team“; von Hand
+  jederzeit über „📤 PDF senden“ → **👥 Ins Team**. Die PDF landet im
   Kanal „Allgemein“ unter *Dateien* in „Rapporte“, „Bautagebuch“ bzw. „Abnahmen“, dazu ein Beitrag im Kanal mit
   Link – sichtbar für alle am PC. Ohne Netz wartet der Bericht im Postausgang.
 - Im Team liegen die App-Daten unter *Dateien → Materialliste* (`baustelle.json` und Fotos). Diese Dateien bitte nicht
