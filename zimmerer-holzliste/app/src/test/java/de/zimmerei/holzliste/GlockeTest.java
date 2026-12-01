@@ -307,6 +307,14 @@ public class GlockeTest {
         assertEquals(0, org.robolectric.Shadows.shadowOf(nm).getAllNotifications().size());
     }
 
+    /** Android 14+: Jobs mit Netzbedingung stürzen ohne ACCESS_NETWORK_STATE ab (Robolectric prüft das nicht selbst). */
+    @Test
+    public void manifestHatNetzwerkErlaubnisFuerHintergrundJobs() throws Exception {
+        String m = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/AndroidManifest.xml")), StandardCharsets.UTF_8);
+        assertTrue(m.contains("android.permission.ACCESS_NETWORK_STATE"));
+        assertTrue(m.contains("android.permission.RECEIVE_BOOT_COMPLETED"));
+    }
+
     @Test
     public void widgetTakt10oder15Minuten() {
         Activity c = vorbereiten();

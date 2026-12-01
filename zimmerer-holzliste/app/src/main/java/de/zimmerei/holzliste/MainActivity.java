@@ -36,6 +36,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (App.datei(this).exists()) { // beim letzten Mal abgestürzt → erst den Fehlerbericht zeigen
+            startActivity(new Intent(this, AbsturzActivity.class));
+            finish();
+            return;
+        }
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.HINTERGRUND);
@@ -319,6 +324,14 @@ public class MainActivity extends Activity {
 
     /** 🔁 Erinnerungston: Hintergrund-Takt planen und (Android 13+) einmal um Erlaubnis für Benachrichtigungen fragen. */
     private void erinnerungEinrichten() {
+        try {
+            erinnerungEinrichtenSicher();
+        } catch (Throwable e) { // darf die Startseite nie lahmlegen
+            android.util.Log.e("Materialliste", "Erinnerung", e);
+        }
+    }
+
+    private void erinnerungEinrichtenSicher() {
         if (!Erinnerung.aktiv(this)) return;
         WidgetJob.planen(this);
         if (android.os.Build.VERSION.SDK_INT >= 33
@@ -335,7 +348,7 @@ public class MainActivity extends Activity {
         if (!TeamsKonto.angemeldet(this) && !Einstellungen.glockeAenderungen(this)) return;
         glockeZuletzt = System.currentTimeMillis();
         new Thread(() -> {
-            Glocke.abrufen(this);
+            try { Glocke.abrufen(this); } catch (Throwable e) { android.util.Log.e("Materialliste", "Glocke", e); }
             runOnUiThread(() -> { if (!isFinishing()) { invalidateOptionsMenu(); if (Einstellungen.startChat(this)) chatKnopfAnzeigen(); } });
         }).start();
     }

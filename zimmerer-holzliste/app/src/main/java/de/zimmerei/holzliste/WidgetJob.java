@@ -21,13 +21,17 @@ public class WidgetJob extends JobService {
     @Override
     public boolean onStartJob(JobParameters p) {
         Context c = getApplicationContext();
-        if (MaterialWidget.ids(c).length == 0 && !Erinnerung.aktiv(c) && p.getJobId() != SOFORT) { // kein Widget und keine Erinnerung
+        boolean weiter;
+        try { weiter = MaterialWidget.ids(c).length > 0 || Erinnerung.aktiv(c); } catch (Throwable e) { weiter = false; }
+        if (!weiter && p.getJobId() != SOFORT) { // kein Widget und keine Erinnerung
             abbrechen(c);
             return false;
         }
         new Thread(() -> {
             try {
                 Glocke.abrufen(c); // aktualisiert danach das Widget
+            } catch (Throwable e) { // Hintergrund darf die App nie abstürzen lassen
+                android.util.Log.e("Materialliste", "WidgetJob", e);
             } finally {
                 naechsten(c);
                 jobFinished(p, false);

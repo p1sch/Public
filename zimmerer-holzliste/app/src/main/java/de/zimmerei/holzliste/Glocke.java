@@ -183,16 +183,16 @@ public final class Glocke {
         boolean angemeldet = TeamsKonto.angemeldet(c);
         Graph g = angemeldet ? TeamSync.graph(c) : null;
 
-        if (Einstellungen.glockeAenderungen(c)) aenderungen(c, g, s);
+        if (Einstellungen.glockeAenderungen(c)) sicher(s, "Team-Baustellen", () -> aenderungen(c, g, s));
         if (angemeldet) {
             java.util.List<String> fehlt = testModus ? new ArrayList<>() : TeamsKonto.fehlendeScopes(c);
             if (!fehlt.isEmpty())
                 s.hinweise.add("Für " + rechteText(fehlt) + " einmal neu bei Microsoft anmelden (⚙️ Einstellungen → 🔔 Glocke).");
-            if (Einstellungen.glockeErwaehnungen(c) && darf(c, TeamsKonto.KANAL_LESEN)) erwaehnungen(c, g, s);
-            if (Einstellungen.glockeChats(c) && darf(c, TeamsKonto.CHAT)) chatErwaehnungen(c, g, s);
-            if (Einstellungen.glockeMailErwaehnungen(c) && darf(c, TeamsKonto.MAIL)) mailErwaehnungen(g, s);
-            if (Einstellungen.glockeMails(c) && darf(c, TeamsKonto.MAIL)) mails(g, s);
-            if (Einstellungen.glockeTermine(c) && darf(c, TeamsKonto.KALENDER)) termine(g, s);
+            if (Einstellungen.glockeErwaehnungen(c) && darf(c, TeamsKonto.KANAL_LESEN)) sicher(s, "Teams-Erwähnungen", () -> erwaehnungen(c, g, s));
+            if (Einstellungen.glockeChats(c) && darf(c, TeamsKonto.CHAT)) sicher(s, "Chat-Erwähnungen", () -> chatErwaehnungen(c, g, s));
+            if (Einstellungen.glockeMailErwaehnungen(c) && darf(c, TeamsKonto.MAIL)) sicher(s, "E-Mail-Erwähnungen", () -> mailErwaehnungen(g, s));
+            if (Einstellungen.glockeMails(c) && darf(c, TeamsKonto.MAIL)) sicher(s, "E-Mails", () -> mails(g, s));
+            if (Einstellungen.glockeTermine(c) && darf(c, TeamsKonto.KALENDER)) sicher(s, "Termine", () -> termine(g, s));
         } else if (Einstellungen.glockeMicrosoft(c)) {
             s.hinweise.add("Mit Microsoft verbinden, dann erscheinen hier Erwähnungen, E-Mails und Termine.");
         }
@@ -201,6 +201,11 @@ public final class Glocke {
         try { MaterialWidget.datenGeaendert(c); } catch (Throwable ignored) {}
         try { Erinnerung.pruefen(c); } catch (Throwable ignored) {}
         return s;
+    }
+
+    /** Eine Quelle abrufen; unerwartete Fehler werden zum Hinweis statt die App abstürzen zu lassen. */
+    private static void sicher(Stand s, String was, Runnable r) {
+        try { r.run(); } catch (RuntimeException e) { s.hinweise.add(was + ": " + e.getClass().getSimpleName() + (e.getMessage() == null ? "" : " – " + e.getMessage())); }
     }
 
     /** Nur für Tests: Rechte-Prüfung überspringen. */

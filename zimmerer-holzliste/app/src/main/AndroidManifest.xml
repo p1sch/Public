@@ -6,6 +6,8 @@
     <!-- Widget: Hintergrund-Aktualisierung bleibt nach einem Neustart des Handys eingeplant -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android 14+: Hintergrund-Abruf „nur mit Internet“ (JobScheduler mit Netzbedingung) braucht diese Erlaubnis -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Outlook-Knopf auf der Startseite: prüfen, ob die Outlook-App installiert ist -->
     <queries>
@@ -13,6 +15,7 @@
     </queries>
 
     <application
+        android:name=".App"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -29,6 +32,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".AbsturzActivity"
+            android:exported="false" />
 
         <activity
             android:name=".BaustelleActivity"

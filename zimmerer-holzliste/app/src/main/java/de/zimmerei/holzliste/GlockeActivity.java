@@ -60,7 +60,9 @@ public class GlockeActivity extends Activity {
     private void aktualisieren() {
         lade.setVisibility(View.VISIBLE);
         new Thread(() -> {
-            Glocke.Stand s = Glocke.abrufen(this);
+            Glocke.Stand s0;
+            try { s0 = Glocke.abrufen(this); } catch (Throwable e) { s0 = Glocke.gespeichert(this); s0.hinweise.add("Abruf fehlgeschlagen: " + e); }
+            Glocke.Stand s = s0;
             ui.post(() -> {
                 if (isFinishing()) return;
                 lade.setVisibility(View.INVISIBLE);
