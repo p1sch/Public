@@ -1,0 +1,96 @@
+package de.zimmerei.holzliste;
+
+import android.content.Context;
+import android.content.Intent;
+import android.widget.RemoteViews;
+import android.widget.RemoteViewsService;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Liefert die Zeilen der Widget-Liste: Termine (nächste zuerst), dann Erwähnungen und neue Team-Stände. */
+public class WidgetService extends RemoteViewsService {
+
+    static final int MAX_TERMINE = 6, MAX_ERWAEHNUNGEN = 20;
+
+    @Override
+    public RemoteViewsFactory onGetViewFactory(Intent intent) {
+        return new Fabrik(getApplicationContext());
+    }
+
+    /** Eine Zeile: Überschrift (eintrag == null) oder Eintrag. */
+    static final class Zeile {
+        final String ueberschrift;
+        final Glocke.Eintrag eintrag;
+
+        Zeile(String u, Glocke.Eintrag e) { ueberschrift = u; eintrag = e; }
+    }
+
+    /** Was im Widget steht – aus dem zuletzt gespeicherten Stand der Glocke. */
+    static List<Zeile> zeilen(Context c) {
+        Glocke.Stand s = Glocke.gespeichert(c);
+        List<Zeile> out = new ArrayList<>();
+        List<Glocke.Eintrag> termine = new ArrayList<>(), erw = new ArrayList<>(), aend = new ArrayList<>();
+        long jetzt = System.currentTimeMillis();
+        for (Glocke.Eintrag e : s.eintraege) {
+            if (Glocke.TERMIN.equals(e.art) && (e.ende == 0 || e.ende > jetzt)) termine.add(e);
+            else if (Glocke.ERWAEHNUNG.equals(e.art)) erw.add(e);
+            else if (Glocke.AENDERUNG.equals(e.art)) aend.add(e);
+        }
+        termine.sort((a, b) -> Long.compare(a.zeit, b.zeit));
+        if (!termine.isEmpty()) {
+            out.add(new Zeile("📅  TERMINE", null));
+            for (int i = 0; i < Math.min(MAX_TERMINE, termine.size()); i++) out.add(new Zeile(null, termine.get(i)));
+        }
+        if (!erw.isEmpty()) {
+            out.add(new Zeile("💬  ERWÄHNUNGEN", null));
+            for (int i = 0; i < Math.min(MAX_ERWAEHNUNGEN, erw.size()); i++) out.add(new Zeile(null, erw.get(i)));
+        }
+        if (!aend.isEmpty()) {
+            out.add(new Zeile("📋  TEAM-BAUSTELLEN", null));
+            for (Glocke.Eintrag e : aend) out.add(new Zeile(null, e));
+        }
+        return out;
+    }
+
+    static final class Fabrik implements RemoteViewsFactory {
+        private final Context c;
+        private List<Zeile> zeilen = new ArrayList<>();
+
+        Fabrik(Context c) { this.c = c; }
+
+        @Override public void onCreate() { zeilen = zeilen(c); }
+        @Override public void onDataSetChanged() { zeilen = zeilen(c); }
+        @Override public void onDestroy() {}
+        @Override public int getCount() { return zeilen.size(); }
+        @Override public RemoteViews getLoadingView() { return null; }
+        @Override public int getViewTypeCount() { return 2; }
+        @Override public long getItemId(int i) { return i; }
+        @Override public boolean hasStableIds() { return false; }
+
+        @Override
+        public RemoteViews getViewAt(int i) {
+            if (i >= zeilen.size()) return null;
+            Zeile z = zeilen.get(i);
+            if (z.eintrag == null) {
+                RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_abschnitt);
+                v.setTextViewText(R.id.abschnitt, z.ueberschrift);
+                return v;
+            }
+            Glocke.Eintrag e = z.eintrag;
+            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_eintrag);
+            v.setTextViewText(R.id.eintrag_titel, e.titel);
+            v.setTextViewText(R.id.eintrag_text, e.text);
+            v.setViewVisibility(R.id.eintrag_text, e.text.isEmpty() ? android.view.View.GONE : android.view.View.VISIBLE);
+            String zeit = Glocke.TERMIN.equals(e.art) ? Glocke.terminZeit(e) : e.zeit > 0 ? GlockeActivity.zeit(e.zeit) : "";
+            v.setTextViewText(R.id.eintrag_zeit, zeit);
+            v.setViewVisibility(R.id.eintrag_zeit, zeit.isEmpty() ? android.view.View.GONE : android.view.View.VISIBLE);
+            Intent fill = new Intent();
+            fill.putExtra(WidgetOeffnenActivity.EXTRA_LINK, e.link);
+            fill.putExtra(WidgetOeffnenActivity.EXTRA_BAUSTELLE, e.baustelle);
+            fill.putExtra(WidgetOeffnenActivity.EXTRA_ART, e.art);
+            v.setOnClickFillInIntent(R.id.eintrag, fill);
+            return v;
+        }
+    }
+}

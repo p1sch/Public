@@ -1,0 +1,38 @@
+package de.zimmerei.holzliste;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.widget.Toast;
+
+/** Unsichtbare Zwischenstation: öffnet einen angetippten Widget-Eintrag in Teams, Outlook oder der App. */
+public class WidgetOeffnenActivity extends Activity {
+
+    static final String EXTRA_LINK = "link", EXTRA_BAUSTELLE = "baustelle", EXTRA_ART = "art";
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        String link = getIntent().getStringExtra(EXTRA_LINK);
+        String baustelle = getIntent().getStringExtra(EXTRA_BAUSTELLE);
+        String art = getIntent().getStringExtra(EXTRA_ART);
+        try {
+            if (baustelle != null && !baustelle.isEmpty() && Storage.laden(this, baustelle) != null) {
+                Intent i = new Intent(this, BaustelleActivity.class);
+                i.putExtra(BaustelleActivity.EXTRA_ID, baustelle);
+                startActivity(i);
+            } else if (link != null && !link.isEmpty()) {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } else if (Glocke.MAIL.equals(art) || Glocke.TERMIN.equals(art)) {
+                Intent app = getPackageManager().getLaunchIntentForPackage(MainActivity.OUTLOOK_PAKET);
+                startActivity(app != null ? app : new Intent(this, GlockeActivity.class));
+            } else {
+                startActivity(new Intent(this, GlockeActivity.class));
+            }
+        } catch (Exception e) {
+            Toast.makeText(this, "Kann nicht geöffnet werden", Toast.LENGTH_SHORT).show();
+        }
+        finish();
+    }
+}

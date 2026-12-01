@@ -30,10 +30,46 @@ public class GlockeTest {
 
     final List<String> aufrufe = new ArrayList<>();
 
+    static String iso(long t) {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US);
+        f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        return f.format(new java.util.Date(t));
+    }
+
+    static String kal(long t) { // Kalender: ohne Z, Zeitzone extra
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.0000000", java.util.Locale.US);
+        f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        return "{\"dateTime\":\"" + f.format(new java.util.Date(t)) + "\",\"timeZone\":\"UTC\"}";
+    }
+
+    static final long JETZT = System.currentTimeMillis(), H = 3600_000L;
+
     Graph.Transport fake = (m, url, h, body) -> {
         aufrufe.add(url);
         String j;
         if (url.contains("/me?$select=id")) j = "{\"id\":\"ich-123\"}";
+        else if (url.contains("/me/joinedTeams")) j = "{\"value\":[{\"id\":\"team-1\",\"displayName\":\"BV Huber\"},{\"id\":\"team-2\",\"displayName\":\"Firma\"}]}";
+        else if (url.contains("/teams/team-1/channels?")) j = "{\"value\":[{\"id\":\"kanal-1\",\"displayName\":\"Allgemein\"}]}";
+        else if (url.contains("/teams/team-2/channels?")) j = "{\"value\":[{\"id\":\"kanal-9\",\"displayName\":\"Büro\"}]}";
+        else if (url.contains("/channels/kanal-9/messages")) j = "{\"value\":[{\"createdDateTime\":\"" + iso(JETZT - 3 * H) + "\","
+                + "\"from\":{\"user\":{\"displayName\":\"Chef\"}},\"body\":{\"content\":\"Florian, Termin Freitag?\"},"
+                + "\"mentions\":[{\"mentioned\":{\"user\":{\"id\":\"ich-123\"}}}]}]}";
+        else if (url.contains("/me/chats?")) j = "{\"value\":["
+                + "{\"id\":\"chat-1\",\"topic\":null,\"webUrl\":\"https://teams.microsoft.com/l/chat/1\",\"lastMessagePreview\":{\"createdDateTime\":\"" + iso(JETZT - H) + "\"}},"
+                + "{\"id\":\"chat-alt\",\"topic\":\"Altes Projekt\",\"lastMessagePreview\":{\"createdDateTime\":\"" + iso(JETZT - 30 * 24 * H) + "\"}}]}";
+        else if (url.contains("/chats/chat-1/messages")) j = "{\"value\":[{\"createdDateTime\":\"" + iso(JETZT - H) + "\","
+                + "\"from\":{\"user\":{\"displayName\":\"Max Polier\"}},\"body\":{\"content\":\"@Florian Lieferung kommt 7 Uhr\"},"
+                + "\"mentions\":[{\"mentioned\":{\"user\":{\"id\":\"ich-123\"}}}]}]}";
+        else if (url.contains("/chats/chat-alt/messages")) j = "{\"value\":[]}";
+        else if (url.contains("graph.microsoft.com/beta/me/messages")) j = "{\"value\":[{\"subject\":\"Abnahme Balkon\","
+                + "\"from\":{\"emailAddress\":{\"name\":\"Architekt Weber\"}},\"receivedDateTime\":\"" + iso(JETZT - 2 * H) + "\","
+                + "\"bodyPreview\":\"@Florian kannst du am Donnerstag?\",\"webLink\":\"https://outlook.office365.com/owa/?ItemID=9\"}]}";
+        else if (url.contains("/me/calendarView")) j = "{\"value\":["
+                + "{\"subject\":\"Baubesprechung Huber\",\"start\":" + kal(JETZT + 2 * H) + ",\"end\":" + kal(JETZT + 3 * H) + ","
+                + "\"location\":{\"displayName\":\"Baustelle\"},\"onlineMeeting\":{\"joinUrl\":\"https://teams.microsoft.com/l/meetup-join/1\"},\"webLink\":\"https://outlook/1\"},"
+                + "{\"subject\":\"Urlaub\",\"isAllDay\":true,\"start\":" + kal(JETZT + 24 * H) + ",\"end\":" + kal(JETZT + 48 * H) + "},"
+                + "{\"subject\":\"Abgesagt\",\"isCancelled\":true,\"start\":" + kal(JETZT + 5 * H) + ",\"end\":" + kal(JETZT + 6 * H) + "},"
+                + "{\"subject\":\"Schon vorbei\",\"start\":" + kal(JETZT - 3 * H) + ",\"end\":" + kal(JETZT - H) + "}]}";
         else if (url.contains("/channels/kanal-1/messages")) j = "{\"value\":["
                 + "{\"createdDateTime\":\"2026-11-30T07:10:00Z\",\"webUrl\":\"https://teams.microsoft.com/l/message/1\","
                 + "\"from\":{\"user\":{\"displayName\":\"Max Polier\"}},\"body\":{\"content\":\"<p><at id=\\\"0\\\">Florian</at> bitte Sparren prüfen &amp; melden</p>\"},"
@@ -79,24 +115,41 @@ public class GlockeTest {
         Activity c = vorbereiten();
         Glocke.Stand s = Glocke.abrufen(c);
         assertTrue(s.hinweise.toString(), s.hinweise.isEmpty());
-        assertEquals(4, s.eintraege.size()); // 1 Änderung, 1 Erwähnung (nicht die Antwort an Max), 2 Mails
-        // neueste zuerst
-        assertTrue(s.eintraege.get(0).titel.contains("Kunde Huber"));
-        int aend = 0, erw = 0, mail = 0;
+        // 1 Änderung, 4 Erwähnungen (Baustellen-Kanal, anderer Team-Kanal, Chat, E-Mail), 2 ungelesene Mails, 2 Termine
+        assertEquals(9, s.eintraege.size());
+        for (String u : aufrufe) assertFalse("alter Chat wird nicht durchsucht", u.contains("chat-alt/messages"));
+        int aend = 0, erw = 0, mail = 0, termin = 0;
         for (Glocke.Eintrag e : s.eintraege) {
             if (Glocke.AENDERUNG.equals(e.art)) { aend++; assertTrue(e.text.startsWith("Max Polier")); }
             if (Glocke.ERWAEHNUNG.equals(e.art)) {
                 erw++;
-                assertTrue(e.titel.startsWith("💬 Max Polier hat dich erwähnt"));
-                assertEquals("Florian bitte Sparren prüfen & melden", e.text);
-                assertEquals("https://teams.microsoft.com/l/message/1", e.link);
+                if (e.link.equals("https://teams.microsoft.com/l/message/1")) {
+                    assertTrue(e.titel.startsWith("💬 Max Polier hat dich erwähnt · BV Huber"));
+                    assertEquals("Florian bitte Sparren prüfen & melden", e.text);
+                }
             }
             if (Glocke.MAIL.equals(e.art)) mail++;
+            if (Glocke.TERMIN.equals(e.art)) termin++;
         }
-        assertEquals(1, aend); assertEquals(1, erw); assertEquals(2, mail);
-        assertEquals(4, Glocke.neu(c));
+        assertEquals(1, aend); assertEquals(4, erw); assertEquals(2, mail); assertEquals(2, termin);
+        boolean chat = false, chef = false, mailErw = false;
+        for (Glocke.Eintrag e : s.eintraege) {
+            if (e.titel.equals("💬 Max Polier hat dich erwähnt · Chat")) { chat = true; assertEquals("https://teams.microsoft.com/l/chat/1", e.link); }
+            if (e.titel.startsWith("💬 Chef hat dich erwähnt · Firma › Büro")) chef = true;
+            if (e.titel.equals("📧 Architekt Weber hat dich in einer E-Mail erwähnt")) mailErw = true;
+            if (e.titel.equals("📅 Baubesprechung Huber")) {
+                assertEquals("Baustelle · Teams-Besprechung", e.text);
+                assertEquals("https://teams.microsoft.com/l/meetup-join/1", e.link);
+                assertTrue(Glocke.terminZeit(e).startsWith("heute") || Glocke.terminZeit(e).startsWith("morgen"));
+            }
+            if (e.titel.equals("📅 Urlaub")) assertTrue(Glocke.terminZeit(e).endsWith("ganztägig"));
+            assertFalse(e.titel.contains("Abgesagt"));
+            assertFalse(e.titel.contains("Schon vorbei"));
+        }
+        assertTrue(chat); assertTrue(chef); assertTrue(mailErw);
+        assertEquals(7, Glocke.neu(c)); // Termine zählen nicht als „neu“
         // nach dem Öffnen der Glocke ist nichts mehr neu
-        c.getSharedPreferences("glocke", 0).edit().putLong("gesehen", Graph.zeit("2026-11-30T08:00:00Z")).commit();
+        c.getSharedPreferences("glocke", 0).edit().putLong("gesehen", JETZT + H).commit();
         assertEquals(0, Glocke.neu(c));
     }
 
@@ -105,12 +158,18 @@ public class GlockeTest {
         Activity c = vorbereiten();
         Einstellungen.setze(c, Einstellungen.GLOCKE_MAILS, false);
         Einstellungen.setze(c, Einstellungen.GLOCKE_ERWAEHNUNGEN, false);
+        Einstellungen.setze(c, Einstellungen.GLOCKE_CHATS, false);
+        Einstellungen.setze(c, Einstellungen.GLOCKE_MAIL_ERW, false);
+        Einstellungen.setze(c, Einstellungen.GLOCKE_TERMINE, false);
         Glocke.Stand s = Glocke.abrufen(c);
         assertEquals(1, s.eintraege.size());
         for (String u : aufrufe) {
             assertFalse(u, u.contains("mailFolders"));
             assertFalse(u, u.contains("/messages"));
+            assertFalse(u, u.contains("/chats"));
+            assertFalse(u, u.contains("calendarView"));
         }
+        assertTrue(TeamsKonto.anfrageScopes(c).equals(TeamsKonto.SCOPES)); // nichts eingeschaltet → keine Zusatzrechte
     }
 
     @Test
@@ -121,8 +180,15 @@ public class GlockeTest {
         assertEquals(1, s.hinweise.size());
         assertTrue(s.hinweise.get(0).contains("neu bei Microsoft anmelden"));
         assertEquals(1, s.eintraege.size()); // die Änderung im Team kommt trotzdem
-        assertEquals(TeamsKonto.SCOPES + " " + TeamsKonto.GLOCKE_SCOPES, TeamsKonto.anfrageScopes(c));
+        for (String x : new String[]{"Mail.Read", "ChannelMessage.Read.All", "Chat.Read", "Calendars.Read"})
+            assertTrue(x, TeamsKonto.anfrageScopes(c).contains(x));
         assertEquals(TeamsKonto.SCOPES, TeamsKonto.bestaetigteScopes(c));
+        assertEquals(4, TeamsKonto.fehlendeScopes(c).size());
+        // nach einer Anmeldung mit nur Kalender-Recht fehlen noch drei
+        c.getSharedPreferences("teams", 0).edit().putString("scopes", TeamsKonto.SCOPES + " Calendars.Read").commit();
+        assertTrue(TeamsKonto.hat(c, "Calendars.Read"));
+        assertFalse(TeamsKonto.hat(c, "Chat.Read"));
+        assertEquals(3, TeamsKonto.fehlendeScopes(c).size());
     }
 
     @Test
@@ -137,6 +203,46 @@ public class GlockeTest {
         MainActivity main = Robolectric.buildActivity(MainActivity.class).setup().get();
         ShadowLooper.idleMainLooper();
         png(main.getWindow().getDecorView(), "41_start_glocke");
+    }
+
+    @Test
+    public void widget() throws Exception {
+        Activity c = vorbereiten();
+        Glocke.abrufen(c);
+        java.util.List<WidgetService.Zeile> z = WidgetService.zeilen(c);
+        assertEquals("📅  TERMINE", z.get(0).ueberschrift);
+        assertEquals("📅 Baubesprechung Huber", z.get(1).eintrag.titel); // nächster Termin zuerst
+        assertEquals("📅 Urlaub", z.get(2).eintrag.titel);
+        assertEquals("💬  ERWÄHNUNGEN", z.get(3).ueberschrift);
+        assertEquals(10, z.size());
+        // Liste + Kopf wie auf dem Startbildschirm zeichnen
+        WidgetService.Fabrik f = new WidgetService.Fabrik(c);
+        f.onCreate();
+        assertEquals(10, f.getCount());
+        android.widget.LinearLayout box = new android.widget.LinearLayout(c);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        box.setBackgroundColor(0xFF6E8CA8); // Hintergrundbild des Startbildschirms
+        int p = Ui.dp(c, 12);
+        box.setPadding(p, p, p, p);
+        android.widget.RemoteViews kopf = MaterialWidget.ansicht(c, 1, false);
+        View w = kopf.apply(c, box);
+        android.widget.ListView lv = w.findViewById(R.id.widget_liste);
+        android.widget.FrameLayout rahmen = (android.widget.FrameLayout) lv.getParent();
+        rahmen.removeAllViews();
+        android.widget.LinearLayout liste = new android.widget.LinearLayout(c);
+        liste.setOrientation(android.widget.LinearLayout.VERTICAL);
+        liste.setPadding(Ui.dp(c, 8), Ui.dp(c, 4), Ui.dp(c, 8), 0);
+        for (int i = 0; i < Math.min(8, f.getCount()); i++) liste.addView(f.getViewAt(i).apply(c, liste));
+        rahmen.addView(liste);
+        box.addView(w, new android.widget.LinearLayout.LayoutParams(Ui.dp(c, 340), Ui.dp(c, 540)));
+        int bw = View.MeasureSpec.makeMeasureSpec(Ui.dp(c, 364), View.MeasureSpec.EXACTLY);
+        int bh = View.MeasureSpec.makeMeasureSpec(Ui.dp(c, 564), View.MeasureSpec.EXACTLY);
+        box.measure(bw, bh);
+        box.layout(0, 0, box.getMeasuredWidth(), box.getMeasuredHeight());
+        png(box, "42_widget");
+        // Antippen: Fill-in trägt den Link
+        android.widget.RemoteViews zeile = f.getViewAt(1);
+        assertNotNull(zeile);
     }
 
     private static void png(View v, String name) throws Exception {

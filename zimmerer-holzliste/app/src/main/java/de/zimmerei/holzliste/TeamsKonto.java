@@ -28,12 +28,38 @@ public final class TeamsKonto {
     public static final String REDIRECT = "de.zimmerei.holzliste://auth";
     public static final String SCOPES = "offline_access User.Read Team.ReadBasic.All Channel.ReadBasic.All "
             + "ChannelMessage.Send Files.ReadWrite.All";
-    /** Zusätzlich für die 🔔 Glocke: E-Mails und Erwähnungen in Kanälen lesen (Admin-Freigabe nötig). */
-    public static final String GLOCKE_SCOPES = "Mail.Read ChannelMessage.Read.All";
+    /** Zusätzlich für die 🔔 Glocke und das Widget (Admin-Freigabe nötig). */
+    public static final String MAIL = "Mail.Read", KANAL_LESEN = "ChannelMessage.Read.All", CHAT = "Chat.Read",
+            KALENDER = "Calendars.Read";
+    public static final String GLOCKE_SCOPES = MAIL + " " + KANAL_LESEN + " " + CHAT + " " + KALENDER;
+
+    /** Welche Zusatz-Rechte die eingeschalteten Glocken-/Widget-Funktionen brauchen. */
+    static java.util.List<String> glockeScopes(Context c) {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        if (Einstellungen.glockeErwaehnungen(c)) l.add(KANAL_LESEN);
+        if (Einstellungen.glockeMails(c) || Einstellungen.glockeMailErwaehnungen(c)) l.add(MAIL);
+        if (Einstellungen.glockeChats(c)) l.add(CHAT);
+        if (Einstellungen.glockeTermine(c)) l.add(KALENDER);
+        return l;
+    }
 
     /** Was bei der nächsten Anmeldung angefragt wird. */
     static String anfrageScopes(Context c) {
-        return Einstellungen.glockeMicrosoft(c) ? SCOPES + " " + GLOCKE_SCOPES : SCOPES;
+        StringBuilder s = new StringBuilder(SCOPES);
+        for (String x : glockeScopes(c)) s.append(' ').append(x);
+        return s.toString();
+    }
+
+    /** Wurde dieses Recht bei der letzten Anmeldung bestätigt? */
+    public static boolean hat(Context c, String scope) {
+        return (" " + bestaetigteScopes(c) + " ").contains(" " + scope + " ");
+    }
+
+    /** Rechte, die für die eingeschalteten Funktionen fehlen (dann einmal neu anmelden). */
+    public static java.util.List<String> fehlendeScopes(Context c) {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        for (String x : glockeScopes(c)) if (!hat(c, x)) l.add(x);
+        return l;
     }
 
     /** Was bei der letzten Anmeldung bestätigt wurde (wird beim Erneuern des Tokens wieder verwendet). */
@@ -42,9 +68,9 @@ public final class TeamsKonto {
         return s.isEmpty() ? SCOPES : s;
     }
 
-    /** Darf die App E-Mails und Kanal-Erwähnungen lesen? (Bei der letzten Anmeldung bestätigt.) */
+    /** Sind alle Rechte für die eingeschalteten Glocken-/Widget-Funktionen bestätigt? */
     public static boolean glockeErlaubt(Context c) {
-        return bestaetigteScopes(c).contains("Mail.Read");
+        return fehlendeScopes(c).isEmpty();
     }
 
     private static SharedPreferences prefs(Context c) {

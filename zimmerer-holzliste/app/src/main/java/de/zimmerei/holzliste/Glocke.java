@@ -21,18 +21,24 @@ public final class Glocke {
 
     private Glocke() {}
 
-    public static final String AENDERUNG = "aenderung", ERWAEHNUNG = "erwaehnung", MAIL = "mail";
-    static final int MAX_MAILS = 25, MAX_BEITRAEGE = 25;
+    public static final String AENDERUNG = "aenderung", ERWAEHNUNG = "erwaehnung", MAIL = "mail", TERMIN = "termin";
+    static final int MAX_MAILS = 25, MAX_BEITRAEGE = 25, MAX_CHATS = 20, MAX_KANAELE = 25, MAX_TERMINE = 30;
+    static final long TAG = 24L * 3600 * 1000;
 
     /** Ein Eintrag in der Glocke. */
     public static final class Eintrag {
         public String art = "", titel = "", text = "", link = "", baustelle = "";
         public long zeit;
+        /** Nur Termine: Ende und ganztägig. */
+        public long ende;
+        public boolean ganztag;
 
         JSONObject json() throws org.json.JSONException {
             JSONObject o = new JSONObject();
             o.put("art", art); o.put("titel", titel); o.put("text", text); o.put("link", link);
             o.put("baustelle", baustelle); o.put("zeit", zeit);
+            if (ende > 0) o.put("ende", ende);
+            if (ganztag) o.put("ganztag", true);
             return o;
         }
 
@@ -40,6 +46,7 @@ public final class Glocke {
             Eintrag e = new Eintrag();
             e.art = o.optString("art"); e.titel = o.optString("titel"); e.text = o.optString("text");
             e.link = o.optString("link"); e.baustelle = o.optString("baustelle"); e.zeit = o.optLong("zeit");
+            e.ende = o.optLong("ende"); e.ganztag = o.optBoolean("ganztag");
             return e;
         }
     }
@@ -66,7 +73,10 @@ public final class Glocke {
     public static int neu(Context c) {
         long g = gesehenAm(c);
         int n = 0;
-        for (Eintrag e : gespeichert(c).eintraege) if (e.zeit > g || (AENDERUNG.equals(e.art) && e.zeit == 0)) n++;
+        for (Eintrag e : gespeichert(c).eintraege) {
+            if (TERMIN.equals(e.art)) continue; // Termine sind keine „Neuigkeit“
+            if (e.zeit > g || (AENDERUNG.equals(e.art) && e.zeit == 0)) n++;
+        }
         return n;
     }
 
@@ -107,21 +117,39 @@ public final class Glocke {
         Graph g = angemeldet ? TeamSync.graph(c) : null;
 
         if (Einstellungen.glockeAenderungen(c)) aenderungen(c, g, s);
-        if (angemeldet && Einstellungen.glockeMicrosoft(c) && !TeamsKonto.glockeErlaubt(c) && !testModus)
-            s.hinweise.add("Für E-Mails und Erwähnungen einmal neu bei Microsoft anmelden (⚙️ Einstellungen → 🔔 Glocke).");
-        else if (angemeldet) {
-            if (Einstellungen.glockeErwaehnungen(c)) erwaehnungen(c, g, s);
-            if (Einstellungen.glockeMails(c)) mails(g, s);
+        if (angemeldet) {
+            java.util.List<String> fehlt = testModus ? new ArrayList<>() : TeamsKonto.fehlendeScopes(c);
+            if (!fehlt.isEmpty())
+                s.hinweise.add("Für " + rechteText(fehlt) + " einmal neu bei Microsoft anmelden (⚙️ Einstellungen → 🔔 Glocke).");
+            if (Einstellungen.glockeErwaehnungen(c) && darf(c, TeamsKonto.KANAL_LESEN)) erwaehnungen(c, g, s);
+            if (Einstellungen.glockeChats(c) && darf(c, TeamsKonto.CHAT)) chatErwaehnungen(c, g, s);
+            if (Einstellungen.glockeMailErwaehnungen(c) && darf(c, TeamsKonto.MAIL)) mailErwaehnungen(g, s);
+            if (Einstellungen.glockeMails(c) && darf(c, TeamsKonto.MAIL)) mails(g, s);
+            if (Einstellungen.glockeTermine(c) && darf(c, TeamsKonto.KALENDER)) termine(g, s);
         } else if (Einstellungen.glockeMicrosoft(c)) {
-            s.hinweise.add("Mit Microsoft verbinden, dann erscheinen hier Erwähnungen aus Teams und deine E-Mails.");
+            s.hinweise.add("Mit Microsoft verbinden, dann erscheinen hier Erwähnungen, E-Mails und Termine.");
         }
         s.eintraege.sort((a, b) -> Long.compare(b.zeit, a.zeit));
         speichern(c, s);
+        try { MaterialWidget.datenGeaendert(c); } catch (Throwable ignored) {}
         return s;
     }
 
     /** Nur für Tests: Rechte-Prüfung überspringen. */
     static boolean testModus;
+
+    private static boolean darf(Context c, String scope) {
+        return testModus || TeamsKonto.hat(c, scope);
+    }
+
+    private static String rechteText(java.util.List<String> fehlt) {
+        java.util.List<String> t = new ArrayList<>();
+        if (fehlt.contains(TeamsKonto.KANAL_LESEN)) t.add("Erwähnungen in Kanälen");
+        if (fehlt.contains(TeamsKonto.CHAT)) t.add("Chats");
+        if (fehlt.contains(TeamsKonto.MAIL)) t.add("E-Mails");
+        if (fehlt.contains(TeamsKonto.KALENDER)) t.add("Termine");
+        return android.text.TextUtils.join(", ", t);
+    }
 
     /** Team-Baustellen, bei denen jemand anders inzwischen gespeichert hat. */
     static void aenderungen(Context c, Graph g, Stand s) {
@@ -155,14 +183,21 @@ public final class Glocke {
     /** Erwähnungen mit deinem Namen in den Kanälen deiner Baustellen-Teams. */
     static void erwaehnungen(Context c, Graph g, Stand s) {
         try {
-            String ich = TeamsKonto.meineId(c);
-            if (ich.isEmpty()) {
-                ich = g.meineId();
-                TeamsKonto.setzeMeineId(c, ich);
-            }
+            String ich = meineId(c, g);
             Map<String, String[]> kanaele = new LinkedHashMap<>(); // teamId/kanal → {teamId, kanalId, teamName}
             for (Holzliste h : Storage.alle(c))
                 if (TeamSync.verknuepft(h)) kanaele.put(h.teamId + "/" + h.teamKanal, new String[]{h.teamId, h.teamKanal, h.teamName});
+            if (Einstellungen.glockeAlleTeams(c)) {
+                for (Graph.Team t : g.meineTeams()) {
+                    if (kanaele.size() >= MAX_KANAELE) break;
+                    for (JSONObject k : g.kanaele(t.id)) {
+                        if (kanaele.size() >= MAX_KANAELE) break;
+                        String kid = k.optString("id");
+                        if (!kid.isEmpty() && !kanaele.containsKey(t.id + "/" + kid))
+                            kanaele.put(t.id + "/" + kid, new String[]{t.id, kid, t.name + " › " + k.optString("displayName", "")});
+                    }
+                }
+            }
             for (String[] k : kanaele.values()) {
                 for (JSONObject m : g.kanalBeitraege(k[0], k[1], MAX_BEITRAEGE)) {
                     if (!erwaehnt(m, ich)) continue;
@@ -179,6 +214,107 @@ public final class Glocke {
         } catch (IOException ex) {
             hinweis(s, "Teams-Erwähnungen", ex);
         }
+    }
+
+    /** Erwähnungen in Teams-Chats (Einzel- und Gruppenchats) der letzten 14 Tage. */
+    static void chatErwaehnungen(Context c, Graph g, Stand s) {
+        try {
+            String ich = meineId(c, g);
+            long grenze = System.currentTimeMillis() - 14 * TAG;
+            for (JSONObject chat : g.chats(MAX_CHATS)) {
+                JSONObject letzte = chat.optJSONObject("lastMessagePreview");
+                if (letzte != null && Graph.zeit(letzte.optString("createdDateTime")) < grenze) continue;
+                String thema = chat.optString("topic", "");
+                if (thema.isEmpty() || "null".equals(thema)) thema = "Chat";
+                for (JSONObject m : g.chatNachrichten(chat.optString("id"), MAX_BEITRAEGE)) {
+                    if (!erwaehnt(m, ich)) continue;
+                    Eintrag e = new Eintrag();
+                    e.art = ERWAEHNUNG;
+                    e.zeit = Graph.zeit(m.optString("createdDateTime"));
+                    String von = absender(m);
+                    e.titel = "💬 " + (von.isEmpty() ? "Jemand" : von) + " hat dich erwähnt · " + thema;
+                    e.text = kurz(ohneHtml(m.optJSONObject("body") == null ? "" : m.optJSONObject("body").optString("content")), 160);
+                    e.link = chat.optString("webUrl", "");
+                    s.eintraege.add(e);
+                }
+            }
+        } catch (IOException ex) {
+            hinweis(s, "Teams-Chats", ex);
+        }
+    }
+
+    /** E-Mails, in denen man mit @Namen erwähnt wurde. */
+    static void mailErwaehnungen(Graph g, Stand s) {
+        try {
+            for (JSONObject m : g.mailErwaehnungen(MAX_MAILS)) {
+                Eintrag e = new Eintrag();
+                e.art = ERWAEHNUNG;
+                e.zeit = Graph.zeit(m.optString("receivedDateTime"));
+                JSONObject f = m.optJSONObject("from");
+                JSONObject a = f == null ? null : f.optJSONObject("emailAddress");
+                String von = a == null ? "" : a.optString("name", a.optString("address", ""));
+                e.titel = "📧 " + (von.isEmpty() ? "Jemand" : von) + " hat dich in einer E-Mail erwähnt";
+                String betreff = m.optString("subject", "");
+                e.text = kurz((betreff.isEmpty() || "null".equals(betreff) ? "" : betreff + " – ") + m.optString("bodyPreview", ""), 160);
+                e.link = m.optString("webLink", "");
+                s.eintraege.add(e);
+            }
+        } catch (IOException ex) {
+            hinweis(s, "E-Mail-Erwähnungen", ex);
+        }
+    }
+
+    /** Termine aus dem Outlook-Kalender: ab jetzt (laufende mit) bis in 7 Tagen. */
+    static void termine(Graph g, Stand s) {
+        try {
+            long jetzt = System.currentTimeMillis();
+            for (JSONObject t : g.termine(jetzt - 12 * 3600 * 1000L, jetzt + 7 * TAG, MAX_TERMINE)) {
+                if (t.optBoolean("isCancelled", false)) continue;
+                Eintrag e = new Eintrag();
+                e.art = TERMIN;
+                e.zeit = Graph.kalenderZeit(t.optJSONObject("start"));
+                e.ende = Graph.kalenderZeit(t.optJSONObject("end"));
+                e.ganztag = t.optBoolean("isAllDay", false);
+                if (e.ende > 0 && e.ende < jetzt) continue; // schon vorbei
+                String betreff = t.optString("subject", "");
+                e.titel = "📅 " + (betreff.isEmpty() || "null".equals(betreff) ? "(ohne Titel)" : betreff);
+                JSONObject ort = t.optJSONObject("location");
+                String o = ort == null ? "" : ort.optString("displayName", "");
+                JSONObject online = t.optJSONObject("onlineMeeting");
+                e.text = "null".equals(o) ? "" : o;
+                if (online != null && !online.optString("joinUrl", "").isEmpty()) {
+                    e.text = e.text.isEmpty() ? "Teams-Besprechung" : e.text + " · Teams-Besprechung";
+                    e.link = online.optString("joinUrl");
+                } else {
+                    e.link = t.optString("webLink", "");
+                }
+                s.eintraege.add(e);
+            }
+        } catch (IOException ex) {
+            hinweis(s, "Kalender", ex);
+        }
+    }
+
+    private static String meineId(Context c, Graph g) throws IOException {
+        String ich = TeamsKonto.meineId(c);
+        if (ich.isEmpty()) {
+            ich = g.meineId();
+            TeamsKonto.setzeMeineId(c, ich);
+        }
+        return ich;
+    }
+
+    /** Termin-Zeit für die Anzeige: „heute 08:00–09:00“, „Di 02.12. 14:00–15:30“, „Mi 03.12. ganztägig“. */
+    public static String terminZeit(Eintrag e) {
+        java.text.SimpleDateFormat tag = new java.text.SimpleDateFormat("EE dd.MM.", java.util.Locale.GERMANY);
+        java.text.SimpleDateFormat uhr = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY);
+        java.text.SimpleDateFormat iso = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.GERMANY);
+        long jetzt = System.currentTimeMillis();
+        String d = iso.format(new java.util.Date(e.zeit));
+        String t = d.equals(iso.format(new java.util.Date(jetzt))) ? "heute"
+                : d.equals(iso.format(new java.util.Date(jetzt + TAG))) ? "morgen" : tag.format(new java.util.Date(e.zeit));
+        if (e.ganztag) return t + " ganztägig";
+        return t + " " + uhr.format(new java.util.Date(e.zeit)) + (e.ende > 0 ? "–" + uhr.format(new java.util.Date(e.ende)) : "");
     }
 
     /** Ungelesene E-Mails im Posteingang. */

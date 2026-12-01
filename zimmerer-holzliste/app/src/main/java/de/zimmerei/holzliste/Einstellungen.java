@@ -49,14 +49,26 @@ public final class Einstellungen {
 
     // ---------------------------------------------------------------- 🔔 Glocke
     public static final String GLOCKE = "glocke", GLOCKE_AENDERUNGEN = "glocke_aenderungen",
-            GLOCKE_ERWAEHNUNGEN = "glocke_erwaehnungen", GLOCKE_MAILS = "glocke_mails";
+            GLOCKE_ERWAEHNUNGEN = "glocke_erwaehnungen", GLOCKE_MAILS = "glocke_mails", GLOCKE_ALLE_TEAMS = "glocke_alle_teams",
+            GLOCKE_CHATS = "glocke_chats", GLOCKE_MAIL_ERW = "glocke_mail_erw", GLOCKE_TERMINE = "glocke_termine";
 
+    /** Glocke oben auf der Startseite zeigen. Was abgerufen wird (auch fürs Widget), steuern die Schalter darunter. */
     public static boolean glocke(Context c) { return b(c, GLOCKE, true); }
-    public static boolean glockeAenderungen(Context c) { return glocke(c) && b(c, GLOCKE_AENDERUNGEN, true); }
-    public static boolean glockeErwaehnungen(Context c) { return glocke(c) && b(c, GLOCKE_ERWAEHNUNGEN, true); }
-    public static boolean glockeMails(Context c) { return glocke(c) && b(c, GLOCKE_MAILS, true); }
-    /** Braucht die Glocke zusätzliche Microsoft-Rechte (E-Mails / Erwähnungen)? */
-    public static boolean glockeMicrosoft(Context c) { return glockeErwaehnungen(c) || glockeMails(c); }
+    public static boolean glockeAenderungen(Context c) { return b(c, GLOCKE_AENDERUNGEN, true); }
+    public static boolean glockeErwaehnungen(Context c) { return b(c, GLOCKE_ERWAEHNUNGEN, true); }
+    public static boolean glockeMails(Context c) { return b(c, GLOCKE_MAILS, true); }
+    /** Erwähnungen in den Kanälen aller Teams (nicht nur der Baustellen-Teams). */
+    public static boolean glockeAlleTeams(Context c) { return glockeErwaehnungen(c) && b(c, GLOCKE_ALLE_TEAMS, true); }
+    /** Erwähnungen in Teams-Chats (Einzel- und Gruppenchats). */
+    public static boolean glockeChats(Context c) { return b(c, GLOCKE_CHATS, true); }
+    /** E-Mails, in denen man mit @Namen erwähnt wurde. */
+    public static boolean glockeMailErwaehnungen(Context c) { return b(c, GLOCKE_MAIL_ERW, true); }
+    /** Termine aus dem Outlook-Kalender (Glocke und Widget). */
+    public static boolean glockeTermine(Context c) { return b(c, GLOCKE_TERMINE, true); }
+    /** Braucht die Glocke zusätzliche Microsoft-Rechte? */
+    public static boolean glockeMicrosoft(Context c) {
+        return glockeErwaehnungen(c) || glockeMails(c) || glockeChats(c) || glockeMailErwaehnungen(c) || glockeTermine(c);
+    }
 
     // ---------------------------------------------------------------- Eingabe
     public static final String VS_PLATTE = "vs_platte", RESERVE_MATERIAL = "reserve_material",

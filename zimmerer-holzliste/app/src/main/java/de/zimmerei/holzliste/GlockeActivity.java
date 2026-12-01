@@ -98,6 +98,7 @@ public class GlockeActivity extends Activity {
         abschnitt(s, Glocke.AENDERUNG, "📋  TEAM-BAUSTELLEN");
         abschnitt(s, Glocke.ERWAEHNUNG, "💬  ERWÄHNUNGEN IN TEAMS");
         abschnitt(s, Glocke.MAIL, "📧  E-MAILS (UNGELESEN)");
+        abschnitt(s, Glocke.TERMIN, "📅  TERMINE (NÄCHSTE 7 TAGE)");
         if (s.eintraege.isEmpty()) {
             TextView t = Ui.text(this, s.abgerufen == 0 ? "Wird geladen …" : "Keine Neuigkeiten 🎉", 17, Ui.GRAU, false);
             t.setGravity(Gravity.CENTER);
@@ -114,7 +115,9 @@ public class GlockeActivity extends Activity {
 
     private void abschnitt(Glocke.Stand s, String art, String titel) {
         boolean erster = true;
-        for (Glocke.Eintrag e : s.eintraege) {
+        java.util.List<Glocke.Eintrag> l = new java.util.ArrayList<>(s.eintraege);
+        if (Glocke.TERMIN.equals(art)) l.sort((a, b) -> Long.compare(a.zeit, b.zeit)); // nächster Termin zuerst
+        for (Glocke.Eintrag e : l) {
             if (!art.equals(e.art)) continue;
             if (erster) {
                 TextView k = Ui.text(this, titel, 13, Ui.PRIMAER, true);
@@ -127,7 +130,8 @@ public class GlockeActivity extends Activity {
     }
 
     private View karte(Glocke.Eintrag e) {
-        boolean neu = e.zeit > vorherGesehen || e.zeit == 0;
+        boolean termin = Glocke.TERMIN.equals(e.art);
+        boolean neu = !termin && (e.zeit > vorherGesehen || e.zeit == 0);
         LinearLayout k = new LinearLayout(this);
         k.setOrientation(LinearLayout.VERTICAL);
         int p = Ui.dp(this, 12);
@@ -136,7 +140,8 @@ public class GlockeActivity extends Activity {
         TextView t = Ui.text(this, e.titel, 16, Ui.DUNKEL, true);
         k.addView(t);
         if (!e.text.isEmpty()) k.addView(Ui.text(this, e.text, 14, Ui.GRAU, false));
-        if (e.zeit > 0) k.addView(Ui.text(this, (neu ? "● neu · " : "") + zeit(e.zeit), 12, neu ? Ui.AKZENT : Ui.GRAU, neu));
+        if (termin) k.addView(Ui.text(this, Glocke.terminZeit(e), 13, Ui.PRIMAER, true));
+        else if (e.zeit > 0) k.addView(Ui.text(this, (neu ? "● neu · " : "") + zeit(e.zeit), 12, neu ? Ui.AKZENT : Ui.GRAU, neu));
         k.setOnClickListener(v -> oeffnen(e));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = Ui.dp(this, 8);

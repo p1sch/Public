@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Materialliste</string>
+    <string name="widget_name">Materialliste: Termine &amp; Erwähnungen</string>
+    <string name="widget_beschreibung">Termine aus Outlook und Erwähnungen mit deinem Namen aus Teams und E-Mails</string>
 </resources>

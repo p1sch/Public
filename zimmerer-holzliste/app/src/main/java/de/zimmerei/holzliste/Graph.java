@@ -144,6 +144,76 @@ public class Graph {
         return out;
     }
 
+    /** Kanäle eines Teams: {id, displayName}. */
+    public List<JSONObject> kanaele(String teamId) throws IOException {
+        List<JSONObject> out = new ArrayList<>();
+        JSONObject o = anfrage("GET", BASIS + "/teams/" + teamId + "/channels?$select=id,displayName", null, null, null).json();
+        JSONArray a = o.optJSONArray("value");
+        if (a != null) for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i) != null) out.add(a.optJSONObject(i));
+        return out;
+    }
+
+    /** Zuletzt aktive Chats (braucht Chat.Read), mit Vorschau der letzten Nachricht. */
+    public List<JSONObject> chats(int anzahl) throws IOException {
+        List<JSONObject> out = new ArrayList<>();
+        JSONObject o = anfrage("GET", BASIS + "/me/chats?$top=" + anzahl
+                + "&$orderby=lastMessagePreview/createdDateTime%20desc&$expand=lastMessagePreview", null, null, null).json();
+        JSONArray a = o.optJSONArray("value");
+        if (a != null) for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i) != null) out.add(a.optJSONObject(i));
+        return out;
+    }
+
+    /** Letzte Nachrichten eines Chats (braucht Chat.Read). */
+    public List<JSONObject> chatNachrichten(String chatId, int anzahl) throws IOException {
+        List<JSONObject> out = new ArrayList<>();
+        JSONObject o = anfrage("GET", BASIS + "/chats/" + chatId + "/messages?$top=" + anzahl, null, null, null).json();
+        JSONArray a = o.optJSONArray("value");
+        if (a != null) for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i) != null) out.add(a.optJSONObject(i));
+        return out;
+    }
+
+    /** E-Mails, in denen man mit @Namen erwähnt wurde (Microsoft-Graph-Beta, braucht Mail.Read). */
+    public List<JSONObject> mailErwaehnungen(int anzahl) throws IOException {
+        List<JSONObject> out = new ArrayList<>();
+        JSONObject o = anfrage("GET", "https://graph.microsoft.com/beta/me/messages?$filter=mentionsPreview/isMentioned%20eq%20true&$top="
+                + anzahl + "&$select=id,subject,from,receivedDateTime,bodyPreview,webLink", null, null, null).json();
+        JSONArray a = o.optJSONArray("value");
+        if (a != null) for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i) != null) out.add(a.optJSONObject(i));
+        out.sort((x, y) -> Long.compare(zeit(y.optString("receivedDateTime")), zeit(x.optString("receivedDateTime"))));
+        return out;
+    }
+
+    /** Termine im Kalender zwischen von und bis (ms), früheste zuerst (braucht Calendars.Read). Zeiten kommen in UTC. */
+    public List<JSONObject> termine(long von, long bis, int anzahl) throws IOException {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US);
+        f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        List<JSONObject> out = new ArrayList<>();
+        JSONObject o = anfrage("GET", BASIS + "/me/calendarView?startDateTime=" + f.format(new java.util.Date(von))
+                + "&endDateTime=" + f.format(new java.util.Date(bis)) + "&$top=" + anzahl
+                + "&$orderby=start/dateTime&$select=subject,start,end,location,isAllDay,isCancelled,webLink,onlineMeeting",
+                null, null, null).json();
+        JSONArray a = o.optJSONArray("value");
+        if (a != null) for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i) != null) out.add(a.optJSONObject(i));
+        return out;
+    }
+
+    /** Zeit eines Kalender-Eintrags {dateTime, timeZone} – Microsoft liefert ohne Angabe UTC. */
+    public static long kalenderZeit(JSONObject z) {
+        if (z == null) return 0;
+        String dt = z.optString("dateTime", "");
+        if (dt.isEmpty()) return 0;
+        String tz = z.optString("timeZone", "UTC");
+        String s = dt.replaceAll("\\.\\d+$", "");
+        try {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US);
+            f.setTimeZone(java.util.TimeZone.getTimeZone(tz.isEmpty() ? "UTC" : tz));
+            java.util.Date d = f.parse(s);
+            return d == null ? 0 : d.getTime();
+        } catch (java.text.ParseException e) {
+            return 0;
+        }
+    }
+
     /** ISO-Zeit von Microsoft („2026-11-30T07:16:24.123Z“) → Millisekunden, 0 wenn unlesbar. */
     public static long zeit(String iso) {
         if (iso == null || iso.isEmpty()) return 0;

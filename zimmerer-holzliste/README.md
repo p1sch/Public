@@ -101,10 +101,11 @@ Die App muss im Microsoft-365-Verzeichnis registriert werden (kostenlos). Die Me
    - **Registrieren**
 2. **API-Berechtigungen → Berechtigung hinzufügen → Microsoft Graph → Delegierte Berechtigungen**:
    `User.Read`, `Team.ReadBasic.All`, `Channel.ReadBasic.All`, `ChannelMessage.Send`, `Files.ReadWrite.All`, `offline_access`
-   und für die **🔔 Glocke** zusätzlich `Mail.Read` (ungelesene E-Mails) und `ChannelMessage.Read.All` (Erwähnungen in Kanälen)
+   und für die **🔔 Glocke und das Widget** zusätzlich `Mail.Read` (E-Mails, E-Mail-Erwähnungen), `ChannelMessage.Read.All`
+   (Erwähnungen in Kanälen), `Chat.Read` (Erwähnungen in Chats) und `Calendars.Read` (Termine)
    → danach **Administratorzustimmung für „Firma“ erteilen**.
-   (Wer die Glocke schon vorher benutzt hat: einmal in der App unter ⚙️ Einstellungen → 🔔 Glocke **neu anmelden**.
-   Ohne die beiden zusätzlichen Rechte funktioniert alles andere weiter; die Glocke zeigt dann nur neue Stände der Team-Baustellen.)
+   (Wer schon angemeldet war: einmal in der App unter ⚙️ Einstellungen → 🔔 Glocke und Widget **neu anmelden**.
+   Fehlt ein Recht, funktioniert alles andere weiter; die App fragt nur die Rechte der eingeschalteten Funktionen an.)
 3. Auf der **Übersicht** stehen **Anwendungs-ID (Client-ID)** und **Verzeichnis-ID (Mandanten-ID)**. Beide in der App unter
    **👥 Meine Teams** eintragen, dann **Mit Microsoft anmelden**. (Die Client-ID ist kein Geheimnis; ein geheimer
    Schlüssel wird nicht gebraucht.)
@@ -112,6 +113,15 @@ Die App muss im Microsoft-365-Verzeichnis registriert werden (kostenlos). Die Me
    **`https://p1sch.github.io/Public/`** eintragen.
 
 Die App arbeitet nur im Namen des angemeldeten Benutzers: Sie sieht nur Teams, in denen er Mitglied ist.
+
+## 📱 Widget „Termine & Erwähnungen“
+
+Auf dem Startbildschirm des Handys lange auf eine freie Stelle drücken → **Widgets** → **Materialliste** → auf den
+Startbildschirm ziehen. Das Widget zeigt die **nächsten Termine** aus dem Outlook-Kalender und alle **Erwähnungen mit
+deinem Namen** (@Name) aus Teams-Kanälen, Teams-Chats und E-Mails, dazu neue Stände der Team-Baustellen.
+Antippen öffnet Termin, Chat oder Mail in Teams/Outlook; **⟳** aktualisiert sofort, sonst alle 30 Minuten im Hintergrund.
+Was abgerufen wird, steht unter ⚙️ Einstellungen → 🔔 Glocke und Widget. Voraussetzung: mit Microsoft angemeldet und die
+Rechte oben freigegeben.
 
 ## 💻 PC-Version im Browser
 

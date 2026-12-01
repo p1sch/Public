@@ -3,6 +3,8 @@
 
     <!-- Microsoft Teams: Anmeldung und Abgleich -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Widget: Hintergrund-Aktualisierung bleibt nach einem Neustart des Handys eingeplant -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Outlook-Knopf auf der Startseite: prüfen, ob die Outlook-App installiert ist -->
     <queries>
@@ -77,6 +79,36 @@
                 <data android:scheme="de.zimmerei.holzliste" android:host="auth" />
             </intent-filter>
         </activity>
+
+        <!-- Widget „Termine & Erwähnungen“ -->
+        <receiver
+            android:name=".MaterialWidget"
+            android:exported="true"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info" />
+        </receiver>
+
+        <service
+            android:name=".WidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <service
+            android:name=".WidgetJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <activity
+            android:name=".WidgetOeffnenActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <provider
             android:name=".ExportProvider"

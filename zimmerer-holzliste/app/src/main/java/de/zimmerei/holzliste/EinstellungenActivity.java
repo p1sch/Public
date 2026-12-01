@@ -104,14 +104,18 @@ public class EinstellungenActivity extends Activity {
         schalter(k, "Berichte automatisch ins Team", "Unterschriebene Rapporte ohne Nachfrage im Team ablegen",
                 Einstellungen.TEAMS_BERICHTE_AUTO, false);
 
-        k = karte("🔔  Glocke (Neuigkeiten)");
+        k = karte("🔔  Glocke und Widget");
         schalter(k, "Glocke auf der Startseite", "Zeigt die Zahl neuer Meldungen oben rechts", Einstellungen.GLOCKE, true);
         schalter(k, "📋 Neuer Stand in Team-Baustellen", "Wenn jemand anders im Team gespeichert hat", Einstellungen.GLOCKE_AENDERUNGEN, true);
         schalter(k, "💬 Erwähnungen in Teams", "Beiträge mit deinem @Namen in den Kanälen deiner Baustellen", Einstellungen.GLOCKE_ERWAEHNUNGEN, true);
+        schalter(k, "💬 Auch in allen anderen Teams", "Nicht nur in den Kanälen der Baustellen-Teams", Einstellungen.GLOCKE_ALLE_TEAMS, true);
+        schalter(k, "💬 Erwähnungen in Teams-Chats", "Einzel- und Gruppenchats", Einstellungen.GLOCKE_CHATS, true);
+        schalter(k, "📧 E-Mails mit @Erwähnung", null, Einstellungen.GLOCKE_MAIL_ERW, true);
         schalter(k, "📧 Ungelesene Outlook-E-Mails", null, Einstellungen.GLOCKE_MAILS, true);
-        if (TeamsKonto.angemeldet(this) && Einstellungen.glockeMicrosoft(this) && !TeamsKonto.glockeErlaubt(this))
-            zeile(k, "⚠ Für E-Mails und Erwähnungen neu anmelden", "Einmalig – die App fragt dabei die zusätzlichen Rechte an "
-                    + "(Mail.Read, ChannelMessage.Read.All; der Admin muss sie freigegeben haben)", v -> {
+        schalter(k, "📅 Termine aus dem Outlook-Kalender", "Die nächsten 7 Tage – auch im Widget", Einstellungen.GLOCKE_TERMINE, true);
+        if (TeamsKonto.angemeldet(this) && !TeamsKonto.glockeErlaubt(this))
+            zeile(k, "⚠ Für Erwähnungen, E-Mails und Termine neu anmelden", "Einmalig – die App fragt dabei die zusätzlichen Rechte an ("
+                    + android.text.TextUtils.join(", ", TeamsKonto.fehlendeScopes(this)) + "; der Admin muss sie freigegeben haben)", v -> {
                 TeamsKonto.abmelden(this);
                 startActivity(new Intent(this, TeamsActivity.class));
             });
