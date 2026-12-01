@@ -21,7 +21,7 @@ public class WidgetJob extends JobService {
     @Override
     public boolean onStartJob(JobParameters p) {
         Context c = getApplicationContext();
-        if (MaterialWidget.ids(c).length == 0 && p.getJobId() != SOFORT) { // kein Widget mehr da
+        if (MaterialWidget.ids(c).length == 0 && !Erinnerung.aktiv(c) && p.getJobId() != SOFORT) { // kein Widget und keine Erinnerung
             abbrechen(c);
             return false;
         }
@@ -58,13 +58,20 @@ public class WidgetJob extends JobService {
     static void naechsten(Context c) {
         JobScheduler js = c.getSystemService(JobScheduler.class);
         if (js == null) return;
-        long takt = Einstellungen.widgetTakt(c) * MINUTE;
+        long takt = takt(c) * MINUTE;
         js.schedule(new JobInfo.Builder(NAECHSTER, new ComponentName(c, WidgetJob.class))
                 .setMinimumLatency(takt)
                 .setOverrideDeadline(takt + 2 * MINUTE)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setPersisted(true)
                 .build());
+    }
+
+    /** Minuten bis zum nächsten Abruf: Widget-Takt, bei Erinnerung „alle 20 min“ alle 10 min (damit 20 genau passt). */
+    static int takt(Context c) {
+        int t = Einstellungen.widgetTakt(c);
+        if (Erinnerung.aktiv(c)) t = Math.min(t, Einstellungen.erinnerungTakt(c) == 20 ? 10 : 15);
+        return t;
     }
 
     /** Sofort aktualisieren (⟳ im Widget). */

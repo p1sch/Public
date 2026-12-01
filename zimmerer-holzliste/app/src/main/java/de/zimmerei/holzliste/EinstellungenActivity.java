@@ -35,7 +35,7 @@ import java.util.Locale;
 /** ⚙️ Einstellungen: Allgemein, Startseite, Microsoft Teams, Eingabe, Stunden, Excel, Daten, Über. */
 public class EinstellungenActivity extends Activity {
 
-    static final int REQ_SICHERUNG_SPEICHERN = 91, REQ_SICHERUNG_LADEN = 92;
+    static final int REQ_SICHERUNG_SPEICHERN = 91, REQ_SICHERUNG_LADEN = 92, REQ_TON = 93;
     static final String RELEASES = "https://github.com/p1sch/Public/releases";
 
     private LinearLayout inhalt;
@@ -65,6 +65,17 @@ public class EinstellungenActivity extends Activity {
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == android.R.id.home) { finish(); return true; }
         return super.onOptionsItemSelected(item);
+    }
+
+    private String tonName() {
+        String t = Einstellungen.erinnerungTon(this);
+        if (t.isEmpty()) return "Standard-Benachrichtigungston";
+        try {
+            android.media.Ringtone r = android.media.RingtoneManager.getRingtone(this, Uri.parse(t));
+            return r == null ? "Eigener Ton" : r.getTitle(this);
+        } catch (Exception e) {
+            return "Eigener Ton";
+        }
     }
 
     // ================================================================ Aufbau
@@ -128,6 +139,28 @@ public class EinstellungenActivity extends Activity {
                             d.dismiss();
                             aufbauen();
                         }).setNegativeButton("Abbrechen", null).show());
+        schalter(k, "🔁 Erinnerungston bei offenen Meldungen", "Klingelt, bis eine Meldung „👁 gesehen“ oder „✓ erledigt“ ist",
+                Einstellungen.ERINNERUNG, true);
+        int et = Einstellungen.erinnerungTakt(this);
+        zeile(k, "⏰ Erinnern", "alle " + et + " Minuten", v ->
+                new AlertDialog.Builder(this).setTitle("Erinnern")
+                        .setSingleChoiceItems(new String[]{"alle 15 Minuten", "alle 20 Minuten"}, et == 15 ? 0 : 1, (d, w) -> {
+                            Einstellungen.setzeErinnerungTakt(this, w == 0 ? 15 : 20);
+                            WidgetJob.naechsten(this);
+                            d.dismiss();
+                            aufbauen();
+                        }).setNegativeButton("Abbrechen", null).show());
+        zeile(k, "🎵 Ton", tonName(), v -> {
+            Intent i = new Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER);
+            i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, android.media.RingtoneManager.TYPE_NOTIFICATION);
+            i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TITLE, "Erinnerungston");
+            i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false);
+            i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true);
+            String t = Einstellungen.erinnerungTon(this);
+            i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
+                    t.isEmpty() ? android.provider.Settings.System.DEFAULT_NOTIFICATION_URI : Uri.parse(t));
+            try { startActivityForResult(i, REQ_TON); } catch (Exception e) { Toast.makeText(this, "Keine Ton-Auswahl auf diesem Handy", Toast.LENGTH_SHORT).show(); }
+        });
         if (TeamsKonto.angemeldet(this) && !TeamsKonto.glockeErlaubt(this))
             zeile(k, "⚠ Für Erwähnungen, E-Mails und Termine neu anmelden", "Einmalig – die App fragt dabei die zusätzlichen Rechte an ("
                     + android.text.TextUtils.join(", ", TeamsKonto.fehlendeScopes(this)) + "; der Admin muss sie freigegeben haben)", v -> {
@@ -343,6 +376,14 @@ public class EinstellungenActivity extends Activity {
             startActivity(i);
         })) return;
         if (KatalogAuswahl.onActivityResult(this, req, res, data)) return;
+        if (req == REQ_TON) {
+            if (res != RESULT_OK || data == null) return;
+            Uri u = data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+            boolean standard = u == null || u.equals(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI);
+            Einstellungen.setze(this, Einstellungen.ERINNERUNG_TON, standard ? "" : u.toString());
+            aufbauen();
+            return;
+        }
         if (res != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         if (req == REQ_SICHERUNG_SPEICHERN) {

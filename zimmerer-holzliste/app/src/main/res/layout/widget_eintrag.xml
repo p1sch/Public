@@ -5,37 +5,69 @@
     android:layout_height="wrap_content"
     android:layout_marginBottom="6dp"
     android:background="@drawable/widget_eintrag"
-    android:orientation="vertical"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
     android:paddingStart="10dp"
     android:paddingTop="7dp"
-    android:paddingEnd="10dp"
+    android:paddingEnd="6dp"
     android:paddingBottom="7dp">
 
-    <TextView
-        android:id="@+id/eintrag_titel"
-        android:layout_width="match_parent"
+    <LinearLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="#12324F"
-        android:textSize="14sp"
-        android:textStyle="bold" />
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/eintrag_titel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#12324F"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/eintrag_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="#66707A"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/eintrag_zeit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:textColor="#1E4E79"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
     <TextView
-        android:id="@+id/eintrag_text"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="2"
-        android:textColor="#66707A"
-        android:textSize="13sp" />
+        android:id="@+id/eintrag_gesehen"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/widget_knopf"
+        android:contentDescription="Gesehen – in Bearbeitung"
+        android:gravity="center"
+        android:text="👁"
+        android:textSize="16sp" />
 
     <TextView
-        android:id="@+id/eintrag_zeit"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:maxLines="1"
-        android:textColor="#1E4E79"
-        android:textSize="12sp"
+        android:id="@+id/eintrag_erledigt"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/widget_knopf"
+        android:contentDescription="Erledigt"
+        android:gravity="center"
+        android:text="✓"
+        android:textColor="#2E7D32"
+        android:textSize="18sp"
         android:textStyle="bold" />
 </LinearLayout>

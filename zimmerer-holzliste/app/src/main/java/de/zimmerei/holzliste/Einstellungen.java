@@ -81,6 +81,15 @@ public final class Einstellungen {
 
     static void setzeWidgetTakt(Context c, int min) { prefs(c).edit().putInt(WIDGET_TAKT, min).apply(); }
 
+    /** 🔁 Erinnerungston, solange Meldungen weder „gesehen“ noch „erledigt“ sind. */
+    public static final String ERINNERUNG = "erinnerung", ERINNERUNG_TAKT = "erinnerung_takt", ERINNERUNG_TON = "erinnerung_ton";
+    public static boolean erinnerung(Context c) { return b(c, ERINNERUNG, true); }
+    /** Alle 15 oder 20 Minuten. */
+    public static int erinnerungTakt(Context c) { return prefs(c).getInt(ERINNERUNG_TAKT, 15) >= 20 ? 20 : 15; }
+    static void setzeErinnerungTakt(Context c, int min) { prefs(c).edit().putInt(ERINNERUNG_TAKT, min).apply(); }
+    /** Ton als content://-Adresse, leer = Standard-Benachrichtigungston. */
+    public static String erinnerungTon(Context c) { return prefs(c).getString(ERINNERUNG_TON, ""); }
+
     // ---------------------------------------------------------------- Eingabe
     public static final String VS_PLATTE = "vs_platte", RESERVE_MATERIAL = "reserve_material",
             WEITER_MATERIAL = "weiter_material", WEITER_WERKZEUG = "weiter_werkzeug", WEITER_AUFGABEN = "weiter_aufgaben";

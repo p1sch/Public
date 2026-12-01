@@ -9,7 +9,8 @@ import android.widget.Toast;
 /** Unsichtbare Zwischenstation: öffnet einen angetippten Widget-Eintrag in Teams, Outlook oder der App. */
 public class WidgetOeffnenActivity extends Activity {
 
-    static final String EXTRA_LINK = "link", EXTRA_BAUSTELLE = "baustelle", EXTRA_ART = "art";
+    static final String EXTRA_LINK = "link", EXTRA_BAUSTELLE = "baustelle", EXTRA_ART = "art",
+            EXTRA_AKTION = "aktion", EXTRA_SCHLUESSEL = "schluessel";
 
     @Override
     protected void onCreate(Bundle state) {
@@ -17,6 +18,17 @@ public class WidgetOeffnenActivity extends Activity {
         String link = getIntent().getStringExtra(EXTRA_LINK);
         String baustelle = getIntent().getStringExtra(EXTRA_BAUSTELLE);
         String art = getIntent().getStringExtra(EXTRA_ART);
+        String schluessel = getIntent().getStringExtra(EXTRA_SCHLUESSEL);
+        if (schluessel != null && !schluessel.isEmpty()) { // 👁 / ✓ im Widget: nur Status setzen, nichts öffnen
+            String aktion = getIntent().getStringExtra(EXTRA_AKTION);
+            Glocke.setzeStatus(this, schluessel, aktion);
+            MaterialWidget.datenGeaendert(this);
+            Erinnerung.aktualisieren(this);
+            Toast.makeText(this, Glocke.ERLEDIGT.equals(aktion) ? "✓ Erledigt" : Glocke.GESEHEN.equals(aktion) ? "👁 In Bearbeitung" : "Wieder offen",
+                    Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
         try {
             if (baustelle != null && !baustelle.isEmpty() && Storage.laden(this, baustelle) != null) {
                 Intent i = new Intent(this, BaustelleActivity.class);

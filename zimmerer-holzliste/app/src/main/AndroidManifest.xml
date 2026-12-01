@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Widget: Hintergrund-Aktualisierung bleibt nach einem Neustart des Handys eingeplant -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Outlook-Knopf auf der Startseite: prüfen, ob die Outlook-App installiert ist -->
     <queries>
@@ -87,6 +88,10 @@
         </activity>
 
         <!-- Widget „Termine & Erwähnungen“ -->
+        <receiver
+            android:name=".Erinnerung"
+            android:exported="false" />
+
         <receiver
             android:name=".MaterialWidget"
             android:exported="true"

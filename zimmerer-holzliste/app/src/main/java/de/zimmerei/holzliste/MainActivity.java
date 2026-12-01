@@ -129,6 +129,7 @@ public class MainActivity extends Activity {
         leer.setVisibility(listen.isEmpty() ? View.VISIBLE : View.GONE);
         knoepfeAnzeigen();
         glockeAbrufen();
+        erinnerungEinrichten();
         if (Einstellungen.teamsAutomatisch(this)) TeamSync.anstossen(this); // offene Änderungen und Postausgang ins Team
     }
 
@@ -314,6 +315,18 @@ public class MainActivity extends Activity {
         chatKnopf.setText(n > 0 ? "💬 Chat " + (n > 99 ? "99+" : n) : "💬 Chat");
         chatKnopf.setTextColor(n > 0 ? Ui.WEISS : CHAT_GRUEN);
         chatKnopf.setBackground(Ui.rounded(n > 0 ? CHAT_GRUEN : Ui.WEISS, CHAT_GRUEN, Ui.dp(this, 10), Ui.dp(this, 2)));
+    }
+
+    /** 🔁 Erinnerungston: Hintergrund-Takt planen und (Android 13+) einmal um Erlaubnis für Benachrichtigungen fragen. */
+    private void erinnerungEinrichten() {
+        if (!Erinnerung.aktiv(this)) return;
+        WidgetJob.planen(this);
+        if (android.os.Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                && !Einstellungen.prefs(this).getBoolean("benachrichtigung_gefragt", false)) {
+            Einstellungen.prefs(this).edit().putBoolean("benachrichtigung_gefragt", true).apply();
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 77);
+        }
     }
 
     private void glockeAbrufen() {

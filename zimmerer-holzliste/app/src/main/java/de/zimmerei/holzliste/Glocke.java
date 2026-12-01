@@ -62,6 +62,72 @@ public final class Glocke {
         return c.getApplicationContext().getSharedPreferences("glocke", Context.MODE_PRIVATE);
     }
 
+    // ================================================================ Status je Meldung: gesehen (in Bearbeitung) / erledigt
+
+    public static final String GESEHEN = "gesehen", ERLEDIGT = "erledigt";
+
+    private static SharedPreferences status(Context c) {
+        return c.getApplicationContext().getSharedPreferences("glocke_status", Context.MODE_PRIVATE);
+    }
+
+    /** Fester Schlüssel einer Meldung (bleibt über Abrufe hinweg gleich). */
+    public static String schluessel(Eintrag e) {
+        String s = e.art + "|" + e.baustelle + "|" + e.link + "|" + e.titel + "|" + (e.titel.startsWith("⚠") ? 0 : e.zeit);
+        return java.util.UUID.nameUUIDFromBytes(s.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+    }
+
+    /** "", {@link #GESEHEN} oder {@link #ERLEDIGT}. */
+    public static String status(Context c, Eintrag e) { return statusVon(c, schluessel(e)); }
+
+    static String statusVon(Context c, String schluessel) {
+        String v = status(c).getString(schluessel, "");
+        int i = v.indexOf(':');
+        return i < 0 ? v : v.substring(0, i);
+    }
+
+    /** Status setzen (null/"" = zurück auf offen). Alte Einträge (> 60 Tage) werden dabei aufgeräumt. */
+    public static void setzeStatus(Context c, String schluessel, String s) {
+        SharedPreferences p = status(c);
+        SharedPreferences.Editor ed = p.edit();
+        long jetzt = System.currentTimeMillis();
+        for (Map.Entry<String, ?> x : p.getAll().entrySet()) {
+            String v = String.valueOf(x.getValue());
+            int i = v.indexOf(':');
+            try { if (i > 0 && jetzt - Long.parseLong(v.substring(i + 1)) > 60 * TAG) ed.remove(x.getKey()); } catch (NumberFormatException ignored) {}
+        }
+        if (s == null || s.isEmpty()) ed.remove(schluessel);
+        else ed.putString(schluessel, s + ":" + jetzt);
+        ed.commit();
+    }
+
+    /** Alle erledigten wieder anzeigen. Gibt die Anzahl zurück. */
+    public static int erledigteZurueck(Context c) {
+        SharedPreferences p = status(c);
+        SharedPreferences.Editor ed = p.edit();
+        int n = 0;
+        for (Map.Entry<String, ?> x : p.getAll().entrySet())
+            if (String.valueOf(x.getValue()).startsWith(ERLEDIGT)) { ed.remove(x.getKey()); n++; }
+        ed.commit();
+        return n;
+    }
+
+    /** Hat einen Erledigt-/Gesehen-Knopf (Termine nicht). */
+    public static boolean abhakbar(Eintrag e) { return !TERMIN.equals(e.art); }
+
+    /** Meldungen, die noch niemand angefasst hat (weder gesehen noch erledigt) – für den Erinnerungston. */
+    public static List<Eintrag> offene(Context c) {
+        long ab = Math.max(System.currentTimeMillis() - 3 * TAG, prefs(c).getLong("erinnerungSeit", 0));
+        List<Eintrag> l = new ArrayList<>();
+        for (Eintrag e : gespeichert(c).eintraege)
+            if (abhakbar(e) && (e.zeit == 0 || e.zeit >= ab) && status(c, e).isEmpty()) l.add(e);
+        return l;
+    }
+
+    /** Ab wann Meldungen für die Erinnerung zählen (beim ersten Einschalten: ab jetzt, nicht alles Alte). */
+    static void erinnerungAb(Context c) {
+        if (prefs(c).getLong("erinnerungSeit", 0) == 0) prefs(c).edit().putLong("erinnerungSeit", System.currentTimeMillis() - TAG).apply();
+    }
+
     // ================================================================ Gelesen / Anzahl
 
     /** Wann die Glocke zuletzt geöffnet wurde – was danach kam, gilt als neu. */
@@ -75,6 +141,7 @@ public final class Glocke {
         int n = 0;
         for (Eintrag e : gespeichert(c).eintraege) {
             if (TERMIN.equals(e.art)) continue; // Termine sind keine „Neuigkeit“
+            if (!status(c, e).isEmpty()) continue; // schon gesehen oder erledigt
             if (e.zeit > g || (AENDERUNG.equals(e.art) && e.zeit == 0)) n++;
         }
         return n;
@@ -132,6 +199,7 @@ public final class Glocke {
         s.eintraege.sort((a, b) -> Long.compare(b.zeit, a.zeit));
         speichern(c, s);
         try { MaterialWidget.datenGeaendert(c); } catch (Throwable ignored) {}
+        try { Erinnerung.pruefen(c); } catch (Throwable ignored) {}
         return s;
     }
 

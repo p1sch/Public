@@ -196,6 +196,9 @@ public class GlockeTest {
     public void bildschirm() throws Exception {
         Activity c = vorbereiten();
         Glocke.abrufen(c);
+        // eine Erwähnung ist schon „in Bearbeitung“
+        for (Glocke.Eintrag e : Glocke.gespeichert(c).eintraege)
+            if (e.titel.startsWith("💬 Chef")) Glocke.setzeStatus(c, Glocke.schluessel(e), Glocke.GESEHEN);
         GlockeActivity g = Robolectric.buildActivity(GlockeActivity.class).setup().get();
         g.zeigen(Glocke.gespeichert(c));
         ShadowLooper.idleMainLooper();
@@ -216,6 +219,7 @@ public class GlockeTest {
         assertEquals("📅 Urlaub", z.get(2).eintrag.titel);
         assertEquals("💬  ERWÄHNUNGEN", z.get(3).ueberschrift);
         assertEquals(10, z.size());
+        Glocke.setzeStatus(c, Glocke.schluessel(z.get(5).eintrag), Glocke.GESEHEN); // zweite Erwähnung: in Bearbeitung
         // Liste + Kopf wie auf dem Startbildschirm zeichnen
         WidgetService.Fabrik f = new WidgetService.Fabrik(c);
         f.onCreate();
@@ -244,6 +248,63 @@ public class GlockeTest {
         // Antippen: Fill-in trägt den Link
         android.widget.RemoteViews zeile = f.getViewAt(1);
         assertNotNull(zeile);
+    }
+
+    @Test
+    public void gesehenErledigtUndErinnerungston() throws Exception {
+        Activity c = vorbereiten();
+        org.robolectric.Shadows.shadowOf(c.getApplication()).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS);
+        android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
+        Glocke.abrufen(c); // ruft am Ende die Erinnerung auf
+        int offen = Glocke.offene(c).size();
+        assertTrue("es gibt offene Meldungen: " + offen, offen >= 3);
+        assertEquals("Benachrichtigung mit Ton", 1, org.robolectric.Shadows.shadowOf(nm).getAllNotifications().size());
+        for (Glocke.Eintrag e : Glocke.offene(c)) assertFalse("Termine klingeln nicht", Glocke.TERMIN.equals(e.art));
+
+        // 👁 gesehen → in Bearbeitung, zählt nicht mehr als neu/offen, bleibt aber sichtbar
+        Glocke.Eintrag erw = null;
+        for (Glocke.Eintrag e : Glocke.offene(c)) if (Glocke.ERWAEHNUNG.equals(e.art)) { erw = e; break; }
+        int neuVorher = Glocke.neu(c);
+        Glocke.setzeStatus(c, Glocke.schluessel(erw), Glocke.GESEHEN);
+        assertEquals(Glocke.GESEHEN, Glocke.status(c, erw));
+        assertEquals(neuVorher - 1, Glocke.neu(c));
+        assertEquals(offen - 1, Glocke.offene(c).size());
+        boolean imWidget = false;
+        for (WidgetService.Zeile z : WidgetService.zeilen(c)) if (z.eintrag != null && z.eintrag.titel.equals(erw.titel)) imWidget = true;
+        assertTrue(imWidget);
+        // Status überlebt einen neuen Abruf (gleicher Schlüssel)
+        Glocke.abrufen(c);
+        assertEquals(Glocke.GESEHEN, Glocke.status(c, erw));
+
+        // ✓ erledigt → verschwindet aus Widget und Glocke
+        Glocke.setzeStatus(c, Glocke.schluessel(erw), Glocke.ERLEDIGT);
+        for (WidgetService.Zeile z : WidgetService.zeilen(c)) assertFalse(z.eintrag != null && z.eintrag.titel.equals(erw.titel));
+        assertEquals(1, Glocke.erledigteZurueck(c));
+        assertEquals("", Glocke.status(c, erw));
+
+        // Takt: 15 bzw. 20 Minuten (2 min Spielraum für Android)
+        long t = System.currentTimeMillis(), m = 60_000L;
+        assertFalse(Erinnerung.faellig(t, t - 10 * m, 15));
+        assertTrue(Erinnerung.faellig(t, t - 14 * m, 15));
+        assertFalse(Erinnerung.faellig(t, t - 15 * m, 20));
+        assertTrue(Erinnerung.faellig(t, t - 19 * m, 20));
+        assertTrue(Erinnerung.faellig(t, 0, 20));
+        Einstellungen.setzeErinnerungTakt(c, 20);
+        assertEquals("alle 20 min → Abruf alle 10 min", 10, WidgetJob.takt(c));
+        Einstellungen.setzeErinnerungTakt(c, 15);
+        assertEquals(15, WidgetJob.takt(c));
+
+        // „👁 Alle gesehen“ in der Benachrichtigung → Ruhe
+        new Erinnerung().onReceive(c, new android.content.Intent(Erinnerung.ALLE_GESEHEN));
+        assertTrue(Glocke.offene(c).isEmpty());
+        assertEquals(0, org.robolectric.Shadows.shadowOf(nm).getAllNotifications().size());
+
+        // Erinnerung aus → keine Benachrichtigung
+        Glocke.erledigteZurueck(c);
+        c.getSharedPreferences("glocke_status", 0).edit().clear().commit();
+        Einstellungen.setze(c, Einstellungen.ERINNERUNG, false);
+        Erinnerung.pruefen(c);
+        assertEquals(0, org.robolectric.Shadows.shadowOf(nm).getAllNotifications().size());
     }
 
     @Test

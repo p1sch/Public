@@ -54,6 +54,9 @@ public class GlockeActivity extends Activity {
         aktualisieren();
     }
 
+    static final int BEARBEITUNG = 0xFFFFF3D6, BEARBEITUNG_RAND = 0xFFF0A020;
+    private Glocke.Stand zuletzt;
+
     private void aktualisieren() {
         lade.setVisibility(View.VISIBLE);
         new Thread(() -> {
@@ -70,6 +73,7 @@ public class GlockeActivity extends Activity {
     public boolean onCreateOptionsMenu(Menu menu) {
         menu.add(0, 1, 0, "⟳").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         menu.add(0, 2, 1, "⚙️ Glocke einstellen");
+        menu.add(0, 3, 2, "↺ Erledigte wieder anzeigen");
         return true;
     }
 
@@ -78,12 +82,20 @@ public class GlockeActivity extends Activity {
         if (item.getItemId() == android.R.id.home) { finish(); return true; }
         if (item.getItemId() == 1) { aktualisieren(); return true; }
         if (item.getItemId() == 2) { startActivity(new Intent(this, EinstellungenActivity.class)); return true; }
+        if (item.getItemId() == 3) {
+            int n = Glocke.erledigteZurueck(this);
+            Toast.makeText(this, n == 0 ? "Nichts abgehakt" : n + " wieder da", Toast.LENGTH_SHORT).show();
+            MaterialWidget.datenGeaendert(this);
+            zeigen(zuletzt != null ? zuletzt : Glocke.gespeichert(this));
+            return true;
+        }
         return super.onOptionsItemSelected(item);
     }
 
     // ================================================================ Anzeige
 
     void zeigen(Glocke.Stand s) {
+        zuletzt = s;
         inhalt.removeAllViews();
         for (String h : s.hinweise) {
             TextView t = Ui.text(this, "ℹ️  " + h, 14, Ui.DUNKEL, false);
@@ -99,7 +111,9 @@ public class GlockeActivity extends Activity {
         abschnitt(s, Glocke.ERWAEHNUNG, "💬  ERWÄHNUNGEN IN TEAMS");
         abschnitt(s, Glocke.MAIL, "📧  E-MAILS (UNGELESEN)");
         abschnitt(s, Glocke.TERMIN, "📅  TERMINE (NÄCHSTE 7 TAGE)");
-        if (s.eintraege.isEmpty()) {
+        boolean leer = true;
+        for (Glocke.Eintrag e : s.eintraege) if (!Glocke.ERLEDIGT.equals(Glocke.status(this, e))) leer = false;
+        if (leer) {
             TextView t = Ui.text(this, s.abgerufen == 0 ? "Wird geladen …" : "Keine Neuigkeiten 🎉", 17, Ui.GRAU, false);
             t.setGravity(Gravity.CENTER);
             t.setPadding(0, Ui.dp(this, 48), 0, 0);
@@ -119,6 +133,7 @@ public class GlockeActivity extends Activity {
         if (Glocke.TERMIN.equals(art)) l.sort((a, b) -> Long.compare(a.zeit, b.zeit)); // nächster Termin zuerst
         for (Glocke.Eintrag e : l) {
             if (!art.equals(e.art)) continue;
+            if (Glocke.ERLEDIGT.equals(Glocke.status(this, e))) continue; // abgehakt
             if (erster) {
                 TextView k = Ui.text(this, titel, 13, Ui.PRIMAER, true);
                 k.setPadding(Ui.dp(this, 6), Ui.dp(this, 16), 0, Ui.dp(this, 4));
@@ -131,22 +146,54 @@ public class GlockeActivity extends Activity {
 
     private View karte(Glocke.Eintrag e) {
         boolean termin = Glocke.TERMIN.equals(e.art);
-        boolean neu = !termin && (e.zeit > vorherGesehen || e.zeit == 0);
+        String status = Glocke.status(this, e);
+        boolean inArbeit = Glocke.GESEHEN.equals(status);
+        boolean neu = !termin && !inArbeit && (e.zeit > vorherGesehen || e.zeit == 0);
         LinearLayout k = new LinearLayout(this);
         k.setOrientation(LinearLayout.VERTICAL);
         int p = Ui.dp(this, 12);
         k.setPadding(p, p, p, p);
-        k.setBackground(Ui.rounded(Ui.WEISS, neu ? Ui.AKZENT : Ui.LINIE, Ui.dp(this, 10), Ui.dp(this, neu ? 2 : 1)));
+        k.setBackground(inArbeit ? Ui.rounded(BEARBEITUNG, BEARBEITUNG_RAND, Ui.dp(this, 10), Ui.dp(this, 2))
+                : Ui.rounded(Ui.WEISS, neu ? Ui.AKZENT : Ui.LINIE, Ui.dp(this, 10), Ui.dp(this, neu ? 2 : 1)));
         TextView t = Ui.text(this, e.titel, 16, Ui.DUNKEL, true);
         k.addView(t);
         if (!e.text.isEmpty()) k.addView(Ui.text(this, e.text, 14, Ui.GRAU, false));
         if (termin) k.addView(Ui.text(this, Glocke.terminZeit(e), 13, Ui.PRIMAER, true));
-        else if (e.zeit > 0) k.addView(Ui.text(this, (neu ? "● neu · " : "") + zeit(e.zeit), 12, neu ? Ui.AKZENT : Ui.GRAU, neu));
+        else if (e.zeit > 0) k.addView(Ui.text(this, (inArbeit ? "◐ in Bearbeitung · " : neu ? "● neu · " : "") + zeit(e.zeit), 12,
+                inArbeit ? 0xFFB26A00 : neu ? Ui.AKZENT : Ui.GRAU, neu || inArbeit));
+        if (Glocke.abhakbar(e)) {
+            LinearLayout knoepfe = new LinearLayout(this);
+            knoepfe.setPadding(0, Ui.dp(this, 8), 0, 0);
+            TextView g = knopf(inArbeit ? "↺  Doch nicht" : "👁  Gesehen", inArbeit ? Ui.GRAU : 0xFFB26A00);
+            g.setOnClickListener(v -> statusSetzen(e, inArbeit ? "" : Glocke.GESEHEN));
+            TextView f = knopf("✓  Erledigt", Ui.GRUEN);
+            f.setOnClickListener(v -> statusSetzen(e, Glocke.ERLEDIGT));
+            LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1);
+            l1.setMarginEnd(Ui.dp(this, 8));
+            knoepfe.addView(g, l1);
+            knoepfe.addView(f, new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1));
+            k.addView(knoepfe);
+        }
         k.setOnClickListener(v -> oeffnen(e));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = Ui.dp(this, 8);
         k.setLayoutParams(lp);
         return k;
+    }
+
+    private TextView knopf(String text, int farbe) {
+        TextView t = Ui.text(this, text, 14, farbe, true);
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(Ui.rounded(Ui.WEISS, farbe, Ui.dp(this, 20), Ui.dp(this, 2)));
+        return t;
+    }
+
+    void statusSetzen(Glocke.Eintrag e, String s) {
+        Glocke.setzeStatus(this, Glocke.schluessel(e), s);
+        if (Glocke.ERLEDIGT.equals(s)) Toast.makeText(this, "✓ Erledigt – zurückholen über ⋮", Toast.LENGTH_SHORT).show();
+        MaterialWidget.datenGeaendert(this);
+        Erinnerung.aktualisieren(this);
+        zeigen(zuletzt != null ? zuletzt : Glocke.gespeichert(this));
     }
 
     static String zeit(long t) {

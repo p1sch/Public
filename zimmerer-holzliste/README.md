@@ -131,6 +131,12 @@ Antippen öffnet Termin, Chat oder Mail in Teams/Outlook; **⟳** aktualisiert s
 Was abgerufen wird, steht unter ⚙️ Einstellungen → 🔔 Glocke und Widget. Voraussetzung: mit Microsoft angemeldet und die
 Rechte oben freigegeben.
 
+**👁 Gesehen / ✓ Erledigt:** Jede Meldung (in der 🔔 Glocke und im Widget) hat zwei Knöpfe. **👁 Gesehen** schaltet sie auf
+„in Bearbeitung“ (orange), **✓ Erledigt** hakt sie ab – sie verschwindet aus Glocke und Widget (zurückholen: Glocke → ⋮ →
+„Erledigte wieder anzeigen“). **🔁 Erinnerungston:** Solange eine Meldung weder gesehen noch erledigt ist, klingelt das
+Handy alle 15 oder 20 Minuten (Einstellung; Ton wählbar unter ⚙️ Einstellungen → 🔔 Glocke und Widget → 🎵 Ton).
+In der Benachrichtigung setzt „👁 Alle gesehen“ alles auf einmal auf in Bearbeitung. Termine klingeln nicht.
+
 ## 💬 Firmen-Chat (wie eine WhatsApp-Gruppe)
 
 Auf der Startseite **💬 Chat** antippen: ein gemeinsamer Chat für alle Mitarbeiter – eigene Nachrichten grün rechts,

@@ -33,6 +33,7 @@ public class WidgetService extends RemoteViewsService {
         List<Glocke.Eintrag> termine = new ArrayList<>(), erw = new ArrayList<>(), aend = new ArrayList<>();
         long jetzt = System.currentTimeMillis();
         for (Glocke.Eintrag e : s.eintraege) {
+            if (Glocke.ERLEDIGT.equals(Glocke.status(c, e))) continue; // abgehakt
             if (Glocke.TERMIN.equals(e.art) && (e.ende == 0 || e.ende > jetzt)) termine.add(e);
             else if (Glocke.ERWAEHNUNG.equals(e.art)) erw.add(e);
             else if (Glocke.AENDERUNG.equals(e.art)) aend.add(e);
@@ -90,6 +91,22 @@ public class WidgetService extends RemoteViewsService {
             fill.putExtra(WidgetOeffnenActivity.EXTRA_BAUSTELLE, e.baustelle);
             fill.putExtra(WidgetOeffnenActivity.EXTRA_ART, e.art);
             v.setOnClickFillInIntent(R.id.eintrag, fill);
+            // 👁 gesehen (= in Bearbeitung, orange) und ✓ erledigt (verschwindet)
+            boolean knoepfe = Glocke.abhakbar(e);
+            boolean inArbeit = knoepfe && Glocke.GESEHEN.equals(Glocke.status(c, e));
+            v.setViewVisibility(R.id.eintrag_gesehen, knoepfe ? android.view.View.VISIBLE : android.view.View.GONE);
+            v.setViewVisibility(R.id.eintrag_erledigt, knoepfe ? android.view.View.VISIBLE : android.view.View.GONE);
+            v.setInt(R.id.eintrag, "setBackgroundResource", inArbeit ? R.drawable.widget_eintrag_gesehen : R.drawable.widget_eintrag);
+            v.setTextViewText(R.id.eintrag_gesehen, inArbeit ? "↺" : "👁");
+            if (inArbeit) v.setTextViewText(R.id.eintrag_zeit, "◐ in Bearbeitung" + (zeit.isEmpty() ? "" : " · " + zeit));
+            if (inArbeit) v.setViewVisibility(R.id.eintrag_zeit, android.view.View.VISIBLE);
+            if (knoepfe) {
+                String k = Glocke.schluessel(e);
+                v.setOnClickFillInIntent(R.id.eintrag_gesehen, new Intent()
+                        .putExtra(WidgetOeffnenActivity.EXTRA_AKTION, inArbeit ? "" : Glocke.GESEHEN).putExtra(WidgetOeffnenActivity.EXTRA_SCHLUESSEL, k));
+                v.setOnClickFillInIntent(R.id.eintrag_erledigt, new Intent()
+                        .putExtra(WidgetOeffnenActivity.EXTRA_AKTION, Glocke.ERLEDIGT).putExtra(WidgetOeffnenActivity.EXTRA_SCHLUESSEL, k));
+            }
             return v;
         }
     }
