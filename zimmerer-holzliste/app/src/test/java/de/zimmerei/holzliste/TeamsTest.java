@@ -35,6 +35,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -199,6 +200,7 @@ public class TeamsTest {
         r.fotos.add(foto);
         r.eintrag = "Sparren gestellt";
         h.rapporte.add(r);
+        r.abschliessen(h);
         Storage.speichern(c, h);
         return h;
     }
@@ -363,6 +365,7 @@ public class TeamsTest {
         Holzliste h = baustelleMitRapport();
         assertEquals("01_Rapport_EFH Huber – Dachstuhl", h.rapporte.get(0).titel);
         Rapport r2 = Rapport.neu(Rapport.RAPPORT, ZeiterfassungTest.um(26, 11, 18, 0), h, new ArrayList<>(), "", 0);
+        r2.abschliessen(h);
         assertEquals(2, r2.lfdNr);
         assertEquals("02_Rapport_EFH Huber – Dachstuhl", r2.titel);
         // Team gewählt: der Name kommt aus dem Team, die Tätigkeit trägt man selbst ein
@@ -388,14 +391,20 @@ public class TeamsTest {
     public void nachtraeglicheBerichteBekommenUnternummern() throws Exception {
         Holzliste h = ScreenshotTest.beispiel();
         h.rapporte.clear();
-        for (int tag : new int[]{25, 26, 28}) h.rapporte.add(Rapport.neu(Rapport.RAPPORT, ZeiterfassungTest.um(tag, 11, 18, 0), h, new ArrayList<>(), "", 0));
+        for (int tag : new int[]{25, 26, 28}) {
+            Rapport x = Rapport.neu(Rapport.RAPPORT, ZeiterfassungTest.um(tag, 11, 18, 0), h, new ArrayList<>(), "", 0);
+            h.rapporte.add(x);
+            x.abschliessen(h);
+        }
         assertEquals("03_Rapport_EFH Huber – Dachstuhl", h.rapporte.get(2).titel);
         // Wochen später für den 27. nachgetragen → hängt hinter Nr. 2
         Rapport n1 = Rapport.neu(Rapport.RAPPORT, ZeiterfassungTest.um(27, 11, 18, 0), h, new ArrayList<>(), "", 0);
         h.rapporte.add(n1);
+        n1.abschliessen(h);
         assertEquals("02.1_Rapport_EFH Huber – Dachstuhl", n1.titel);
         Rapport n2 = Rapport.neu(Rapport.RAPPORT, ZeiterfassungTest.um(26, 11, 18, 0), h, new ArrayList<>(), "", 0);
         h.rapporte.add(n2);
+        n2.abschliessen(h);
         assertEquals("02.2", n2.nummerText());
         n2.taetigkeit = "Nacharbeit";
         n2.titel = Rapport.titelFuer(h, n2);
@@ -407,6 +416,47 @@ public class TeamsTest {
         Rapport zurueck = Rapport.fromJson(n1.toJson());
         assertEquals(2, zurueck.lfdNr);
         assertEquals(1, zurueck.unterNr);
+    }
+
+    @Test
+    public void entwuerfeBleibenTemporaerUndNummerErstBeimAbschliessen() throws Exception {
+        Holzliste h = ScreenshotTest.beispiel();
+        h.rapporte.clear();
+        long jetzt = ZeiterfassungTest.um(28, 11, 18, 0), tag = 24L * 3600 * 1000;
+        // Entwurf für heute angelegt, aber nie abgeschlossen
+        Rapport heute = Rapport.neu(Rapport.RAPPORT, jetzt, h, new ArrayList<>(), "", jetzt);
+        h.rapporte.add(heute);
+        assertTrue(heute.entwurf);
+        assertEquals(jetzt + 7 * tag, heute.loeschtAm());
+        // Nachgetragen für den 25. – es gibt noch keinen abgeschlossenen → Nr. 1 (nicht 00.1)
+        Rapport nach = Rapport.neu(Rapport.RAPPORT, ZeiterfassungTest.um(25, 11, 18, 0), h, new ArrayList<>(), "", jetzt);
+        h.rapporte.add(nach);
+        nach.abschliessen(h);
+        assertEquals("01", nach.nummerText());
+        assertFalse(nach.entwurf);
+        // der heutige Entwurf bekommt beim Abschließen die nächste freie Nummer
+        heute.abschliessen(h);
+        assertEquals("02", heute.nummerText());
+        assertEquals("02_Rapport_EFH Huber – Dachstuhl", heute.titel);
+        // vor allen anderen nachgetragen, Nr. 1 ist schon vergeben → 00.1 (sonst gäbe es zwei Nr. 1)
+        Rapport ganzFrueh = Rapport.neu(Rapport.RAPPORT, ZeiterfassungTest.um(20, 11, 18, 0), h, new ArrayList<>(), "", jetzt);
+        h.rapporte.add(ganzFrueh);
+        ganzFrueh.abschliessen(h);
+        assertEquals("00.1", ganzFrueh.nummerText());
+        // abgelaufene Entwürfe verschwinden, abgeschlossene bleiben
+        Rapport alt = Rapport.neu(Rapport.RAPPORT, jetzt, h, new ArrayList<>(), "", jetzt);
+        h.rapporte.add(alt);
+        assertTrue(Rapport.abgelaufeneEntwuerfe(h, jetzt + 6 * tag).isEmpty());
+        List<Rapport> weg = Rapport.abgelaufeneEntwuerfe(h, jetzt + 7 * tag + 1);
+        assertEquals(1, weg.size());
+        assertSame(alt, weg.get(0));
+        assertEquals(3, h.rapporte.size());
+        // Entwurf-Kennzeichen überlebt Speichern/Laden; alte Berichte (ohne Kennzeichen) gelten als abgeschlossen
+        Rapport e = Rapport.neu(Rapport.RAPPORT, jetzt, h, new ArrayList<>(), "", jetzt);
+        assertTrue(Rapport.fromJson(e.toJson()).entwurf);
+        assertEquals(jetzt, Rapport.fromJson(e.toJson()).angelegt);
+        org.json.JSONObject altJson = e.toJson(); altJson.remove("entwurf");
+        assertFalse(Rapport.fromJson(altJson).entwurf);
     }
 
     @Test
@@ -422,8 +472,8 @@ public class TeamsTest {
         RapportActivity act = Robolectric.buildActivity(RapportActivity.class, i).setup().get();
         android.widget.Button knopf = null;
         for (android.view.View v : alle(act.getWindow().getDecorView()))
-            if (v instanceof android.widget.Button && ((android.widget.Button) v).getText().toString().contains("Speichern & ins Team")) knopf = (android.widget.Button) v;
-        assertNotNull("Knopf „Speichern & ins Team“", knopf);
+            if (v instanceof android.widget.Button && ((android.widget.Button) v).getText().toString().contains("Abschließen & ins Team")) knopf = (android.widget.Button) v;
+        assertNotNull("Knopf „Abschließen & ins Team“", knopf);
         knopf.performClick();
         assertTrue(act.isFinishing());
         assertTrue(TeamSync.abgelegtAm(c, r.id) > 0);

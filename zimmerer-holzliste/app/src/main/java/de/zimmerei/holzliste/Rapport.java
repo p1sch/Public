@@ -38,6 +38,32 @@ public class Rapport {
     public int lfdNr;
     /** Unternummer bei nachträglich eingefügten Berichten: 2.1, 2.2 … (0 = normaler Bericht). */
     public int unterNr;
+    /** Entwurf = noch nicht abgeschlossen (bleibt temporär in der Liste, wird nach {@link #ENTWURF_TAGE} Tagen gelöscht). */
+    public boolean entwurf;
+    /** Wann angelegt (für die Löschfrist von Entwürfen). */
+    public long angelegt;
+    public static final int ENTWURF_TAGE = 7;
+
+    /** Löschzeitpunkt eines Entwurfs. */
+    public long loeschtAm() { return angelegt + ENTWURF_TAGE * 24L * 3600 * 1000; }
+
+    /**
+     * Abschließen (Knopf „Abschließen“, Unterschrift oder Senden): Entwurf wird fest. Die Nummer wird dabei
+     * endgültig vergeben – andere Entwürfe zählen nicht mit, damit keine Lücken entstehen.
+     */
+    public void abschliessen(Holzliste baustelle) {
+        if (!entwurf) return;
+        entwurf = false;
+        if (nummeriert()) { nummerVergeben(baustelle, this); titel = titelFuer(baustelle, this); }
+    }
+
+    /** Entwürfe, deren Frist abgelaufen ist, aus der Baustelle entfernen. Gibt sie zurück (Dateien löscht der Aufrufer). */
+    public static List<Rapport> abgelaufeneEntwuerfe(Holzliste baustelle, long jetzt) {
+        List<Rapport> weg = new ArrayList<>();
+        for (Rapport r : baustelle.rapporte) if (r.entwurf && r.angelegt > 0 && jetzt >= r.loeschtAm()) weg.add(r);
+        baustelle.rapporte.removeAll(weg);
+        return weg;
+    }
 
     /** Bericht mit Nummer im Titel (neues Format)? */
     public boolean nummeriert() { return lfdNr > 0 || unterNr > 0; }
@@ -237,24 +263,32 @@ public class Rapport {
         boolean spaeter = false;
         int davor = 0;
         if (baustelle != null) for (Rapport x : baustelle.rapporte) {
-            if (!r.art.equals(x.art) || x == r) continue;
+            if (!r.art.equals(x.art) || x == r || x.entwurf) continue; // Entwürfe zählen nicht
             if (Zeiten.tagesStart(x.tag) > r.tag) spaeter = true;
             else if (x.unterNr == 0) davor = Math.max(davor, x.lfdNr);
         }
-        if (!spaeter) { r.lfdNr = naechsteNr(baustelle, r.art); r.unterNr = 0; return; }
+        if (!spaeter) { r.lfdNr = naechsteNr(baustelle, r.art, r); r.unterNr = 0; return; }
+        if (davor == 0) { // nachgetragen vor allen anderen: Nr. 1, wenn die noch frei ist
+            boolean einsBelegt = false;
+            for (Rapport x : baustelle.rapporte)
+                if (r.art.equals(x.art) && x != r && !x.entwurf && x.lfdNr == 1 && x.unterNr == 0) einsBelegt = true;
+            if (!einsBelegt) { r.lfdNr = 1; r.unterNr = 0; return; }
+        }
         int unter = 0;
         for (Rapport x : baustelle.rapporte)
-            if (r.art.equals(x.art) && x != r && x.lfdNr == davor) unter = Math.max(unter, x.unterNr);
+            if (r.art.equals(x.art) && x != r && !x.entwurf && x.lfdNr == davor) unter = Math.max(unter, x.unterNr);
         r.lfdNr = davor;
         r.unterNr = unter + 1;
     }
 
     /** Nächste freie laufende Nummer für diese Art in der Baustelle (ältere Berichte ohne Nummer zählen mit). */
-    public static int naechsteNr(Holzliste baustelle, String art) {
+    public static int naechsteNr(Holzliste baustelle, String art) { return naechsteNr(baustelle, art, null); }
+
+    static int naechsteNr(Holzliste baustelle, String art, Rapport ohne) {
         if (baustelle == null) return 1;
         int max = 0, anzahl = 0;
         for (Rapport x : baustelle.rapporte) {
-            if (!art.equals(x.art) || x.unterNr > 0) continue; // nachträgliche zählen nicht mit
+            if (!art.equals(x.art) || x.unterNr > 0 || x.entwurf || x == ohne) continue; // nachträgliche und Entwürfe zählen nicht
             anzahl++;
             max = Math.max(max, x.lfdNr);
         }
@@ -274,6 +308,8 @@ public class Rapport {
         Rapport r = new Rapport();
         r.art = art;
         r.tag = Zeiten.tagesStart(tag);
+        r.entwurf = true;
+        r.angelegt = jetzt > 0 ? jetzt : System.currentTimeMillis();
         nummerVergeben(baustelle, r);
         r.titel = titelFuer(baustelle, r);
         r.nummer = neueNummer(jetzt);
@@ -365,6 +401,8 @@ public class Rapport {
         o.put("nummer", nummer);
         if (lfdNr > 0) o.put("lfdNr", lfdNr);
         if (unterNr > 0) o.put("unterNr", unterNr);
+        if (entwurf) o.put("entwurf", true);
+        if (angelegt > 0) o.put("angelegt", angelegt);
         if (!taetigkeit.isEmpty()) o.put("taetigkeit", taetigkeit);
         JSONArray z = new JSONArray();
         for (ZeitZeile x : zeiten) z.put(x.toJson());
@@ -407,6 +445,8 @@ public class Rapport {
         r.nummer = o.optString("nummer", "");
         r.lfdNr = o.optInt("lfdNr", 0);
         r.unterNr = o.optInt("unterNr", 0);
+        r.entwurf = o.optBoolean("entwurf", false);
+        r.angelegt = o.optLong("angelegt", 0);
         r.taetigkeit = o.optString("taetigkeit", "");
         JSONArray z = o.optJSONArray("zeiten");
         if (z != null) for (int i = 0; i < z.length(); i++) {

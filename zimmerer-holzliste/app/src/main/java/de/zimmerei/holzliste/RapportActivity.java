@@ -179,6 +179,13 @@ public class RapportActivity extends Activity {
         anderer.setOnClickListener(v -> datumWaehlen(ZeitActivity.jetzt(), this::neuerRapport));
         inhalt.addView(anderer, hoch(48, 16));
 
+        List<Rapport> abgelaufen = Rapport.abgelaufeneEntwuerfe(baustelle, System.currentTimeMillis());
+        if (!abgelaufen.isEmpty()) {
+            for (Rapport r : abgelaufen) RapportDateien.loeschen(this, r);
+            speichern(false);
+            Toast.makeText(this, abgelaufen.size() == 1 ? "1 alter Entwurf gelöscht" : abgelaufen.size() + " alte Entwürfe gelöscht",
+                    Toast.LENGTH_SHORT).show();
+        }
         List<Rapport> l = new ArrayList<>();
         for (Rapport r : baustelle.rapporte) if (art.equals(r.art)) l.add(r);
         Collections.sort(l, (a, b) -> Long.compare(b.tag, a.tag));
@@ -220,12 +227,30 @@ public class RapportActivity extends Activity {
                         : "\n○ noch nicht unterschrieben");
                 if (r.unterschrieben()) farbe = Ui.GRUEN;
             }
-            View k = karte(Rapport.symbol(r.art) + "  " + new SimpleDateFormat("EE, dd.MM.yyyy", DE).format(new Date(r.tag)) + "  ·  " + r.titel,
+            if (r.entwurf) { // temporär: nicht abgeschlossen, löscht sich nach ein paar Tagen
+                s.append("\n✎ Entwurf – nicht abgeschlossen · ").append(entwurfFrist(r));
+                farbe = Ui.AKZENT;
+            }
+            View k = karte((r.entwurf ? "✎ " : Rapport.symbol(r.art) + "  ") + new SimpleDateFormat("EE, dd.MM.yyyy", DE).format(new Date(r.tag)) + "  ·  " + r.titel,
                     s.toString(), farbe);
             k.setOnClickListener(v -> oeffnen(r));
             k.setOnLongClickListener(v -> { loeschenFragen(r); return true; });
             inhalt.addView(k, zeile(8));
         }
+    }
+
+    /** „⏳ wird in 5 Tagen gelöscht“ / „⏳ wird morgen gelöscht“ / „⏳ wird heute gelöscht“. */
+    static String entwurfFrist(Rapport r) {
+        long rest = r.loeschtAm() - System.currentTimeMillis();
+        long tage = (long) Math.ceil(rest / (24.0 * 3600 * 1000));
+        if (tage <= 0) return "⏳ wird gleich gelöscht";
+        if (tage == 1) return "⏳ wird in " + Math.max(1, rest / (3600 * 1000)) + " Std. gelöscht";
+        return "⏳ wird in " + tage + " Tagen gelöscht";
+    }
+
+    /** Entwurf fest machen (Nummer endgültig) – bei Abschließen, Unterschrift und Senden. */
+    private void abschliessen() {
+        rapport.abschliessen(baustelle);
     }
 
     private void neuerRapport(long tag) {
@@ -287,6 +312,12 @@ public class RapportActivity extends Activity {
             speichern(true);
         }));
         kopf.addView(datum, zeile(0));
+        if (r.entwurf) {
+            TextView ent = Ui.text(this, "✎ Entwurf – wird automatisch gespeichert, aber erst mit „✅ Abschließen“ fest. "
+                    + entwurfFrist(r).replace("⏳ wird", "Sonst wird er") + ".", 13, Ui.AKZENT, true);
+            ent.setPadding(0, Ui.dp(this, 8), 0, 0);
+            kopf.addView(ent);
+        }
         if (r.nummeriert()) {
             // Titel = Nummer_Art_Baustelle (aus dem Team)_Tätigkeit – nur die Tätigkeit trägt man selbst ein
             r.titel = Rapport.titelFuer(baustelle, r);
@@ -360,7 +391,7 @@ public class RapportActivity extends Activity {
             inhalt.addView(unter, hoch(56, 8));
         }
         boolean insTeam = TeamSync.verknuepft(baustelle) && Einstellungen.teamsBerichteAutomatisch(this);
-        Button sichern = knopf(insTeam ? "💾  Speichern & ins Team" : "💾  Speichern", Ui.GRUEN, Ui.WEISS, false);
+        Button sichern = knopf(insTeam ? "✅  Abschließen & ins Team" : "✅  Abschließen", Ui.GRUEN, Ui.WEISS, false);
         sichern.setOnClickListener(v -> speichernUndAblegen());
         inhalt.addView(sichern, hoch(56, 8));
         Button senden = knopf("📤  PDF senden", Ui.PRIMAER, Ui.WEISS, false);
@@ -931,6 +962,7 @@ public class RapportActivity extends Activity {
                         rapport.unterschriebenAm = System.currentTimeMillis();
                         RapportDateien.merkeName(this, "unterzeichner", rapport.unterzeichner);
                     }
+                    if (!rapport.istAbnahme() || (rapport.unterschrieben() && rapport.unterschrieben2())) abschliessen();
                     speichern(true);
                     d.dismiss();
                     if (rapport.istAbnahme() && !(rapport.unterschrieben() && rapport.unterschrieben2())) {
@@ -957,13 +989,14 @@ public class RapportActivity extends Activity {
 
     /** 💾 Speichern – bei einer Team-Baustelle (Einstellung an) gleich ins Team, auch ohne Unterschrift. */
     void speichernUndAblegen() {
+        abschliessen();
         speichern(false);
         if (TeamSync.verknuepft(baustelle) && Einstellungen.teamsBerichteAutomatisch(this)) {
             TeamSync.ablegen(this, baustelle, rapport);
-            Toast.makeText(this, "✓ Gespeichert – geht ins Team „" + baustelle.teamName + "“"
+            Toast.makeText(this, "✓ Abgeschlossen – geht ins Team „" + baustelle.teamName + "“"
                     + (rapport.unterschrieben() || rapport.istDoku() ? "" : " (noch ohne Unterschrift)"), Toast.LENGTH_LONG).show();
         } else {
-            Toast.makeText(this, "✓ Gespeichert", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "✓ Abgeschlossen", Toast.LENGTH_SHORT).show();
         }
         finish();
     }
@@ -979,6 +1012,8 @@ public class RapportActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("📤 " + name(rapport.art) + " senden")
                 .setMessage(stand)
                 .setPositiveButton("👥 Ins Team „" + baustelle.teamName + "“", (d, w) -> {
+                    abschliessen();
+                    speichern(false);
                     TeamSync.ablegen(this, baustelle, rapport);
                     Toast.makeText(this, "Geht ins Team: PDF in die Dateien unter „" + TeamSync.ordner(rapport)
                             + "“ und ein Beitrag im Kanal. Ohne Netz wartet es im Postausgang.", Toast.LENGTH_LONG).show();
@@ -988,6 +1023,8 @@ public class RapportActivity extends Activity {
     }
 
     private void andereApp() {
+        abschliessen();
+        speichern(false);
         try {
             File dir = new File(getCacheDir(), "export");
             if (!dir.exists()) dir.mkdirs();

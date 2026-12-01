@@ -54,7 +54,13 @@ Auf der Baustellen-Seite → **📋 Rapport** → „＋ Rapport für heute“. 
 gewählte Team, die **Tätigkeit** trägt man selbst ein. Die Nummer läuft je Baustelle fortlaufend (Bautagebuch und Abnahme
 zählen getrennt); die PDF heißt genauso. **Nachträglich** (Tage oder Wochen später) über „📅 Nachträglich: Rapport für
 anderen Tag …“: gibt es schon Berichte für spätere Tage, bekommt der nachgetragene die Nummer des Berichts davor mit
-Unternummer – z. B. `02.1_Rapport_…`, `02.2_Rapport_…`; die normale Zählung läuft danach unverändert weiter:
+Unternummer – z. B. `02.1_Rapport_…`, `02.2_Rapport_…`; die normale Zählung läuft danach unverändert weiter (liegt er vor
+allen anderen, wird er Nr. 1, solange die frei ist).
+
+**✎ Entwurf und ✅ Abschließen:** Alles wird beim Tippen automatisch gespeichert – ein neuer Bericht bleibt aber zunächst ein
+**Entwurf** (orange in der Liste, mit „⏳ wird in x Tagen gelöscht“). Fest wird er mit **✅ Abschließen** (bei einer
+Team-Baustelle „✅ Abschließen & ins Team“), mit der Unterschrift oder beim Senden; erst dann bekommt er seine endgültige
+Nummer. Nicht abgeschlossene Entwürfe löschen sich nach 7 Tagen von selbst:
 
 - **⏱ Zeiten** werden aus der Zeiterfassung dieser Baustelle für den Tag übernommen. Kollegen per „＋ Mitarbeiter“
   ergänzen (Zeiten der letzten Zeile werden vorgeschlagen).
@@ -89,7 +95,7 @@ Eine vorhandene Baustelle verknüpft man über die Kachel **👥 Teams** auf der
 - **Gemeinsamer Stand:** Jede Änderung (Material, Werkzeug, Aufgaben, Rapporte …) wird im Hintergrund ins Team
   hochgeladen; beim Öffnen der Baustelle holt die App den neuesten Stand. Haben zwei gleichzeitig geändert, fragt
   die App, welcher Stand gilt – überschrieben wird nie ohne Nachfrage. Ohne Netz wird später nachgeholt.
-- **Berichte ins Team (automatisch):** Bei Rapport, Dokumentation und Abnahme genügt **💾 Speichern & ins Team** – auch
+- **Berichte ins Team (automatisch):** Bei Rapport, Dokumentation und Abnahme genügt **✅ Abschließen & ins Team** – auch
   ohne Unterschrift (der Beitrag zeigt dann „○ noch nicht unterschrieben“). Nach dem Unterschreiben geht der Bericht
   ebenfalls von selbst ins Team. Abschaltbar unter ⚙️ Einstellungen → „Berichte automatisch ins Team“; von Hand
   jederzeit über „📤 PDF senden“ → **👥 Ins Team**. Die PDF landet im
