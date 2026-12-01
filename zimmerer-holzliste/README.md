@@ -64,7 +64,8 @@ Nummer. Nicht abgeschlossene Entwürfe löschen sich nach 7 Tagen von selbst:
 
 - **⏱ Zeiten** werden aus der Zeiterfassung dieser Baustelle für den Tag übernommen. Kollegen per „＋ Mitarbeiter“
   ergänzen (Zeiten der letzten Zeile werden vorgeschlagen).
-- **📦 Material** direkt aus der Materialliste der Baustelle ankreuzen, Menge anpassen, wenn nur ein Teil verbaut wurde,
+- **📦 Material** direkt aus der Materialliste der Baustelle ankreuzen (ist noch keine da: „📋 Neue Liste“ – was man
+  hier einträgt, landet auch in der Materialliste der Baustelle und bleibt dort), Menge anpassen, wenn nur ein Teil verbaut wurde,
   oder frei eingeben.
 - **📝 Dokumentation**: Wetter antippen, Temperatur, ausgeführte Arbeiten und Behinderungen – auch per 🎤 Spracheingabe.
 - **📷 Fotos** mit der Kamera oder aus der Galerie (kommen ans Ende der PDF, je eine halbe Seite).

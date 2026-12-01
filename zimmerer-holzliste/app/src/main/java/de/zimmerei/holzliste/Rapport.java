@@ -365,6 +365,17 @@ public class Rapport {
     }
 
     /** Material-Zeile aus einer Position der Materialliste (Menge = Bestellmenge). */
+    /** Umgekehrt: Material aus dem Rapport als neue Position für die Materialliste der Baustelle. */
+    public static Position alsPosition(MatZeile m) {
+        Position p = new Position();
+        p.typ = Position.MATERIAL;
+        p.bezeichnung = m.bezeichnung;
+        p.holzart = m.details;
+        p.menge = m.menge;
+        p.einheit = m.einheit;
+        return p;
+    }
+
     public static MatZeile ausPosition(Position p) {
         MatZeile m = new MatZeile();
         m.bezeichnung = p.bezeichnung == null || p.bezeichnung.trim().isEmpty() ? p.holzart : p.bezeichnung.trim();

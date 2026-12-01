@@ -621,7 +621,9 @@ public class RapportActivity extends Activity {
             k.addView(listenZeile((a.isEmpty() ? "" : a + "   ") + m.bezeichnung, m.details, v -> materialBearbeiten(idx)));
         }
         LinearLayout r = new LinearLayout(this);
-        Button aus = knopf("📋  Aus Liste", Ui.WEISS, Ui.HOLZ, true);
+        boolean listeLeer = true;
+        for (Position p : baustelle.positionen) if (!p.isTitel()) listeLeer = false;
+        Button aus = knopf(listeLeer ? "📋  Neue Liste" : "📋  Aus Liste", Ui.WEISS, Ui.HOLZ, true);
         aus.setTextSize(15);
         aus.setOnClickListener(v -> materialAusListe());
         Button frei = knopf("＋  Frei", Ui.WEISS, Ui.HOLZ, true);
@@ -636,8 +638,10 @@ public class RapportActivity extends Activity {
     private void materialAusListe() {
         List<Position> pos = new ArrayList<>();
         for (Position p : baustelle.positionen) if (!p.isTitel()) pos.add(p);
-        if (pos.isEmpty()) {
-            Toast.makeText(this, "Die Materialliste dieser Baustelle ist noch leer – „＋ Frei“ eingeben", Toast.LENGTH_LONG).show();
+        if (pos.isEmpty()) { // noch keine Materialliste: hier anfangen – landet auch unter „Material“ der Baustelle
+            Toast.makeText(this, "Noch keine Materialliste – was du hier einträgst, kommt auch in die Materialliste der Baustelle",
+                    Toast.LENGTH_LONG).show();
+            materialBearbeiten(-1);
             return;
         }
         String[] namen = new String[pos.size()];
@@ -685,7 +689,14 @@ public class RapportActivity extends Activity {
         r.addView(l1, halb(true, -1));
         r.addView(l2, halb(false, -1));
         b.addView(r);
-        AlertDialog.Builder db = new AlertDialog.Builder(this).setTitle(neu ? "Material hinzufügen" : "Material ändern")
+        // Neu: auf Wunsch auch in die Materialliste der Baustelle (ist sie noch leer, immer – so entsteht sie)
+        boolean listeLeer = true;
+        for (Position p : baustelle.positionen) if (!p.isTitel()) listeLeer = false;
+        android.widget.CheckBox inListe = new android.widget.CheckBox(this);
+        inListe.setText(listeLeer ? "Neue Materialliste der Baustelle damit anlegen" : "Auch in die Materialliste der Baustelle");
+        inListe.setChecked(listeLeer);
+        if (neu) b.addView(inListe);
+        AlertDialog.Builder db = new AlertDialog.Builder(this).setTitle(neu ? (listeLeer ? "Material – neue Liste" : "Material hinzufügen") : "Material ändern")
                 .setView(scroll(b))
                 .setPositiveButton("Übernehmen", (d, w) -> {
                     m.bezeichnung = bez.getText().toString().trim();
@@ -694,6 +705,10 @@ public class RapportActivity extends Activity {
                     m.einheit = Einheit.norm(einh.getText().toString());
                     if (m.bezeichnung.isEmpty() && m.menge == null) return;
                     if (neu) rapport.material.add(m);
+                    if (neu && inListe.isChecked()) {
+                        baustelle.positionen.add(Rapport.alsPosition(m)); // bleibt in der Materialliste, auch nach dem Abschließen
+                        Toast.makeText(this, "✓ Auch in der Materialliste der Baustelle", Toast.LENGTH_SHORT).show();
+                    }
                     geaendert();
                     speichern(true);
                 })

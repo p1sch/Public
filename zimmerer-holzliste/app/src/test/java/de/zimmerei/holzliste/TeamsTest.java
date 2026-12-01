@@ -460,6 +460,41 @@ public class TeamsTest {
     }
 
     @Test
+    public void materialAusDemRapportLegtMateriallisteAn() throws Exception {
+        Holzliste h = new Holzliste();
+        h.projekt = "Garage Schmidt";
+        Storage.speichern(c, h);
+        Rapport r = Rapport.neu(Rapport.RAPPORT, ZeiterfassungTest.um(25, 11, 18, 0), h, new ArrayList<>(), "", 0);
+        h.rapporte.add(r);
+        Storage.speichern(c, h);
+        // Knopf heißt „Neue Liste“, solange die Materialliste leer ist
+        android.content.Intent i = new android.content.Intent(c, RapportActivity.class);
+        i.putExtra(RapportActivity.EXTRA_BAUSTELLE, h.id);
+        i.putExtra(RapportActivity.EXTRA_RAPPORT, r.id);
+        RapportActivity act = Robolectric.buildActivity(RapportActivity.class, i).setup().get();
+        boolean neueListe = false;
+        for (android.view.View v : alle(act.getWindow().getDecorView()))
+            if (v instanceof android.widget.Button && ((android.widget.Button) v).getText().toString().contains("Neue Liste")) neueListe = true;
+        assertTrue(neueListe);
+        // Material aus dem Rapport → Position in der Materialliste, bleibt nach dem Abschließen
+        Rapport.MatZeile m = new Rapport.MatZeile();
+        m.bezeichnung = "OSB/3"; m.details = "22 mm"; m.menge = 12.0; m.einheit = "Platten";
+        Position p = Rapport.alsPosition(m);
+        assertTrue(p.isMaterial());
+        h.positionen.add(p);
+        r.material.add(m);
+        r.abschliessen(h);
+        Storage.speichern(c, h);
+        Holzliste z = Storage.laden(c, h.id);
+        assertEquals(1, z.positionen.size());
+        assertEquals("OSB/3", z.positionen.get(0).bezeichnung);
+        assertEquals("22 mm", z.positionen.get(0).holzart);
+        Rapport.MatZeile zurueck = Rapport.ausPosition(z.positionen.get(0));
+        assertEquals("OSB/3", zurueck.bezeichnung);
+        assertEquals(12.0, zurueck.menge, 0.001);
+    }
+
+    @Test
     public void speichernSchicktUnterschriebenOderNichtInsTeam() throws Exception {
         Holzliste a = baustelleMitRapport();
         TeamSync.verknuepfen(c, a, m365.teams.get(0));
