@@ -36,6 +36,8 @@ public class Rapport {
     public String nummer = "";
     /** Laufende Nummer je Baustelle und Art (Rapport Nr. 1, 2, 3 …), 0 = alter Bericht ohne Nummer. */
     public int lfdNr;
+    /** Tätigkeit für den Titel (selbst eingetragen), z. B. „Dachstuhl richten“. */
+    public String taetigkeit = "";
     public final List<ZeitZeile> zeiten = new ArrayList<>();
     public final List<MatZeile> material = new ArrayList<>();
     /** Wetter (z. B. „☀️ sonnig“) und Temperatur in °C als Text. */
@@ -204,6 +206,18 @@ public class Rapport {
                 + "_" + (1000 + (int) (Math.abs(UUID.randomUUID().getLeastSignificantBits()) % 9000));
     }
 
+    /** Titel im Format „01_Rapport_Baustelle aus dem Team_Tätigkeit“ (Team-Name, sonst Baustellenname). */
+    public static String titelFuer(Holzliste baustelle, Rapport r) {
+        String bau = baustelle == null ? "" : TeamSync.verknuepft(baustelle) && !baustelle.teamName.trim().isEmpty()
+                ? baustelle.teamName.trim() : baustelle.titel();
+        StringBuilder s = new StringBuilder(String.format(Locale.GERMANY, "%02d", Math.max(1, r.lfdNr)))
+                .append('_').append(standardTitel(r.art));
+        if (!bau.isEmpty()) s.append('_').append(bau);
+        String t = r.taetigkeit == null ? "" : r.taetigkeit.trim();
+        if (!t.isEmpty()) s.append('_').append(t);
+        return s.toString();
+    }
+
     /** Nächste freie laufende Nummer für diese Art in der Baustelle (ältere Berichte ohne Nummer zählen mit). */
     public static int naechsteNr(Holzliste baustelle, String art) {
         if (baustelle == null) return 1;
@@ -229,7 +243,7 @@ public class Rapport {
         Rapport r = new Rapport();
         r.art = art;
         r.lfdNr = naechsteNr(baustelle, art);
-        r.titel = standardTitel(art) + " Nr. " + r.lfdNr;
+        r.titel = titelFuer(baustelle, r);
         r.tag = Zeiten.tagesStart(tag);
         r.nummer = neueNummer(jetzt);
         if (RAPPORT.equals(art)) {
@@ -319,6 +333,7 @@ public class Rapport {
         o.put("titel", titel);
         o.put("nummer", nummer);
         if (lfdNr > 0) o.put("lfdNr", lfdNr);
+        if (!taetigkeit.isEmpty()) o.put("taetigkeit", taetigkeit);
         JSONArray z = new JSONArray();
         for (ZeitZeile x : zeiten) z.put(x.toJson());
         o.put("zeiten", z);
@@ -359,6 +374,7 @@ public class Rapport {
         r.titel = o.optString("titel", "Rapport");
         r.nummer = o.optString("nummer", "");
         r.lfdNr = o.optInt("lfdNr", 0);
+        r.taetigkeit = o.optString("taetigkeit", "");
         JSONArray z = o.optJSONArray("zeiten");
         if (z != null) for (int i = 0; i < z.length(); i++) {
             JSONObject x = z.optJSONObject(i);

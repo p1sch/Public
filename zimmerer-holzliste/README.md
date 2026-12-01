@@ -49,8 +49,10 @@ Zeilen aus der Zwischenablage einfügen (z. B. aus Excel kopiert, Tab- oder Semi
 
 ## 📋 Rapport (Tagesbericht mit Unterschrift)
 
-Auf der Baustellen-Seite → **📋 Rapport** → „＋ Rapport für heute“. Jeder Bericht bekommt eine **fortlaufende Nummer**
-im Titel („Rapport Nr. 1“, „Nr. 2“ …; Bautagebuch und Abnahme zählen je Baustelle getrennt):
+Auf der Baustellen-Seite → **📋 Rapport** → „＋ Rapport für heute“. Der Titel wird automatisch gebildet als
+**Nummer_Art_Baustelle_Tätigkeit**, z. B. `01_Rapport_EFH Huber – Dachstuhl_Dachstuhl richten` – die Baustelle heißt wie das
+gewählte Team, die **Tätigkeit** trägt man selbst ein. Die Nummer läuft je Baustelle fortlaufend (Bautagebuch und Abnahme
+zählen getrennt); die PDF heißt genauso:
 
 - **⏱ Zeiten** werden aus der Zeiterfassung dieser Baustelle für den Tag übernommen. Kollegen per „＋ Mitarbeiter“
   ergänzen (Zeiten der letzten Zeile werden vorgeschlagen).

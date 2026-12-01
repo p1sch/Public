@@ -11,6 +11,7 @@ import android.graphics.pdf.PdfDocument;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextPaint;
+import android.text.TextUtils;
 
 import java.io.File;
 import java.io.IOException;
@@ -94,6 +95,11 @@ public final class RapportPdf {
 
     /** Dateiname wie „Rapport_2026-11-25_Seehaus.pdf“. */
     public static String dateiname(Holzliste b, Rapport r) {
+        if (r.lfdNr > 0 && !r.titel.trim().isEmpty()) { // neues Format: wie der Titel, z. B. 01_Rapport_EFH_Huber_Dachstuhl_Richten.pdf
+            String s = r.titel.trim().replaceAll("[^A-Za-z0-9ÄÖÜäöüß_\\-]+", "_").replaceAll("_+", "_").replaceAll("^_|_$", "");
+            if (s.length() > 90) s = s.substring(0, 90);
+            return s + ".pdf";
+        }
         String art = r.istAbnahme() ? "Abnahme" : r.istDoku() ? "Bautagebuch" : "Rapport";
         String s = art + "_" + new SimpleDateFormat("yyyy-MM-dd", DE).format(new Date(r.tag)) + "_" + b.titel();
         s = s.replaceAll("[^A-Za-z0-9ÄÖÜäöüß_\\-]+", "_").replaceAll("_+", "_");
@@ -210,8 +216,13 @@ public final class RapportPdf {
             zeichne(s.cv, fl, BREITE - RAND - 220, yr);
             yr += fl.getHeight();
         }
+        // Titel links neben dem Briefkopf: lange Titel kleiner, notfalls gekürzt
+        String tt = r.titel.isEmpty() ? "Rapport" : r.titel;
+        float platz = BREITE - 2 * RAND - (firma.length() > 0 ? 235 : 0);
         TextPaint titel = paint(20, false, Color.BLACK);
-        s.cv.drawText(r.titel.isEmpty() ? "Rapport" : r.titel, RAND, RAND + 40, titel);
+        for (float g = 20; g > 11 && titel.measureText(tt) > platz; g -= 0.5f) titel = paint(g, false, Color.BLACK);
+        tt = TextUtils.ellipsize(tt, titel, platz, TextUtils.TruncateAt.END).toString();
+        s.cv.drawText(tt, RAND, RAND + 40, titel);
         s.cv.drawText(new SimpleDateFormat("EEEE, d. MMMM yyyy", DE).format(new Date(r.tag)), RAND, RAND + 58, paint(10, false, Color.BLACK));
         float yl = RAND + 90;
 

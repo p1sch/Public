@@ -287,10 +287,23 @@ public class RapportActivity extends Activity {
             speichern(true);
         }));
         kopf.addView(datum, zeile(0));
-        kopf.addView(beschriftung("Titel"));
-        EditText titel = eingabe(r.titel, Rapport.standardTitel(r.art), false);
-        beiText(titel, s -> r.titel = s);
-        kopf.addView(titel);
+        if (r.lfdNr > 0) {
+            // Titel = Nummer_Art_Baustelle (aus dem Team)_Tätigkeit – nur die Tätigkeit trägt man selbst ein
+            r.titel = Rapport.titelFuer(baustelle, r);
+            kopf.addView(beschriftung("Tätigkeit"));
+            EditText taet = eingabe(r.taetigkeit, r.istAbnahme() ? "z. B. Dachstuhl" : "z. B. Dachstuhl richten", false);
+            taet.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            TextView titelZeile = Ui.text(this, "Titel: " + r.titel, 13, Ui.GRAU, false);
+            beiText(taet, s -> { r.taetigkeit = s.trim(); r.titel = Rapport.titelFuer(baustelle, r); titelZeile.setText("Titel: " + r.titel); });
+            kopf.addView(taet);
+            titelZeile.setPadding(0, Ui.dp(this, 4), 0, 0);
+            kopf.addView(titelZeile);
+        } else {
+            kopf.addView(beschriftung("Titel"));
+            EditText titel = eingabe(r.titel, Rapport.standardTitel(r.art), false);
+            beiText(titel, s -> r.titel = s);
+            kopf.addView(titel);
+        }
         inhalt.addView(kopf, zeile(10));
 
         if (r.unterschrieben() || r.unterschrieben2()) {

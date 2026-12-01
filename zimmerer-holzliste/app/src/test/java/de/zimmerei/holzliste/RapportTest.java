@@ -156,7 +156,14 @@ public class RapportTest {
         }
         assertEquals(2, RapportPdf.bilder(c, h, lang, 1f).size());
 
-        assertEquals("Rapport_2026-11-25_EFH_Huber_Dachstuhl.pdf", RapportPdf.dateiname(h, r));
+        assertEquals("01_Rapport_EFH_Huber_Dachstuhl.pdf", RapportPdf.dateiname(h, r));
+        r.taetigkeit = "Dachstuhl richten";
+        r.titel = Rapport.titelFuer(h, r);
+        assertEquals("01_Rapport_EFH Huber – Dachstuhl_Dachstuhl richten", r.titel);
+        assertEquals("01_Rapport_EFH_Huber_Dachstuhl_Dachstuhl_richten.pdf", RapportPdf.dateiname(h, r));
+        assertEquals("Dachstuhl richten", Rapport.fromJson(r.toJson()).taetigkeit);
+        Rapport ohneNr = Rapport.fromJson(r.toJson()); ohneNr.lfdNr = 0; ohneNr.titel = "Rapport";
+        assertEquals("altes Format bleibt", "Rapport_2026-11-25_EFH_Huber_Dachstuhl.pdf", RapportPdf.dateiname(h, ohneNr));
         // Bildschirme
         Intent i = new Intent(c, BaustelleActivity.class);
         i.putExtra(BaustelleActivity.EXTRA_ID, h.id);
@@ -211,7 +218,7 @@ public class RapportTest {
 
         // Dokumentation: Anwesende kommen aus den gestempelten Zeiten, keine Stundentabelle
         Rapport d = Rapport.neu(Rapport.DOKU, tag, h, Zeiten.alle(c), "Vorlage nur für Rapporte", tag);
-        assertEquals("Bautagebuch Nr. 1", d.titel);
+        assertEquals("01_Bautagebuch_EFH Huber – Dachstuhl", d.titel);
         assertEquals("Max Muster", d.anwesend);
         assertTrue(d.zeiten.isEmpty());
         assertEquals("", d.bemerkung);
@@ -225,7 +232,7 @@ public class RapportTest {
 
         // Abnahme mit Mängeln: zwei Unterschriften, Mängel werden zu dringenden Aufgaben
         Rapport a = Rapport.neu(Rapport.ABNAHME, tag, h, Zeiten.alle(c), "", tag);
-        assertEquals("Abnahmeprotokoll Nr. 1", a.titel);
+        assertEquals("01_Abnahmeprotokoll_EFH Huber – Dachstuhl", a.titel);
         assertEquals(Zeiten.tagesStart(tag), a.leistungBis);
         a.abnahmeArt = Rapport.TEILABNAHME;
         a.ergebnis = Rapport.MIT_MAENGELN;
@@ -286,8 +293,8 @@ public class RapportTest {
         assertEquals(1, sa.size());
         for (int i = 0; i < sd.size(); i++) speichernPng(sd.get(i), "doku_seite" + (i + 1));
         for (int i = 0; i < sa.size(); i++) speichernPng(sa.get(i), "abnahme_seite" + (i + 1));
-        assertEquals("Abnahme_2026-11-25_EFH_Huber_Dachstuhl.pdf", RapportPdf.dateiname(h, a));
-        assertEquals("Bautagebuch_2026-11-25_EFH_Huber_Dachstuhl.pdf", RapportPdf.dateiname(h, d));
+        assertEquals("01_Abnahmeprotokoll_EFH_Huber_Dachstuhl.pdf", RapportPdf.dateiname(h, a));
+        assertEquals("01_Bautagebuch_EFH_Huber_Dachstuhl.pdf", RapportPdf.dateiname(h, d));
 
         // Bildschirme
         Intent ib = new Intent(c, BaustelleActivity.class);
