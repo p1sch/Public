@@ -294,7 +294,7 @@ function snapAt(sx, sy, excl) {
     let nb = null; for (const n of near) if (n.r.d < tol * 0.6 && (!nb || n.r.d < nb.r.d)) nb = n;
     if (nb) return { p: nb.r.q, kind: 'near', seg: nb.s };
   }
-  if (S.grid) return { p: { x: Math.round(raw.x / gridStep) * gridStep, y: Math.round(raw.y / gridStep) * gridStep }, kind: 'grid' };
+  if (S.grid && tool !== 'calib') return { p: { x: Math.round(raw.x / gridStep) * gridStep, y: Math.round(raw.y / gridStep) * gridStep }, kind: 'grid' };
   return { p: raw, kind: null };
 }
 function draftBase() {
@@ -344,6 +344,10 @@ function render(g, v, w, h, o) {
   g.save();
   g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
   if (!o.exp && S.grid) drawGrid(g, v, w, h);
+  if (!o.exp && doc.bg && doc.bg.vis !== false && bgImg) { // Skizze/Foto als Vorlage (nicht im Export)
+    const tl = W2S({ x: doc.bg.x, y: doc.bg.y }, v), k = doc.bg.s * v.s;
+    g.globalAlpha = 0.45; g.drawImage(bgImg, tl.x, tl.y, bgImg.naturalWidth * k, bgImg.naturalHeight * k); g.globalAlpha = 1;
+  }
   if (!o.exp) drawOrigin(g, v);
   for (const e of doc.entities) if (e.t === 'poly' && e.closed) fillPoly(g, e, v);
   for (const e of doc.entities) drawEnt(g, e, v, K, !o.exp && sel.has(e.id));
@@ -566,6 +570,7 @@ function drawDraft(g, v) {
       else if (draft.pts.length === 2 && cur.valid) ghost({ t: 'dim', a: draft.pts[0], b: draft.pts[1], off: dimOffset(draft.pts[0], draft.pts[1], c) });
       break;
     case 'text': { const p = P(draft.p); g.setLineDash([]); g.strokeRect(p.x - 4, p.y - 4, 8, 8); break; }
+    case 'calib': if (cur.valid) { g.strokeStyle = SNAPCOL; g.lineWidth = 2; line(draft.pts[0], c); tip(g, cur.sx, cur.sy, 'Ende der bekannten Strecke', stageW, stageH); } break;
   }
   g.setLineDash([]);
 }
@@ -785,6 +790,22 @@ function commitPoint(p) {
       draft = { t: 'text', p }; refreshPanel();
       setTimeout(() => { const i = $('#panel [data-p="txt"]'); if (i) i.focus(); }, 30);
       break;
+    case 'calib':
+      if (!draft) { draft = { t: 'calib', pts: [p] }; refreshPanel(); break; }
+      { const a = draft.pts[0]; draft = null; refreshPanel();
+        if (dist(a, p) < 1e-6 || !doc.bg) break;
+        ask('Hintergrund maßstäblich machen', [{ k: 'len', label: `Wie lang ist diese Strecke in Wirklichkeit? (${S.unit}, z. B. ein Maß, das auf der Skizze steht)`, value: '' }]).then(r => {
+          if (!r) return;
+          const L = parseLen(r.len);
+          if (!(L > 0)) { toast('Ungültige Länge'); return; }
+          const k = L / dist(a, p), bg = doc.bg, sa = W2S(a);
+          bg.x = a.x + k * (bg.x - a.x); bg.y = a.y + k * (bg.y - a.y); bg.s *= k;
+          view.s = clamp(view.s / k, 0.0005, 40); view.ox = sa.x - a.x * view.s; view.oy = sa.y + a.y * view.s;
+          saveDoc(); setTool('line');
+          toast('Hintergrund ist jetzt maßstäblich – einfach nachzeichnen');
+        });
+      }
+      break;
     case 'beam':
       change(() => addEnt(Object.assign(beamRect(p), { layer: S.layer === 'mass' ? 'holz' : S.layer })));
       break;
@@ -878,6 +899,10 @@ function refreshPanel(soft) {
       else h += field('txt', 'Text', '', 'wide', 'text', 'text') + field('th', `Größe (${U()})`, fmtLen(S.textH || defaultTextH())) + btn('textOk', 'OK', 'go') + btn('end', 'Abbrechen');
       break;
     case 'select': h += selectPanel(); break;
+    case 'calib':
+      h += `<div class="hint"><b>Maßstab:</b> ${draft ? 'jetzt das <b>Ende</b> der Strecke antippen.' : 'auf dem Foto den <b>Anfang</b> einer Strecke antippen, deren Länge du kennst (z. B. ein eingetragenes Maß).'} Zoomen hilft beim genauen Treffen.</div>`;
+      h += btn('calibEnd', 'Abbrechen');
+      break;
   }
   pn.innerHTML = h;
   if (focused) { const i = $(`[data-p="${focused}"]`, pn); if (i) i.focus(); }
@@ -998,6 +1023,7 @@ function doAct(a, el) {
       if (pv('len').trim()) doAct('step'); else $('#panel [data-p="len"]').focus(); break; }
     case 'step': if (numericStep(pv('len'), pv('ang'))) { const i = $('#panel [data-p="len"]'); if (i) { i.value = ''; i.focus(); } } break;
     case 'end': draft = null; refreshPanel(); updUndoBtns(); redraw(); break;
+    case 'calibEnd': setTool('line'); break;
     case 'closePoly': finishPoly(true); break;
     case 'endPoly': finishPoly(false); break;
     case 'rectNum': {
@@ -1082,6 +1108,7 @@ function updChips() {
 $('#chips').addEventListener('click', e => {
   const b = e.target.closest('[data-chip]'); if (!b) return;
   const k = b.dataset.chip;
+  if (k === 'bg') { if (doc && doc.bg) { doc.bg.vis = doc.bg.vis === false; saveDoc(); updBgUi(); redraw(); } return; }
   if (k === 'ortho') S.ortho = { 0: 90, 90: 45, 45: 15, 15: 0 }[S.ortho] ?? 90;
   else if (k === 'unit') S.unit = { mm: 'cm', cm: 'm', m: 'mm' }[S.unit];
   else S[k] = !S[k];
@@ -1159,6 +1186,34 @@ $('#fileImport').addEventListener('change', async e => {
   } catch (x) { toast('Datei konnte nicht gelesen werden'); }
 });
 
+// Hintergrundbild (Skizze/Foto zum Nachzeichnen)
+let bgImg = null;
+function loadBg() {
+  bgImg = null;
+  if (doc && doc.bg && doc.bg.src) { const im = new Image(); im.onload = () => { if (doc && doc.bg && doc.bg.src === im.src) { bgImg = im; redraw(); } }; im.src = doc.bg.src; }
+  updBgUi();
+}
+function updBgUi() {
+  const has = !!(doc && doc.bg), c = $('#chips [data-chip=bg]');
+  c.hidden = !has; c.classList.toggle('on', has && doc.bg.vis !== false);
+  $$('#menu [data-needbg]').forEach(b => { b.hidden = !has; });
+}
+$('#bgFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f || !doc) return;
+  try {
+    const bmp = await createImageBitmap(f);
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const src = c.toDataURL('image/jpeg', 0.7);
+    const sc = (stageW * 0.9 / view.s) / c.width, hs = c.height * sc * view.s;
+    const tl = S2W(stageW * 0.05, Math.max(50, (stageH - hs) / 2));
+    doc.bg = { src, x: tl.x, y: tl.y, s: sc, vis: true };
+    saveDoc(); loadBg(); setTool('calib');
+    toast('Skizze eingefügt – jetzt Maßstab festlegen');
+  } catch (x) { toast('Bild konnte nicht gelesen werden'); }
+});
+
 function openDoc(id, fresh) {
   const d = fresh ? doc : LS.get('holzcad.doc.' + id, null);
   if (!d) { toast('Zeichnung nicht gefunden'); return; }
@@ -1170,7 +1225,7 @@ function openDoc(id, fresh) {
   if (!fresh && doc.view && doc.view.s && doc.view.w) { view = { s: doc.view.s, ox: doc.view.ox + (stageW - doc.view.w) / 2, oy: doc.view.oy + (stageH - doc.view.h) / 2 }; }
   else if (doc.entities.length) zoomFit(); else defaultView();
   setTool(doc.entities.length ? 'select' : 'line');
-  updChips(); updUndoBtns(); redraw();
+  loadBg(); updChips(); updUndoBtns(); redraw();
   try { history.replaceState(null, '', '#' + doc.id); } catch (e) { /* egal */ }
 }
 function closeDoc() {
@@ -1188,7 +1243,7 @@ $('#titleBox').addEventListener('click', () => menuAction('rename'));
 
 // ---------- Menü ----------
 function closeMenu() { $('#menu').hidden = true; }
-$('#btnMenu').addEventListener('click', e => { e.stopPropagation(); $('#menu').hidden = !$('#menu').hidden; });
+$('#btnMenu').addEventListener('click', e => { e.stopPropagation(); updBgUi(); $('#menu').hidden = !$('#menu').hidden; });
 document.addEventListener('click', e => { if (!e.target.closest('#menu') && !e.target.closest('#btnMenu')) closeMenu(); });
 $('#menu').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { closeMenu(); menuAction(b.dataset.m); } });
 const safeName = () => (doc.name || 'zeichnung').replace(/[^\wäöüÄÖÜß\- ]+/g, '').trim().replace(/\s+/g, '_') || 'zeichnung';
@@ -1221,7 +1276,10 @@ async function menuAction(m) {
     case 'json': download(new Blob([JSON.stringify(doc, null, 1)], { type: 'application/json' }), safeName() + '.holzcad.json'); break;
     case 'clear': if (doc.entities.length && confirm('Alle Elemente dieser Zeichnung löschen?')) { sel.clear(); draft = null; change(() => { doc.entities = []; }); } break;
     case 'help': showHelp(); break;
-    case 'aikey': aiSetupKey(); break;
+    case 'aikey': aiSetupKey().then(() => { if ($('#aiDlg').open) aiModeUi(); }); break;
+    case 'bg': $('#bgFile').click(); break;
+    case 'bgcal': if (doc.bg) { doc.bg.vis = true; updBgUi(); setTool('calib'); } break;
+    case 'bgdel': if (doc.bg && confirm('Hintergrundbild entfernen? (Die Zeichnung bleibt.)')) { delete doc.bg; saveDoc(); loadBg(); if (tool === 'calib') setTool('line'); redraw(); } break;
   }
 }
 function download(blob, name) {
@@ -1333,7 +1391,12 @@ function showHelp() {
   <h4>✨ KI-Zeichnen</h4>
   <ul><li>Oben ✨ antippen, das Detail beschreiben (🎤 sprechen oder tippen) und bei Bedarf ein Foto der Handskizze anhängen.</li>
   <li>Claude zeichnet das Detail mit Bemaßung. Danach kannst du sagen, was anders sein soll („Kerve 2 cm tiefer“).</li>
-  <li>Braucht Internet und einmalig einen eigenen Anthropic-API-Schlüssel (Menü ⋮).</li></ul>
+  <li>Ohne API-Schlüssel: „An Claude senden“ übergibt alles an die Claude-App (dein Abo); Claudes Antwort kopieren und im ✨-Fenster einfügen.</li>
+  <li>Mit eigenem Anthropic-API-Schlüssel (Menü ⋮) geht es direkt in einem Schritt.</li></ul>
+  <h4>Skizze nachzeichnen (offline)</h4>
+  <ul><li>Menü ⋮ → „Skizze/Foto als Hintergrund“: Foto wird blass unter die Zeichnung gelegt.</li>
+  <li>Dann zwei Punkte einer bekannten Strecke antippen und deren echte Länge eingeben – das Foto ist jetzt maßstäblich und du zeichnest mit Linie/Rechteck darüber.</li>
+  <li>Chip „Bild“ blendet es ein/aus; im Export ist es nicht enthalten.</li></ul>
   <h4>Weitergeben</h4>
   <ul><li>Menü ⋮: als Bild teilen (WhatsApp, Mail…), PNG, Drucken/PDF, DXF für CAD-Programme, oder als Datei für ein anderes Gerät.</li>
   <li>Alles wird nur auf diesem Gerät gespeichert und funktioniert auch ohne Netz.</li></ul>
@@ -1469,7 +1532,7 @@ function aiToEnt0(o) {
   return null;
 }
 function aiStatus(msg, err) { const s = $('#aiStatus'); s.textContent = msg; s.classList.toggle('err', !!err); }
-function aiBusy(b) { $('#aiGo').disabled = b; $('#aiGo').textContent = b ? 'Zeichnet …' : 'Zeichnen'; $('#aiClose').textContent = b ? 'Abbrechen' : 'Schließen'; }
+function aiBusy(b) { $('#aiGo').disabled = b; $('#aiGo').textContent = b ? 'Zeichnet …' : (aiKey() ? 'Zeichnen' : 'An Claude senden'); $('#aiClose').textContent = b ? 'Abbrechen' : 'Schließen'; }
 async function aiSetupKey() {
   const r = await ask('KI-Schlüssel (Anthropic)', [{ k: 'key', label: 'API-Schlüssel (beginnt mit sk-ant-…). Bekommst du unter console.anthropic.com → API Keys. Er wird nur auf diesem Gerät gespeichert und direkt an Anthropic geschickt. Abrechnung über dein Anthropic-Konto, je Zeichnung meist nur einige Cent. Feld leeren = Schlüssel löschen.', value: aiKey(), type: 'password' }]);
   if (!r) return false;
@@ -1478,13 +1541,19 @@ async function aiSetupKey() {
   toast(k ? 'KI-Schlüssel gespeichert' : 'KI-Schlüssel gelöscht');
   return !!k;
 }
+function aiModeUi() {
+  const api = !!aiKey();
+  $('#aiAppBox').hidden = api;
+  $('#aiDlg .ai-web').hidden = !api;
+  $('#aiGo').textContent = api ? 'Zeichnen' : 'An Claude senden';
+}
 async function openAI() {
-  if (!aiKey() && !(await aiSetupKey())) return;
+  aiModeUi();
   const has = doc.entities.length > 0;
   $('#aiMode').hidden = !has;
   if (!has) $('#aiMode [value="add"]').checked = true;
   $('#aiWeb').checked = !!S.aiWeb;
-  aiStatus(navigator.onLine === false ? 'Kein Internet – die KI braucht eine Verbindung.' : '');
+  aiStatus(navigator.onLine === false ? 'Kein Internet – die KI braucht eine Verbindung.' : (aiKey() ? '' : '1. Beschreiben und/oder Skizze anhängen, 2. „An Claude senden“, 3. Antwort hier einfügen.'));
   $('#aiDlg').showModal();
   if (!isTouch) $('#aiText').focus();
 }
@@ -1536,11 +1605,74 @@ $('#aiFile').addEventListener('change', async e => {
 });
 $('#aiThumbDel').addEventListener('click', () => { aiSketch = null; $('#aiThumbBox').hidden = true; });
 
+const aiCurMode = () => doc.entities.length && $('#aiMode [value="edit"]').checked ? 'edit' : 'add';
+const AI_FORMAT = `Antwortformat: Antworte AUSSCHLIESSLICH mit einem JSON-Objekt in einem \`\`\`json-Codeblock, ohne Text davor oder danach. Aufbau (alle Felder bei jedem Element angeben):
+{"entities":[{"type":"line|poly|rect|circle|dim|text","layer":"holz|bestand|mass|hilf|notiz","pts":[{"x":0,"y":0}],"closed":false,"r":0,"off":0,"text":"","size":0,"holz":false,"mat":""}],"summary":"…","questions":"…"}`;
+function aiPrompt(text, mode) {
+  return 'Du arbeitest mir als Zeichner für meine Holzbau-CAD-App zu. Deine Antwort kopiere ich in die App, die daraus die Zeichnung erzeugt.\n\n' + AI_SYSTEM + '\n\n' + AI_FORMAT
+    + (aiSketch ? '\n\nIm Anhang: Foto meiner groben Handskizze als Vorlage.' : '')
+    + (doc.entities.length ? `\n\nBestehende Zeichnung (Modus: ${mode === 'edit' ? 'überarbeiten' : 'hinzufügen'}):\n` + JSON.stringify({ entities: doc.entities.map(entToAI).filter(Boolean) }) : '')
+    + '\n\nAuftrag: ' + (text || 'Zeichne die Skizze sauber als CAD-Detail.');
+}
+function aiParseText(t) {
+  let s = String(t || '');
+  const m = s.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (m) s = m[1];
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a < 0) throw new Error('In der Antwort steht keine Zeichnung – bitte die komplette Antwort von Claude kopieren.');
+  if (b < a) throw new SyntaxError('unvollständig');
+  return JSON.parse(s.slice(a, b + 1));
+}
+function aiApplyResult(res, mode) {
+  const ents = (res.entities || []).map(aiToEnt).filter(Boolean);
+  if (!ents.length) throw new Error('Die KI hat keine zeichenbaren Elemente geliefert. ' + (res.questions || ''));
+  setTool('select');
+  change(() => {
+    if (mode === 'edit') doc.entities = [];
+    sel.clear(); ents.forEach(addEnt);
+  });
+  zoomFit();
+  $('#aiText').value = '';
+  $('#aiMode').hidden = false; $('#aiMode [value="edit"]').checked = true;
+  aiStatus('✓ ' + (res.summary || 'Gezeichnet.') + (res.questions ? '\n\nAnnahmen: ' + res.questions : '') + '\n\nNicht zufrieden? Einfach sagen, was anders sein soll, oder ↶ Rückgängig.\nHinweis: KI-Vorschlag – Herstellervorgaben, Statik und Regelwerk prüfen.');
+}
+async function aiSendApp(text, mode) {
+  const prompt = aiPrompt(text, mode);
+  let how = '';
+  if (APP && APP.shareToClaude) { APP.copyText(prompt); how = APP.shareToClaude(prompt, aiSketch ? aiSketch.data : ''); }
+  else {
+    try { await navigator.clipboard.writeText(prompt); } catch (x) { /* egal */ }
+    if (aiSketch && navigator.canShare) {
+      const bin = atob(aiSketch.data), arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      const f = new File([arr], 'skizze.jpg', { type: 'image/jpeg' });
+      if (navigator.canShare({ files: [f], text: prompt })) { try { await navigator.share({ files: [f], text: prompt }); how = 'share'; } catch (x) { /* abgebrochen */ } }
+    }
+    if (!how) { window.open('https://claude.ai/new', '_blank'); how = 'web'; }
+  }
+  $('#aiPaste').value = '';
+  aiStatus(how === 'web'
+    ? 'claude.ai ist geöffnet: Auftrag einfügen (ist in der Zwischenablage)' + (aiSketch ? ' und das Skizzenfoto anhängen' : '') + '. Danach Claudes Antwort kopieren und hier einfügen.'
+    : 'An Claude übergeben. Falls dort der Text fehlt: Eingabefeld lange antippen → Einfügen (der Auftrag ist in der Zwischenablage). Danach Claudes Antwort kopieren und hier einfügen.');
+}
+$('#aiUseKey').addEventListener('click', () => aiSetupKey().then(aiModeUi));
+$('#aiClip').addEventListener('click', async () => {
+  let t = '';
+  try { t = APP && APP.readClipboard ? APP.readClipboard() : await navigator.clipboard.readText(); } catch (x) { /* kein Zugriff */ }
+  if (!t) { aiStatus('Zwischenablage leer oder nicht lesbar – Antwort bitte ins Feld einfügen (lange tippen → Einfügen).', true); $('#aiPaste').focus(); return; }
+  $('#aiPaste').value = t; $('#aiApply').click();
+});
+$('#aiApply').addEventListener('click', () => {
+  try { aiApplyResult(aiParseText($('#aiPaste').value), aiCurMode()); $('#aiPaste').value = ''; }
+  catch (e) { aiStatus(e instanceof SyntaxError ? 'Die Antwort ist unvollständig – bitte Claudes komplette Antwort kopieren (oder Claude bitten: „Bitte das JSON vollständig ausgeben“).' : e.message, true); }
+});
+
 $('#aiGo').addEventListener('click', async () => {
   aiStopMic();
   const text = $('#aiText').value.trim();
   if (!text && !aiSketch) { aiStatus('Bitte beschreiben oder eine Skizze anhängen.', true); return; }
-  const mode = doc.entities.length && $('#aiMode [value="edit"]').checked ? 'edit' : 'add';
+  const mode = aiCurMode();
+  if (!aiKey()) { await aiSendApp(text, mode); return; }
   const content = [];
   if (aiSketch) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: aiSketch.data } }, { type: 'text', text: 'Das Bild ist meine grobe Handskizze als Vorlage.' });
   if (doc.entities.length) content.push({ type: 'text', text: `Bestehende Zeichnung (Modus: ${mode === 'edit' ? 'überarbeiten' : 'hinzufügen'}):\n` + JSON.stringify({ entities: doc.entities.map(entToAI).filter(Boolean) }) });
@@ -1577,17 +1709,7 @@ $('#aiGo').addEventListener('click', async () => {
     if (!texts.length) throw new Error('Keine Antwort erhalten.');
     let res;
     try { res = JSON.parse(texts[texts.length - 1].text); } catch (x) { res = JSON.parse(texts.map(b => b.text).join('')); }
-    const ents = (res.entities || []).map(aiToEnt).filter(Boolean);
-    if (!ents.length) throw new Error('Die KI hat keine zeichenbaren Elemente geliefert. ' + (res.questions || ''));
-    setTool('select');
-    change(() => {
-      if (mode === 'edit') doc.entities = [];
-      sel.clear(); ents.forEach(addEnt);
-    });
-    zoomFit();
-    $('#aiText').value = '';
-    $('#aiMode').hidden = false; $('#aiMode [value="edit"]').checked = true;
-    aiStatus('✓ ' + (res.summary || 'Gezeichnet.') + (res.questions ? '\n\nAnnahmen: ' + res.questions : '') + '\n\nNicht zufrieden? Einfach sagen, was anders sein soll, oder ↶ Rückgängig.\nHinweis: KI-Vorschlag – Herstellervorgaben, Statik und Regelwerk prüfen.');
+    aiApplyResult(res, mode);
   } catch (e) {
     let m = e && e.message || String(e);
     if (Anthropic && e instanceof Anthropic.APIUserAbortError) m = 'Abgebrochen.';

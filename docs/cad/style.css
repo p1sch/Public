@@ -139,3 +139,9 @@ dialog .help ul{margin:0;padding-left:18px}
 #aiDlg .ai-mode input{display:inline-block;width:20px;height:20px;margin:0;flex:none}
 #aiDlg .ai-web{display:flex;gap:6px;align-items:flex-start;margin:6px 0 0;color:var(--fg);font-size:14px}
 #aiDlg .ai-web input{display:inline-block;width:20px;height:20px;margin:0;flex:none}
+#aiDlg .ai-app{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
+#aiDlg .ai-hint{font-size:13px;color:var(--muted);margin:0 0 6px}
+#aiDlg .ai-hint b{color:var(--fg)}
+#aiPaste{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:12px ui-monospace,monospace;resize:vertical}
+.linkbtn{background:none;border:0;color:var(--accent);text-decoration:underline;padding:4px 0;font-size:13px}
+.menu button[hidden]{display:none}

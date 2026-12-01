@@ -12,6 +12,8 @@
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
+        <!-- Claude-App, um Skizze und Auftrag direkt dorthin zu übergeben -->
+        <package android:name="com.anthropic.claude" />
     </queries>
 
     <application

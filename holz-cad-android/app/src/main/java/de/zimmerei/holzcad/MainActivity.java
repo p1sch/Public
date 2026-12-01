@@ -3,6 +3,8 @@ package de.zimmerei.holzcad;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
@@ -36,6 +38,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Holz-CAD als App: zeigt die Web-App aus den Assets (offline) und verbindet sie mit
@@ -46,6 +51,7 @@ public class MainActivity extends Activity {
     /** Feste https-Adresse für die mitgelieferten Dateien (Speicher bleibt erhalten, KI-Anfragen sind erlaubt). */
     static final String HOST = "appassets.androidplatform.net";
     static final String START = "https://" + HOST + "/cad/index.html";
+    static final String CLAUDE_PKG = "com.anthropic.claude";
     private static final int REQ_FILE = 1, REQ_SPEECH = 2;
 
     private WebView web;
@@ -292,6 +298,69 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 toast("Teilen fehlgeschlagen: " + e.getMessage());
             }
+        }
+
+        /** Übergibt Auftrag (und Skizze) an die Claude-App bzw. ins Teilen-Menü. Rückgabe: "claude", "chooser" oder "". */
+        @JavascriptInterface
+        public String shareToClaude(String text, String jpegBase64) {
+            try {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.putExtra(Intent.EXTRA_TEXT, text);
+                if (jpegBase64 != null && !jpegBase64.isEmpty()) {
+                    File dir = new File(getCacheDir(), "share");
+                    dir.mkdirs();
+                    String name = "Skizze.jpg";
+                    try (OutputStream out = new FileOutputStream(new File(dir, name))) { out.write(Base64.decode(jpegBase64, Base64.DEFAULT)); }
+                    Uri u = Uri.parse("content://" + ShareProvider.AUTHORITY + "/" + name);
+                    send.setType("image/jpeg");
+                    send.putExtra(Intent.EXTRA_STREAM, u);
+                    send.setClipData(ClipData.newRawUri(name, u));
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } else {
+                    send.setType("text/plain");
+                }
+                Intent direct = new Intent(send).setPackage(CLAUDE_PKG);
+                final boolean hasClaude = direct.resolveActivity(getPackageManager()) != null;
+                runOnUiThread(() -> {
+                    try {
+                        startActivity(hasClaude ? direct : Intent.createChooser(send, "An Claude senden"));
+                    } catch (ActivityNotFoundException e) {
+                        toast("Keine passende App gefunden – Claude-App installieren oder claude.ai im Browser öffnen");
+                    }
+                });
+                return hasClaude ? "claude" : "chooser";
+            } catch (Exception e) {
+                toast("Übergabe fehlgeschlagen: " + e.getMessage());
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public void copyText(String text) {
+            runOnUiThread(() -> {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(ClipData.newPlainText("Holz-CAD Auftrag", text));
+            });
+        }
+
+        /** Liest die Zwischenablage (nur solange die App im Vordergrund ist). */
+        @JavascriptInterface
+        public String readClipboard() {
+            AtomicReference<String> res = new AtomicReference<>("");
+            CountDownLatch done = new CountDownLatch(1);
+            runOnUiThread(() -> {
+                try {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    ClipData c = cm.getPrimaryClip();
+                    if (c != null && c.getItemCount() > 0) {
+                        CharSequence t = c.getItemAt(0).coerceToText(MainActivity.this);
+                        if (t != null) res.set(t.toString());
+                    }
+                } catch (Exception e) { /* kein Zugriff */ }
+                done.countDown();
+            });
+            try { done.await(2, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            return res.get();
         }
 
         /** Druckt bzw. erzeugt ein PDF (Android-Druckdialog, A4 quer). */
