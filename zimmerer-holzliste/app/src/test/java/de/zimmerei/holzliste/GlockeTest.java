@@ -101,6 +101,7 @@ public class GlockeTest {
                 .putString("access", "a").putLong("ablauf", System.currentTimeMillis() + 3_600_000).commit();
         TeamSync.testGraph = new Graph(fake, () -> "a");
         Glocke.testModus = true;
+        Einstellungen.setze(c, Einstellungen.TEAMS_AUTO, false); // kein Hintergrund-Hochladen während des Tests
         Holzliste h = new Holzliste();
         h.projekt = "BV Huber";
         h.teamId = "team-1"; h.teamName = "BV Huber"; h.teamKanal = "kanal-1"; h.teamDrive = "drive-1"; h.teamOrdner = "ordner-1";

@@ -30,7 +30,7 @@ public class MainActivity extends Activity {
     private BaseAdapter adapter;
     private TextView leer;
     private TextView stempel;
-    private TextView teamsKnopf, outlookKnopf;
+    private TextView teamsKnopf, outlookKnopf, chatKnopf;
     private LinearLayout knopfZeile;
 
     @Override
@@ -80,12 +80,18 @@ public class MainActivity extends Activity {
         outlookKnopf.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
         outlookKnopf.setBackground(Ui.rounded(Ui.WEISS, OUTLOOK_BLAU, Ui.dp(this, 10), Ui.dp(this, 2)));
         outlookKnopf.setOnClickListener(v -> outlookOeffnen());
+        chatKnopf = Ui.text(this, "💬 Chat", 15, CHAT_GRUEN, true);
+        chatKnopf.setGravity(Gravity.CENTER);
+        chatKnopf.setSingleLine(true);
+        chatKnopf.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
+        chatKnopf.setOnClickListener(v -> startActivity(new Intent(this, ChatActivity.class)));
         LinearLayout.LayoutParams lpK1 = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1);
         LinearLayout.LayoutParams lpK2 = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1);
         LinearLayout.LayoutParams lpK3 = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1);
         knopfZeile.addView(stempel, lpK1);
         knopfZeile.addView(teamsKnopf, lpK2);
         knopfZeile.addView(outlookKnopf, lpK3);
+        knopfZeile.addView(chatKnopf, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1));
         LinearLayout.LayoutParams lpZ = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lpZ.setMargins(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), 0);
         root.addView(knopfZeile, lpZ);
@@ -127,13 +133,24 @@ public class MainActivity extends Activity {
     }
 
     private void knoepfeAnzeigen() {
-        boolean st = Einstellungen.startStunden(this), tm = Einstellungen.startTeams(this), ol = Einstellungen.startOutlook(this);
+        boolean st = Einstellungen.startStunden(this), tm = Einstellungen.startTeams(this), ol = Einstellungen.startOutlook(this),
+                ch = Einstellungen.startChat(this);
         stempel.setVisibility(st ? View.VISIBLE : View.GONE);
         teamsKnopf.setVisibility(tm ? View.VISIBLE : View.GONE);
         outlookKnopf.setVisibility(ol ? View.VISIBLE : View.GONE);
-        ((LinearLayout.LayoutParams) teamsKnopf.getLayoutParams()).setMarginStart(st ? Ui.dp(this, 8) : 0);
-        ((LinearLayout.LayoutParams) outlookKnopf.getLayoutParams()).setMarginStart(st || tm ? Ui.dp(this, 8) : 0);
-        knopfZeile.setVisibility(st || tm || ol ? View.VISIBLE : View.GONE);
+        ((LinearLayout.LayoutParams) teamsKnopf.getLayoutParams()).setMarginStart(st ? Ui.dp(this, anzahlKnoepfe() >= 4 ? 6 : 8) : 0);
+        ((LinearLayout.LayoutParams) outlookKnopf.getLayoutParams()).setMarginStart(st || tm ? Ui.dp(this, anzahlKnoepfe() >= 4 ? 6 : 8) : 0);
+        chatKnopf.setVisibility(ch ? View.VISIBLE : View.GONE);
+        ((LinearLayout.LayoutParams) chatKnopf.getLayoutParams()).setMarginStart(st || tm || ol ? Ui.dp(this, 6) : 0);
+        if (ch) chatKnopfAnzeigen();
+        // Bei vier Knöpfen etwas kleiner, damit alles in eine Zeile passt
+        int anzahl = (st ? 1 : 0) + (tm ? 1 : 0) + (ol ? 1 : 0) + (ch ? 1 : 0);
+        for (TextView t : new TextView[]{stempel, teamsKnopf, outlookKnopf, chatKnopf}) {
+            t.setTextSize(anzahl >= 4 ? 13 : 15);
+            int pad = Ui.dp(this, anzahl >= 4 ? 2 : (t == chatKnopf ? 6 : 10));
+            t.setPadding(pad, 0, pad, 0);
+        }
+        knopfZeile.setVisibility(st || tm || ol || ch ? View.VISIBLE : View.GONE);
         if (st) stempelAnzeigen();
         if (tm) teamsKnopf.setText(TeamsKonto.angemeldet(this) ? "👥 Teams ✓" : "👥 Teams");
     }
@@ -284,6 +301,21 @@ public class MainActivity extends Activity {
     private long glockeZuletzt;
 
     /** Glocke im Hintergrund aktualisieren (höchstens alle 2 Minuten), danach die Zahl oben neu zeichnen. */
+    private int anzahlKnoepfe() {
+        return (Einstellungen.startStunden(this) ? 1 : 0) + (Einstellungen.startTeams(this) ? 1 : 0)
+                + (Einstellungen.startOutlook(this) ? 1 : 0) + (Einstellungen.startChat(this) ? 1 : 0);
+    }
+
+    static final int CHAT_GRUEN = 0xFF128C7E;
+
+    /** „💬 Chat“ – mit Zahl der ungelesenen Nachrichten grün gefüllt. */
+    void chatKnopfAnzeigen() {
+        int n = Chat.eingerichtet(this) ? Chat.ungelesen(this) : 0;
+        chatKnopf.setText(n > 0 ? "💬 Chat " + (n > 99 ? "99+" : n) : "💬 Chat");
+        chatKnopf.setTextColor(n > 0 ? Ui.WEISS : CHAT_GRUEN);
+        chatKnopf.setBackground(Ui.rounded(n > 0 ? CHAT_GRUEN : Ui.WEISS, CHAT_GRUEN, Ui.dp(this, 10), Ui.dp(this, 2)));
+    }
+
     private void glockeAbrufen() {
         invalidateOptionsMenu();
         if (!Einstellungen.glocke(this) || System.currentTimeMillis() - glockeZuletzt < 120_000) return;
@@ -291,7 +323,7 @@ public class MainActivity extends Activity {
         glockeZuletzt = System.currentTimeMillis();
         new Thread(() -> {
             Glocke.abrufen(this);
-            runOnUiThread(() -> { if (!isFinishing()) invalidateOptionsMenu(); });
+            runOnUiThread(() -> { if (!isFinishing()) { invalidateOptionsMenu(); if (Einstellungen.startChat(this)) chatKnopfAnzeigen(); } });
         }).start();
     }
 

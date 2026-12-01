@@ -80,6 +80,7 @@ public class EinstellungenActivity extends Activity {
         schalter(k, "⏱ Stunden-Knopf zeigen", null, Einstellungen.START_STUNDEN, true);
         schalter(k, "👥 Teams-Knopf zeigen", null, Einstellungen.START_TEAMS, true);
         schalter(k, "📧 Outlook-Knopf zeigen", "Öffnet die Outlook-App", Einstellungen.START_OUTLOOK, true);
+        schalter(k, "💬 Chat-Knopf zeigen", "Firmen-Chat mit Zahl ungelesener Nachrichten", Einstellungen.START_CHAT, true);
         String sort = Einstellungen.sortierung(this);
         String[] sortNamen = {"Zuletzt geändert zuerst", "Nach Name (A–Z)", "Nach Datum (neueste zuerst)"};
         String[] sortWerte = {Einstellungen.SORT_GEAENDERT, Einstellungen.SORT_NAME, Einstellungen.SORT_DATUM};
@@ -99,6 +100,11 @@ public class EinstellungenActivity extends Activity {
                         .setMessage("Die Baustellen bleiben auf dem Handy. Der Abgleich mit den Teams pausiert, bis du dich wieder anmeldest.")
                         .setPositiveButton("Abmelden", (d, w) -> { TeamsKonto.abmelden(this); aufbauen(); })
                         .setNegativeButton("Abbrechen", null).show());
+        zeile(k, "💬 Firmen-Chat: Kanal wählen", Chat.eingerichtet(this) ? Chat.name(this)
+                : "Noch keiner – z. B. einen Kanal „Mitarbeiter-Chat“ im Firmen-Team", v -> {
+            if (!TeamsKonto.angemeldet(this)) { startActivity(new Intent(this, TeamsActivity.class)); return; }
+            startActivity(new Intent(this, ChatActivity.class).putExtra(ChatActivity.EXTRA_KANAL_WAEHLEN, true));
+        });
         schalter(k, "Automatisch abgleichen", "Änderungen gehen im Hintergrund ins Team. Aus: nur über ⟳ in der Baustelle",
                 Einstellungen.TEAMS_AUTO, true);
         schalter(k, "Berichte automatisch ins Team", "Unterschriebene Rapporte ohne Nachfrage im Team ablegen",
@@ -107,7 +113,7 @@ public class EinstellungenActivity extends Activity {
         k = karte("🔔  Glocke und Widget");
         schalter(k, "Glocke auf der Startseite", "Zeigt die Zahl neuer Meldungen oben rechts", Einstellungen.GLOCKE, true);
         schalter(k, "📋 Neuer Stand in Team-Baustellen", "Wenn jemand anders im Team gespeichert hat", Einstellungen.GLOCKE_AENDERUNGEN, true);
-        schalter(k, "💬 Erwähnungen in Teams", "Beiträge mit deinem @Namen in den Kanälen deiner Baustellen", Einstellungen.GLOCKE_ERWAEHNUNGEN, true);
+        schalter(k, "💬 Erwähnungen in Teams", "Beiträge mit deinem @Namen im Firmen-Chat und in den Kanälen deiner Baustellen", Einstellungen.GLOCKE_ERWAEHNUNGEN, true);
         schalter(k, "💬 Auch in allen anderen Teams", "Nicht nur in den Kanälen der Baustellen-Teams", Einstellungen.GLOCKE_ALLE_TEAMS, true);
         schalter(k, "💬 Erwähnungen in Teams-Chats", "Einzel- und Gruppenchats", Einstellungen.GLOCKE_CHATS, true);
         schalter(k, "📧 E-Mails mit @Erwähnung", null, Einstellungen.GLOCKE_MAIL_ERW, true);

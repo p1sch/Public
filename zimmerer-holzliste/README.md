@@ -123,6 +123,19 @@ Antippen öffnet Termin, Chat oder Mail in Teams/Outlook; **⟳** aktualisiert s
 Was abgerufen wird, steht unter ⚙️ Einstellungen → 🔔 Glocke und Widget. Voraussetzung: mit Microsoft angemeldet und die
 Rechte oben freigegeben.
 
+## 💬 Firmen-Chat (wie eine WhatsApp-Gruppe)
+
+Auf der Startseite **💬 Chat** antippen: ein gemeinsamer Chat für alle Mitarbeiter – eigene Nachrichten grün rechts,
+die der anderen links mit Name und Uhrzeit. Mit **@** jemanden erwähnen (Vorschläge erscheinen beim Tippen),
+lange auf eine Nachricht drücken zum **Antworten** oder Kopieren. Neue Nachrichten kommen alle paar Sekunden,
+solange der Chat offen ist; der Chat-Knopf zeigt die Zahl der ungelesenen Nachrichten.
+
+Im Hintergrund ist der Chat ein **Kanal in Microsoft Teams** (kein eigener Server, alles bleibt in Microsoft 365,
+keine zusätzlichen Rechte nötig). Einmalig unter ⚙️ Einstellungen → 👥 Microsoft Teams → **💬 Firmen-Chat: Kanal wählen**
+das Team und den Kanal auswählen (z. B. in Teams einen Kanal „Mitarbeiter-Chat“ im Firmen-Team anlegen).
+Wer nur Teams benutzt, schreibt im selben Kanal mit. **@Erwähnungen im Chat sind echte Teams-Erwähnungen** –
+sie erscheinen in der 🔔 Glocke, im 📱 Widget und auch in der Teams-App wie jede andere Erwähnung.
+
 ## 💻 PC-Version im Browser
 
 **https://p1sch.github.io/Public/** – dieselben Baustellen aus Microsoft Teams am PC (Code in `docs/` im Repository-Hauptordner):

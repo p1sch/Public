@@ -22,6 +22,8 @@ public class WidgetOeffnenActivity extends Activity {
                 Intent i = new Intent(this, BaustelleActivity.class);
                 i.putExtra(BaustelleActivity.EXTRA_ID, baustelle);
                 startActivity(i);
+            } else if (Chat.LINK.equals(link)) {
+                startActivity(new Intent(this, ChatActivity.class));
             } else if (link != null && !link.isEmpty()) {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             } else if (Glocke.MAIL.equals(art) || Glocke.TERMIN.equals(art)) {

@@ -262,6 +262,64 @@ public class Graph {
         }
     }
 
+    /** Eine Person zum Erwähnen (Microsoft-Konto-ID + Anzeigename). */
+    public static final class Person {
+        public final String id, name;
+
+        public Person(String id, String name) {
+            this.id = id;
+            this.name = name;
+        }
+    }
+
+    /**
+     * Chat-Nachricht in einen Kanal senden – als neuer Beitrag oder (antwortAuf != null) als Antwort. Jedes „@Name“ einer
+     * erwähnten Person wird eine echte Teams-Erwähnung (die Person bekommt eine Benachrichtigung).
+     */
+    public JSONObject nachrichtSenden(String teamId, String kanalId, String antwortAuf, String text, List<Person> erwaehnt) throws IOException {
+        try {
+            JSONObject b = new JSONObject();
+            JSONObject body = new JSONObject();
+            body.put("contentType", "html");
+            body.put("content", chatHtml(text, erwaehnt));
+            b.put("body", body);
+            JSONArray m = new JSONArray();
+            int n = 0;
+            for (Person p : erwaehnt) {
+                if (!text.contains("@" + p.name)) continue;
+                JSONObject u = new JSONObject();
+                u.put("id", p.id);
+                u.put("displayName", p.name);
+                u.put("userIdentityType", "aadUser");
+                JSONObject x = new JSONObject();
+                x.put("id", n++);
+                x.put("mentionText", p.name);
+                x.put("mentioned", new JSONObject().put("user", u));
+                m.put(x);
+            }
+            if (m.length() > 0) b.put("mentions", m);
+            String url = BASIS + "/teams/" + teamId + "/channels/" + kanalId + "/messages"
+                    + (antwortAuf == null || antwortAuf.isEmpty() ? "" : "/" + antwortAuf + "/replies");
+            return anfrage("POST", url, b.toString().getBytes(StandardCharsets.UTF_8), "application/json", null).json();
+        } catch (JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
+    /** Text → HTML für Teams: Zeilenumbrüche, Sonderzeichen, „@Name“ → &lt;at id="n"&gt;Name&lt;/at&gt;. */
+    static String chatHtml(String text, List<Person> erwaehnt) {
+        String h = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+        int n = 0;
+        for (Person p : erwaehnt) {
+            String name = p.name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+            String such = "@" + name;
+            int i = h.indexOf(such);
+            if (i < 0) continue;
+            h = h.substring(0, i) + "<at id=\"" + (n++) + "\">" + name + "</at>" + h.substring(i + such.length());
+        }
+        return "<p>" + h.replace("\n", "<br>") + "</p>";
+    }
+
     // ================================================================ Dateien
 
     public static final class Datei {

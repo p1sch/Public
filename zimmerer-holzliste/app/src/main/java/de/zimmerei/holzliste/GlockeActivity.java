@@ -163,6 +163,10 @@ public class GlockeActivity extends Activity {
             startActivity(i);
             return;
         }
+        if (Chat.LINK.equals(e.link)) {
+            startActivity(new Intent(this, ChatActivity.class));
+            return;
+        }
         if (!e.link.isEmpty()) {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(e.link)));

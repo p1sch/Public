@@ -1,0 +1,152 @@
+package de.zimmerei.holzliste;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 💬 Firmen-Chat: ein Kanal in Microsoft Teams (z. B. „Firma › Mitarbeiter-Chat“), in der App dargestellt wie ein
+ * Gruppenchat. Lesen = Kanal-Beiträge mit Antworten, Senden = Beitrag/Antwort mit echten @Erwähnungen –
+ * dadurch landen Erwähnungen automatisch in 🔔 Glocke und Widget.
+ */
+public final class Chat {
+
+    private Chat() {}
+
+    /** Eine Nachricht im Chat. */
+    public static final class Nachricht {
+        public String id = "", antwortAuf = "", vonId = "", vonName = "", text = "";
+        public long zeit;
+        public boolean meine, erwaehntMich;
+        /** Bei Antworten: Anfang der Nachricht, auf die geantwortet wurde. */
+        public String zitat = "";
+    }
+
+    // ================================================================ Einstellung: welcher Kanal
+
+    /** Link für Glocke/Widget: öffnet den Chat in der App. */
+    public static final String LINK = "materialliste:chat";
+
+    public static final String TEAM = "chat_team", KANAL = "chat_kanal", NAME = "chat_name";
+
+    private static SharedPreferences prefs(Context c) { return Einstellungen.prefs(c); }
+
+    public static boolean eingerichtet(Context c) { return !teamId(c).isEmpty() && !kanalId(c).isEmpty(); }
+    public static String teamId(Context c) { return prefs(c).getString(TEAM, ""); }
+    public static String kanalId(Context c) { return prefs(c).getString(KANAL, ""); }
+    public static String name(Context c) { return prefs(c).getString(NAME, "Firmen-Chat"); }
+
+    public static void einrichten(Context c, String teamId, String kanalId, String name) {
+        prefs(c).edit().putString(TEAM, teamId).putString(KANAL, kanalId).putString(NAME, name).apply();
+        speicher(c).edit().clear().apply();
+    }
+
+    // ================================================================ Gelesen / ungelesen
+
+    private static SharedPreferences speicher(Context c) {
+        return c.getApplicationContext().getSharedPreferences("chat", Context.MODE_PRIVATE);
+    }
+
+    public static long gelesenBis(Context c) { return speicher(c).getLong("gelesen", 0); }
+
+    public static void gelesen(Context c, long bis) {
+        speicher(c).edit().putLong("gelesen", Math.max(bis, gelesenBis(c))).putInt("ungelesen", 0).apply();
+    }
+
+    /** Anzahl ungelesener Nachrichten anderer (beim letzten Abruf gezählt). */
+    public static int ungelesen(Context c) { return speicher(c).getInt("ungelesen", 0); }
+
+    /** Nach einem Abruf (Chat-Bildschirm oder Glocke): ungelesene Nachrichten zählen und merken. */
+    static void zaehlen(Context c, List<Nachricht> l) {
+        long g = gelesenBis(c);
+        int n = 0;
+        for (Nachricht x : l) if (!x.meine && x.zeit > g) n++;
+        speicher(c).edit().putInt("ungelesen", n).apply();
+    }
+
+    // ================================================================ Nachrichten aus Teams
+
+    /** Beiträge + Antworten eines Kanals → Chatverlauf (älteste zuerst). */
+    public static List<Nachricht> aus(List<JSONObject> roh, String ich) {
+        Map<String, Nachricht> alle = new LinkedHashMap<>();
+        for (JSONObject m : roh) {
+            if (!"message".equals(m.optString("messageType", "message"))) continue; // Systemmeldungen
+            String geloescht = m.optString("deletedDateTime", "");
+            if (!geloescht.isEmpty() && !"null".equals(geloescht)) continue;
+            Nachricht n = new Nachricht();
+            n.id = m.optString("id");
+            n.antwortAuf = m.optString("replyToId", "");
+            if ("null".equals(n.antwortAuf)) n.antwortAuf = "";
+            JSONObject f = m.optJSONObject("from");
+            JSONObject u = f == null ? null : f.optJSONObject("user");
+            n.vonId = u == null ? "" : u.optString("id", "");
+            n.vonName = u == null ? "" : u.optString("displayName", "");
+            JSONObject b = m.optJSONObject("body");
+            n.text = text(b == null ? "" : b.optString("content", ""), "html".equalsIgnoreCase(b == null ? "" : b.optString("contentType")));
+            n.zeit = Graph.zeit(m.optString("createdDateTime"));
+            n.meine = ich != null && !ich.isEmpty() && ich.equalsIgnoreCase(n.vonId);
+            n.erwaehntMich = Glocke.erwaehnt(m, ich);
+            if (n.text.isEmpty()) continue;
+            alle.put(n.id, n);
+        }
+        List<Nachricht> l = new ArrayList<>(alle.values());
+        for (Nachricht n : l) {
+            if (n.antwortAuf.isEmpty()) continue;
+            Nachricht o = alle.get(n.antwortAuf);
+            if (o != null) n.zitat = (o.vonName.isEmpty() ? "" : o.vonName + ": ") + kurz(o.text, 60);
+        }
+        l.sort((a, b2) -> Long.compare(a.zeit, b2.zeit));
+        return l;
+    }
+
+    /** HTML aus Teams → lesbarer Text: &lt;at&gt;Name&lt;/at&gt; wird „@Name“, Absätze werden Zeilen. */
+    static String text(String inhalt, boolean html) {
+        if (inhalt == null) return "";
+        if (!html) return inhalt.trim();
+        String s = inhalt.replaceAll("(?is)<at[^>]*>(.*?)</at>", "@$1")
+                .replaceAll("(?i)<br\\s*/?>", "\n").replaceAll("(?i)</p>\\s*<p[^>]*>", "\n")
+                .replaceAll("(?i)<attachment[^>]*>.*?</attachment>", "")
+                .replaceAll("(?s)<[^>]*>", "");
+        s = s.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
+                .replace("&#39;", "'");
+        return s.replaceAll("[ \\t]+", " ").replaceAll(" *\n *", "\n").trim();
+    }
+
+    /** Personen, die man mit @ erwähnen kann: alle, die im Chat geschrieben haben oder erwähnt wurden (ohne mich). */
+    public static List<Graph.Person> personen(List<JSONObject> roh, String ich) {
+        Map<String, Graph.Person> p = new LinkedHashMap<>();
+        for (JSONObject m : roh) {
+            JSONObject f = m.optJSONObject("from");
+            JSONObject u = f == null ? null : f.optJSONObject("user");
+            if (u != null) dazu(p, u.optString("id"), u.optString("displayName"), ich);
+            JSONArray a = m.optJSONArray("mentions");
+            if (a != null) for (int i = 0; i < a.length(); i++) {
+                JSONObject x = a.optJSONObject(i);
+                JSONObject w = x == null ? null : x.optJSONObject("mentioned");
+                JSONObject wu = w == null ? null : w.optJSONObject("user");
+                if (wu != null) dazu(p, wu.optString("id"), wu.optString("displayName"), ich);
+            }
+        }
+        List<Graph.Person> l = new ArrayList<>(p.values());
+        l.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
+        return l;
+    }
+
+    private static void dazu(Map<String, Graph.Person> p, String id, String name, String ich) {
+        if (id == null || id.isEmpty() || name == null || name.isEmpty() || "null".equals(name)) return;
+        if (ich != null && ich.equalsIgnoreCase(id)) return;
+        p.put(id, new Graph.Person(id, name));
+    }
+
+    private static String kurz(String s, int n) {
+        s = s.replace('\n', ' ');
+        return s.length() <= n ? s : s.substring(0, n - 1) + "…";
+    }
+}

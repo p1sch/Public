@@ -185,6 +185,8 @@ public final class Glocke {
         try {
             String ich = meineId(c, g);
             Map<String, String[]> kanaele = new LinkedHashMap<>(); // teamId/kanal → {teamId, kanalId, teamName}
+            String chatSchluessel = Chat.eingerichtet(c) ? Chat.teamId(c) + "/" + Chat.kanalId(c) : "";
+            if (!chatSchluessel.isEmpty()) kanaele.put(chatSchluessel, new String[]{Chat.teamId(c), Chat.kanalId(c), "💬 " + Chat.name(c)});
             for (Holzliste h : Storage.alle(c))
                 if (TeamSync.verknuepft(h)) kanaele.put(h.teamId + "/" + h.teamKanal, new String[]{h.teamId, h.teamKanal, h.teamName});
             if (Einstellungen.glockeAlleTeams(c)) {
@@ -198,8 +200,18 @@ public final class Glocke {
                     }
                 }
             }
-            for (String[] k : kanaele.values()) {
-                for (JSONObject m : g.kanalBeitraege(k[0], k[1], MAX_BEITRAEGE)) {
+            for (Map.Entry<String, String[]> ke : kanaele.entrySet()) {
+                String[] k = ke.getValue();
+                boolean chat = ke.getKey().equals(chatSchluessel);
+                List<JSONObject> beitraege;
+                try {
+                    beitraege = g.kanalBeitraege(k[0], k[1], chat ? 50 : MAX_BEITRAEGE);
+                } catch (IOException einzeln) {
+                    if (chat) { hinweis(s, "Firmen-Chat", einzeln); continue; }
+                    throw einzeln;
+                }
+                if (chat) Chat.zaehlen(c, Chat.aus(beitraege, ich));
+                for (JSONObject m : beitraege) {
                     if (!erwaehnt(m, ich)) continue;
                     Eintrag e = new Eintrag();
                     e.art = ERWAEHNUNG;
@@ -207,7 +219,7 @@ public final class Glocke {
                     String von = absender(m);
                     e.titel = "💬 " + (von.isEmpty() ? "Jemand" : von) + " hat dich erwähnt · " + k[2];
                     e.text = kurz(ohneHtml(m.optJSONObject("body") == null ? "" : m.optJSONObject("body").optString("content")), 160);
-                    e.link = m.optString("webUrl", "");
+                    e.link = chat ? Chat.LINK : m.optString("webUrl", "");
                     s.eintraege.add(e);
                 }
             }
