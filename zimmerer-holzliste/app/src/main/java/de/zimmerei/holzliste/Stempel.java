@@ -162,6 +162,17 @@ public final class Stempel {
         return v;
     }
 
+    /** Alle Änderungen anderer in einer Baustelle seit dem letzten Ansehen (für die Startseite). */
+    public static int anzahlNeu(Context c, Holzliste h) {
+        int n = 0;
+        String[] bereiche = {MATERIAL, WERKZEUG, AUFGABEN, rapport(Rapport.RAPPORT), rapport(Rapport.DOKU), rapport(Rapport.ABNAHME)};
+        for (String b : bereiche) {
+            String t = neuText(c, h, b);
+            if (t.startsWith("● ")) try { n += Integer.parseInt(t.substring(2, t.indexOf(' ', 2))); } catch (Exception ignored) {}
+        }
+        return n;
+    }
+
     /** JSON-Felder (in Holzliste.toJson/fromJson). */
     static void schreiben(JSONObject o, String von, long am) throws org.json.JSONException {
         if (am > 0) { o.put("von", von == null ? "" : von); o.put("am", am); }

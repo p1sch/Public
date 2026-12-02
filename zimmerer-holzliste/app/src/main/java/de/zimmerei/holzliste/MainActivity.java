@@ -476,14 +476,21 @@ public class MainActivity extends Activity {
             LinearLayout right = new LinearLayout(MainActivity.this);
             right.setOrientation(LinearLayout.VERTICAL);
             right.setGravity(Gravity.END);
-            String wert = h.hatPreise() ? Fmt.euro(h.summeBetrag())
-                    : h.summeVolumen(null) > 0 ? Fmt.fix(h.summeVolumen(null), 2) + " m³" : "";
-            TextView m3 = Ui.text(MainActivity.this, wert, 16, Ui.PRIMAER, true);
-            TextView n = Ui.text(MainActivity.this, h.anzahlPositionen() + (h.anzahlPositionen() == 1 ? " Position" : " Positionen"), 12, Ui.GRAU, false);
-            m3.setGravity(Gravity.END);
-            n.setGravity(Gravity.END);
-            right.addView(m3);
-            right.addView(n);
+            // Rechts nur das Wichtige: ● neu (Änderungen anderer) und offene Aufgaben – keine m³/€ mehr
+            int neu = Stempel.anzahlNeu(MainActivity.this, h);
+            if (neu > 0) {
+                TextView a = Ui.text(MainActivity.this, "● " + neu + " neu", 13, Ui.WEISS, true);
+                a.setPadding(Ui.dp(MainActivity.this, 8), Ui.dp(MainActivity.this, 3), Ui.dp(MainActivity.this, 8), Ui.dp(MainActivity.this, 3));
+                a.setBackground(Ui.rounded(Ui.AKZENT, 0, Ui.dp(MainActivity.this, 10), 0));
+                right.addView(a);
+            }
+            int offen = h.aufgaben.size() - h.anzahlErledigt();
+            if (!h.aufgaben.isEmpty()) {
+                TextView t2 = Ui.text(MainActivity.this, offen == 0 ? "✓ alles erledigt" : "✅ " + offen + " offen", 13, offen == 0 ? Ui.GRUEN : Ui.PRIMAER, true);
+                t2.setGravity(Gravity.END);
+                t2.setPadding(0, Ui.dp(MainActivity.this, neu > 0 ? 4 : 0), 0, 0);
+                right.addView(t2);
+            }
             card.addView(right);
             boolean fav = Suchleiste.istFavorit(MainActivity.this, Suchleiste.BAUSTELLEN, h.id);
             card.addView(Suchleiste.stern(MainActivity.this, fav, () -> { Suchleiste.umschalten(MainActivity.this, Suchleiste.BAUSTELLEN, h.id); listeNeu(); }));

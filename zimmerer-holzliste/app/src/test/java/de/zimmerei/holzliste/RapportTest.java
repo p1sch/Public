@@ -64,6 +64,7 @@ public class RapportTest {
 
         Rapport r = Rapport.neu(ZeiterfassungTest.um(25, 11, 18, 0), h, Zeiten.alle(c), RapportDateien.bemerkungVorlage(c),
                 ZeiterfassungTest.um(25, 11, 18, 0));
+        r.angelegt = System.currentTimeMillis(); // Entwurf von heute (sonst nach 7 Tagen automatisch gelöscht)
         Rapport.ZeitZeile kollege = new Rapport.ZeitZeile();
         kollege.mitarbeiter = "Erika Beispiel"; kollege.leistung = "Abbund & Montage"; kollege.vonMin = 7 * 60; kollege.bisMin = 16 * 60 + 15; kollege.pauseMin = 30;
         r.zeiten.add(kollege);
@@ -218,6 +219,7 @@ public class RapportTest {
 
         // Dokumentation: Anwesende kommen aus den gestempelten Zeiten, keine Stundentabelle
         Rapport d = Rapport.neu(Rapport.DOKU, tag, h, Zeiten.alle(c), "Vorlage nur für Rapporte", tag);
+        d.angelegt = System.currentTimeMillis();
         assertEquals("01_Bautagebuch_EFH Huber – Dachstuhl", d.titel);
         assertEquals("Max Muster", d.anwesend);
         assertTrue(d.zeiten.isEmpty());
@@ -232,6 +234,7 @@ public class RapportTest {
 
         // Abnahme mit Mängeln: zwei Unterschriften, Mängel werden zu dringenden Aufgaben
         Rapport a = Rapport.neu(Rapport.ABNAHME, tag, h, Zeiten.alle(c), "", tag);
+        a.angelegt = System.currentTimeMillis();
         assertEquals("01_Abnahmeprotokoll_EFH Huber – Dachstuhl", a.titel);
         assertEquals(Zeiten.tagesStart(tag), a.leistungBis);
         a.abnahmeArt = Rapport.TEILABNAHME;
