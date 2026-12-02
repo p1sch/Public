@@ -56,6 +56,17 @@ public final class Glocke {
         public final List<Eintrag> eintraege = new ArrayList<>();
         public final List<String> hinweise = new ArrayList<>();
         public long abgerufen;
+        /** Beim Abruf war kein Internet (dann gilt der letzte Stand weiter). */
+        transient boolean offline;
+    }
+
+    /** Kein Netz (Funkloch, WLAN-Wechsel, Datensparen) – kein Fehler von Microsoft. */
+    static boolean netzFehler(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause())
+            if (t instanceof java.net.UnknownHostException || t instanceof java.net.ConnectException
+                    || t instanceof java.net.SocketTimeoutException || t instanceof java.net.NoRouteToHostException
+                    || t instanceof javax.net.ssl.SSLException && String.valueOf(t.getMessage()).contains("reset")) return true;
+        return false;
     }
 
     private static SharedPreferences prefs(Context c) {
@@ -197,6 +208,17 @@ public final class Glocke {
             s.hinweise.add("Mit Microsoft verbinden, dann erscheinen hier Erwähnungen, E-Mails und Termine.");
         }
         s.eintraege.sort((a, b) -> Long.compare(b.zeit, a.zeit));
+        if (s.offline) {
+            // Ohne Netz: den letzten Stand behalten (nicht überschreiben) und das freundlich sagen
+            Stand alt = gespeichert(c);
+            alt.hinweise.clear();
+            alt.hinweise.add("📶 Gerade keine Internetverbindung – angezeigt wird der letzte Stand"
+                    + (alt.abgerufen > 0 ? " von " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY).format(new java.util.Date(alt.abgerufen)) + " Uhr" : "")
+                    + ". Sobald wieder Netz da ist, aktualisiert sich alles von selbst.");
+            alt.offline = true;
+            try { MaterialWidget.datenGeaendert(c); } catch (Throwable ignored) {}
+            return alt;
+        }
         speichern(c, s);
         try { MaterialWidget.datenGeaendert(c); } catch (Throwable ignored) {}
         try { Erinnerung.pruefen(c); } catch (Throwable ignored) {}
@@ -479,6 +501,7 @@ public final class Glocke {
     }
 
     private static void hinweis(Stand s, String quelle, IOException ex) {
+        if (netzFehler(ex)) { s.offline = true; return; }
         int code = ex instanceof Graph.Fehler ? ((Graph.Fehler) ex).code : 0;
         if (code == 401 || code == 403)
             s.hinweise.add(quelle + ": keine Berechtigung – in ⚙️ Einstellungen → 🔔 Glocke neu anmelden (ggf. Freigabe durch den Admin nötig).");

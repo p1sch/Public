@@ -317,6 +317,19 @@ public class GlockeTest {
     }
 
     @Test
+    public void ohneInternetBleibtDerLetzteStand() {
+        Activity c = vorbereiten();
+        Glocke.Stand vorher = Glocke.abrufen(c);
+        assertTrue(vorher.eintraege.size() > 3);
+        TeamSync.testGraph = new Graph((m, url, h, body) -> { throw new java.net.UnknownHostException("Unable to resolve host \"graph.microsoft.com\""); }, () -> "a");
+        Glocke.Stand s = Glocke.abrufen(c);
+        assertEquals("nichts verloren", vorher.eintraege.size(), s.eintraege.size());
+        assertEquals(1, s.hinweise.size());
+        assertTrue(s.hinweise.get(0), s.hinweise.get(0).startsWith("📶 Gerade keine Internetverbindung"));
+        assertEquals("gespeicherter Stand bleibt", vorher.eintraege.size(), Glocke.gespeichert(c).eintraege.size());
+    }
+
+    @Test
     public void kanalMitFehler504LegtNichtAllesLahm() {
         Activity c = vorbereiten();
         Graph.wartenMs = 0;
