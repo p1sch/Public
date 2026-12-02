@@ -48,6 +48,7 @@ public final class Storage {
 
     /** Speichert und lädt die Änderung bei einer Team-Baustelle im Hintergrund ins Team hoch. */
     public static void speichern(Context c, Holzliste h) {
+        try { Stempel.stempeln(c, laden(c, h.id), h); } catch (RuntimeException ignored) {} // „bearbeitet … FP“
         schreiben(c, h, true);
         TeamSync.geaendert(c, h);
     }

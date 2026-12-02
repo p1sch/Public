@@ -165,16 +165,16 @@ public class Holzliste {
             o.put("team", t);
         }
         JSONArray a = new JSONArray();
-        for (Position p : positionen) a.put(p.toJson());
+        for (Position p : positionen) { JSONObject j = p.toJson(); Stempel.schreiben(j, p.von, p.am); a.put(j); }
         o.put("positionen", a);
         JSONArray w = new JSONArray();
-        for (Werkzeug x : werkzeug) w.put(x.toJson());
+        for (Werkzeug x : werkzeug) { JSONObject j = x.toJson(); Stempel.schreiben(j, x.von, x.am); w.put(j); }
         o.put("werkzeug", w);
         JSONArray au = new JSONArray();
-        for (Aufgabe x : aufgaben) au.put(x.toJson());
+        for (Aufgabe x : aufgaben) { JSONObject j = x.toJson(); Stempel.schreiben(j, x.von, x.am); au.put(j); }
         o.put("aufgaben", au);
         JSONArray ra = new JSONArray();
-        for (Rapport x : rapporte) ra.put(x.toJson());
+        for (Rapport x : rapporte) { JSONObject j = x.toJson(); Stempel.schreiben(j, x.von, x.am); ra.put(j); }
         o.put("rapporte", ra);
         return o;
     }
@@ -203,28 +203,28 @@ public class Holzliste {
         if (a != null) {
             for (int i = 0; i < a.length(); i++) {
                 JSONObject p = a.optJSONObject(i);
-                if (p != null) h.positionen.add(Position.fromJson(p));
+                if (p != null) { Position x = Position.fromJson(p); x.von = p.optString("von", ""); x.am = p.optLong("am", 0); h.positionen.add(x); }
             }
         }
         JSONArray w = o.optJSONArray("werkzeug");
         if (w != null) {
             for (int i = 0; i < w.length(); i++) {
                 JSONObject x = w.optJSONObject(i);
-                if (x != null) h.werkzeug.add(Werkzeug.fromJson(x));
+                if (x != null) { Werkzeug y = Werkzeug.fromJson(x); y.von = x.optString("von", ""); y.am = x.optLong("am", 0); h.werkzeug.add(y); }
             }
         }
         JSONArray au = o.optJSONArray("aufgaben");
         if (au != null) {
             for (int i = 0; i < au.length(); i++) {
                 JSONObject x = au.optJSONObject(i);
-                if (x != null) h.aufgaben.add(Aufgabe.fromJson(x));
+                if (x != null) { Aufgabe y = Aufgabe.fromJson(x); y.von = x.optString("von", ""); y.am = x.optLong("am", 0); h.aufgaben.add(y); }
             }
         }
         JSONArray ra = o.optJSONArray("rapporte");
         if (ra != null) {
             for (int i = 0; i < ra.length(); i++) {
                 JSONObject x = ra.optJSONObject(i);
-                if (x != null) h.rapporte.add(Rapport.fromJson(x));
+                if (x != null) { Rapport y = Rapport.fromJson(x); y.von = x.optString("von", ""); y.am = x.optLong("am", 0); h.rapporte.add(y); }
             }
         }
         return h;

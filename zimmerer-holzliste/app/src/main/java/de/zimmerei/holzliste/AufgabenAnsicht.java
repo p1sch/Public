@@ -170,6 +170,8 @@ final class AufgabenAnsicht {
             boolean wartet = !a.offeneMeldungen().isEmpty() && !a.erledigt;
             mitte.addView(Ui.text(act, "👤 " + w + (wartet ? "  ·  ⟳ Teams-Nachricht wartet" : ""), 13, ich ? Ui.AKZENT : Ui.BLAU, true));
         }
+        TextView stp = Stempel.zeile(act, liste.id, Stempel.AUFGABEN, a.von, a.am);
+        if (stp != null) mitte.addView(stp);
         card.addView(mitte, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         TextView mehr = Ui.text(act, "⋮", 26, Ui.GRAU, true);

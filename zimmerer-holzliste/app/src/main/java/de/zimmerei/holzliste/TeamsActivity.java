@@ -115,7 +115,42 @@ public class TeamsActivity extends Activity {
             inhalt.addView(hinweis("Du bist noch in keinem Team.\n\nLege in Microsoft Teams für jede Baustelle ein Team an "
                     + "(Teams → „Team beitreten oder erstellen“) und tippe dann oben rechts auf ⟳."));
         }
-        for (Graph.Team t : teams) {
+        // 🔍 Suche + ⇅ Sortieren + ⭐ Favoriten
+        if (sucheZeile == null) {
+            sucheZeile = Suchleiste.bauen(this, "Team suchen …", new String[]{"Nach Name (A–Z)", "Auf dem Handy zuerst"}, sortIdx,
+                    s -> { suche = s; teamsZeigen(); }, this::teamsZeigen);
+            teamListe = new LinearLayout(this);
+            teamListe.setOrientation(LinearLayout.VERTICAL);
+        }
+        if (sucheZeile.getParent() != null) ((ViewGroup) sucheZeile.getParent()).removeView(sucheZeile);
+        if (teamListe.getParent() != null) ((ViewGroup) teamListe.getParent()).removeView(teamListe);
+        if (teams.size() > 3) inhalt.addView(sucheZeile, zeile(10));
+        inhalt.addView(teamListe);
+        teamsZeigen();
+    }
+
+    private LinearLayout sucheZeile, teamListe;
+    private String suche = "";
+    private final int[] sortIdx = {0};
+
+    /** Team-Karten: Favoriten oben, dann nach gewählter Sortierung; gefiltert nach der Suche. */
+    private void teamsZeigen() {
+        teamListe.removeAllViews();
+        java.util.Set<String> fav = Suchleiste.favoriten(this, Suchleiste.TEAMS);
+        java.util.List<Graph.Team> l = new java.util.ArrayList<>();
+        for (Graph.Team t : teams) if (Suchleiste.passt(suche, t.name, t.beschreibung)) l.add(t);
+        java.text.Collator col = java.text.Collator.getInstance(java.util.Locale.GERMANY);
+        l.sort((a, b) -> {
+            int fa = fav.contains(a.id) ? 0 : 1, fb = fav.contains(b.id) ? 0 : 1;
+            if (fa != fb) return fa - fb;
+            if (sortIdx[0] == 1) {
+                int la = TeamSync.lokal(this, a.id) != null ? 0 : 1, lb = TeamSync.lokal(this, b.id) != null ? 0 : 1;
+                if (la != lb) return la - lb;
+            }
+            return col.compare(a.name, b.name);
+        });
+        if (l.isEmpty() && !teams.isEmpty()) teamListe.addView(hinweis("Kein Team passt zu „" + suche.trim() + "“"));
+        for (Graph.Team t : l) {
             Holzliste h = TeamSync.lokal(this, t.id);
             String text;
             int farbe;
@@ -127,7 +162,13 @@ public class TeamsActivity extends Activity {
                 farbe = Ui.PRIMAER;
             }
             if (!t.beschreibung.isEmpty()) text = t.beschreibung + "\n" + text;
-            inhalt.addView(karte("👥  " + t.name, text, farbe, v -> gewaehlt(t)), zeile(8));
+            LinearLayout k = (LinearLayout) karte("👥  " + t.name, text, farbe, v -> gewaehlt(t));
+            // Stern rechts oben zum An-/Abpinnen
+            android.widget.FrameLayout f = new android.widget.FrameLayout(this);
+            f.addView(k);
+            TextView st = Suchleiste.stern(this, fav.contains(t.id), () -> { Suchleiste.umschalten(this, Suchleiste.TEAMS, t.id); teamsZeigen(); });
+            f.addView(st, new android.widget.FrameLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48), Gravity.END | Gravity.TOP));
+            teamListe.addView(f, zeile(8));
         }
     }
 

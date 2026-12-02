@@ -102,6 +102,8 @@ final class WerkzeugAnsicht {
         if (w.eingepackt) t.setPaintFlags(t.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
         mitte.addView(t);
         if (!w.bemerkung.isEmpty()) mitte.addView(Ui.text(act, w.bemerkung, 13, Ui.GRAU, false));
+        TextView stp = Stempel.zeile(act, liste.id, Stempel.WERKZEUG, w.von, w.am);
+        if (stp != null) mitte.addView(stp);
         card.addView(mitte, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         TextView mehr = Ui.text(act, "⋮", 26, Ui.GRAU, true);

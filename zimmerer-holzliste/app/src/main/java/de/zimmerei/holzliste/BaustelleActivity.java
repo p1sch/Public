@@ -51,7 +51,7 @@ public class BaustelleActivity extends Activity {
         setContentView(sv);
         render();
         if (TeamSync.verknuepft(liste) && Einstellungen.teamsAutomatisch(this)) teamAbgleich(true);
-        if (state == null && getIntent().getBooleanExtra(EXTRA_AW, false)) AwImport.starten(this, 0);
+        if (state == null && getIntent().getBooleanExtra(EXTRA_AW, false)) AwImport.starten(this, 0, liste, this::speichern);
         else if (state == null && getIntent().getBooleanExtra(EXTRA_NEU, false)) EditorActivity.kopfdatenDialog(this, liste, this::speichern);
     }
 
@@ -81,6 +81,21 @@ public class BaustelleActivity extends Activity {
         setTitle("Baustelle");
         inhalt.removeAllViews();
         inhalt.addView(kopf());
+        if (TeamSync.verknuepft(liste) && liste.teamKanal != null && !liste.teamKanal.isEmpty()) {
+            // 💬 Team-Chat der Baustelle – ganz oben
+            TextView chat = Ui.text(this, "💬  Team-Chat · " + liste.teamName, 17, MainActivity.CHAT_GRUEN, true);
+            chat.setGravity(Gravity.CENTER);
+            chat.setSingleLine(true);
+            chat.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            chat.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+            chat.setBackground(Ui.rounded(Ui.WEISS, MainActivity.CHAT_GRUEN, Ui.dp(this, 12), Ui.dp(this, 2)));
+            chat.setOnClickListener(v -> startActivity(new Intent(this, ChatActivity.class)
+                    .putExtra(ChatActivity.EXTRA_TEAM, liste.teamId).putExtra(ChatActivity.EXTRA_KANAL, liste.teamKanal)
+                    .putExtra(ChatActivity.EXTRA_NAME, liste.teamName)));
+            LinearLayout.LayoutParams lc = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 50));
+            lc.bottomMargin = Ui.dp(this, 12);
+            inhalt.addView(chat, lc);
+        }
 
         // Arbeitsanweisung ganz oben – sie füllt alle anderen Äste.
         boolean hatAw = liste.awDatei != null && !liste.awDatei.isEmpty();
@@ -94,20 +109,22 @@ public class BaustelleActivity extends Activity {
         int nW = liste.werkzeug.size(), eW = liste.anzahlEingepackt();
         int nA = liste.aufgaben.size(), eA = liste.anzahlErledigt();
         LinearLayout r1 = reihe();
+        String neuM = Stempel.neuText(this, liste, Stempel.MATERIAL), neuW = Stempel.neuText(this, liste, Stempel.WERKZEUG),
+                neuA = Stempel.neuText(this, liste, Stempel.AUFGABEN);
         r1.addView(kachel("📦", "Material",
-                nPos == 0 ? "noch leer" : nPos + (nPos == 1 ? " Position" : " Positionen"),
-                Ui.HOLZ, false, v -> ast(EditorActivity.R_MATERIAL)), spalte(true));
+                mitNeu(neuM, nPos == 0 ? "noch leer" : nPos + (nPos == 1 ? " Position" : " Positionen")),
+                Ui.HOLZ, !neuM.isEmpty(), v -> ast(EditorActivity.R_MATERIAL)), spalte(true));
         r1.addView(kachel("🔧", "Werkzeug",
-                nW == 0 ? "noch leer" : eW == nW ? "✓ alles dabei (" + nW + ")" : eW + " von " + nW + " dabei",
-                Ui.BLAU, false, v -> ast(EditorActivity.R_WERKZEUG)), spalte(false));
+                mitNeu(neuW, nW == 0 ? "noch leer" : eW == nW ? "✓ alles dabei (" + nW + ")" : eW + " von " + nW + " dabei"),
+                Ui.BLAU, !neuW.isEmpty(), v -> ast(EditorActivity.R_WERKZEUG)), spalte(false));
         inhalt.addView(r1, zeile(Ui.dp(this, 10)));
 
         LinearLayout r2 = reihe();
-        r2.addView(kachel("✅", "Aufgaben",
+        r2.addView(kachel("✅", "Aufgaben", mitNeu(neuA,
                 (nA == 0 ? "noch leer" : eA == nA ? "✓ alles erledigt (" + nA + ")" : eA + " von " + nA + " erledigt")
                         + (AufgabenAnsicht.anzahlHeute(liste, false) == 0 ? "" : "\n☀️ heute " + AufgabenAnsicht.anzahlHeute(liste, true)
-                        + "/" + AufgabenAnsicht.anzahlHeute(liste, false)),
-                Ui.GRUEN, false, v -> ast(EditorActivity.R_AUFGABEN)), spalte(true));
+                        + "/" + AufgabenAnsicht.anzahlHeute(liste, false))),
+                Ui.GRUEN, !neuA.isEmpty(), v -> ast(EditorActivity.R_AUFGABEN)), spalte(true));
         r2.addView(kachel("📝", "Notiz",
                 liste.notiz == null || liste.notiz.trim().isEmpty() ? "leer" : kurz(liste.notiz),
                 Ui.LILA, false, v -> notiz()), spalte(false));
@@ -139,20 +156,22 @@ public class BaustelleActivity extends Activity {
             if (r.unterschrieben()) uR++;
             if (letzter == null || r.tag > letzter.tag) letzter = r;
         }
-        inhalt.addView(kachel("📋", "Rapport",
+        String neuR = Stempel.neuText(this, liste, Stempel.rapport(Rapport.RAPPORT)), neuD = Stempel.neuText(this, liste, Stempel.rapport(Rapport.DOKU)),
+                neuAb = Stempel.neuText(this, liste, Stempel.rapport(Rapport.ABNAHME));
+        inhalt.addView(kachel("📋", "Rapport", mitNeu(neuR,
                 nR == 0 ? "Tagesbericht mit Stunden, Material, Fotos –\nKunde unterschreibt am Handy"
                         : nR + (nR == 1 ? " Rapport" : " Rapporte") + (uR == nR ? ", alle unterschrieben" : ", " + (nR - uR) + " offen")
-                        + "\nzuletzt " + Zeiten.datum(letzter.tag),
-                Ui.AKZENT, false, v -> dokumente(Rapport.RAPPORT)), zeile(Ui.dp(this, 10)));
+                        + "\nzuletzt " + Zeiten.datum(letzter.tag)),
+                Ui.AKZENT, !neuR.isEmpty(), v -> dokumente(Rapport.RAPPORT)), zeile(Ui.dp(this, 10)));
 
         LinearLayout r4 = reihe();
-        r4.addView(kachel("📷", "Doku",
-                nD == 0 ? "Bautagebuch mit Fotos" : nD + (nD == 1 ? " Eintrag" : " Einträge") + "\nzuletzt " + Zeiten.datum(letzteDoku.tag),
-                Ui.LILA, false, v -> dokumente(Rapport.DOKU)), spalte(true));
-        r4.addView(kachel("✅", "Abnahme",
+        r4.addView(kachel("📷", "Doku", mitNeu(neuD,
+                nD == 0 ? "Bautagebuch mit Fotos" : nD + (nD == 1 ? " Eintrag" : " Einträge") + "\nzuletzt " + Zeiten.datum(letzteDoku.tag)),
+                Ui.LILA, !neuD.isEmpty(), v -> dokumente(Rapport.DOKU)), spalte(true));
+        r4.addView(kachel("✅", "Abnahme", mitNeu(neuAb,
                 nAb == 0 ? "Protokoll mit Mängeln" : offeneMaengel > 0 ? "⚠ " + offeneMaengel + " offene Mängel"
-                        : nAb + (nAb == 1 ? " Abnahme" : " Abnahmen"),
-                Ui.GRUEN, offeneMaengel > 0, v -> dokumente(Rapport.ABNAHME)), spalte(false));
+                        : nAb + (nAb == 1 ? " Abnahme" : " Abnahmen")),
+                Ui.GRUEN, offeneMaengel > 0 || !neuAb.isEmpty(), v -> dokumente(Rapport.ABNAHME)), spalte(false));
         inhalt.addView(r4, zeile(Ui.dp(this, 18)));
 
         // Microsoft Teams: ein Team pro Baustelle
@@ -203,6 +222,9 @@ public class BaustelleActivity extends Activity {
         k.setLayoutParams(lp);
         return k;
     }
+
+    /** „● 2 neu von MM“ vor den Stand setzen (Änderungen anderer seit dem letzten Ansehen). */
+    private static String mitNeu(String neu, String stand) { return neu.isEmpty() ? stand : neu + "\n" + stand; }
 
     /** Große Kachel: Symbol, Name, Stand. Farbiger Rand links zeigt den Ast. */
     private View kachel(String symbol, String titel, String stand, int farbe, boolean betont, View.OnClickListener klick) {
@@ -367,7 +389,7 @@ public class BaustelleActivity extends Activity {
 
     private void arbeitsanweisung() {
         if (liste.awDatei == null || liste.awDatei.isEmpty()) {
-            AwImport.starten(this, liste.positionen.size());
+            AwImport.starten(this, liste.positionen.size(), liste, this::speichern);
             return;
         }
         boolean pdf = AwImport.hatPdf(this, liste);
@@ -376,7 +398,7 @@ public class BaustelleActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(liste.awDatei)
                 .setItems(punkte, (d, w) -> {
                     if (pdf && w == 0) AwImport.pdfOeffnen(this, liste);
-                    else AwImport.starten(this, liste.positionen.size());
+                    else AwImport.starten(this, liste.positionen.size(), liste, this::speichern);
                 })
                 .setNegativeButton("Schließen", null).show();
     }
@@ -412,7 +434,7 @@ public class BaustelleActivity extends Activity {
         switch (item.getItemId()) {
             case android.R.id.home: finish(); return true;
             case 1: EditorActivity.kopfdatenDialog(this, liste, this::speichern); return true;
-            case 2: AwImport.starten(this, liste.positionen.size()); return true;
+            case 2: AwImport.starten(this, liste.positionen.size(), liste, this::speichern); return true;
             case 3: DateiAustausch.senden(this, liste); return true;
         }
         return super.onOptionsItemSelected(item);

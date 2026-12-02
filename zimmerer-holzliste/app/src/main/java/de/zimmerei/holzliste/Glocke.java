@@ -111,8 +111,8 @@ public final class Glocke {
         return n;
     }
 
-    /** Hat einen Erledigt-/Gesehen-Knopf (Termine nicht). */
-    public static boolean abhakbar(Eintrag e) { return !TERMIN.equals(e.art); }
+    /** Gesehen-/Erledigt-Knöpfe und Erinnerungston nur bei Erwähnungen – Änderungen, Mails und Termine werden nur angezeigt. */
+    public static boolean abhakbar(Eintrag e) { return ERWAEHNUNG.equals(e.art); }
 
     /** Meldungen, die noch niemand angefasst hat (weder gesehen noch erledigt) – für den Erinnerungston. */
     public static List<Eintrag> offene(Context c) {

@@ -13,6 +13,9 @@ import java.util.regex.Pattern;
 
 /** Ein Werkzeug / Gerät für die Baustelle (Reiter „Werkzeug“ einer Liste) und die automatischen Vorschläge. */
 public class Werkzeug {
+    /** Zuletzt bearbeitet von / am (siehe Stempel). */
+    public String von = "";
+    public long am;
 
     public String name = "";
     public Integer anzahl;          // null = 1 / nicht angegeben

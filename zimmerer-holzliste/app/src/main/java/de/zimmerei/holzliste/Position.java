@@ -27,6 +27,9 @@ public class Position {
     public static final String TITEL = "titel";
 
     public String typ = HOLZ;
+    /** Zuletzt bearbeitet von / am (siehe Stempel). */
+    public String von = "";
+    public long am;
     public String bezeichnung = "";
     public Double stueck;
     public Double breite;     // cm (Rohmaß; bei Platten: Plattenbreite)

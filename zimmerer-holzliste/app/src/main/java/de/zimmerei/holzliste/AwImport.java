@@ -53,12 +53,38 @@ public final class AwImport {
         }
     }
 
+    /**
+     * Bei einer Team-Baustelle: die PDF aus den Dateien des Teams wählen (nicht vom Handy).
+     * Sonst wie bisher die Dateiauswahl des Handys.
+     */
+    public static void starten(Activity act, int index, Holzliste liste, Fertig fertig) {
+        if (liste != null && TeamSync.verknuepft(liste) && liste.teamDrive != null && !liste.teamDrive.isEmpty()) {
+            einfuegenBei = index;
+            TeamsDateien.pdfWaehlen(act, liste, null, "Dateien · " + liste.teamName, (name, bytes) -> {
+                try {
+                    java.io.File f = new java.io.File(act.getCacheDir(), "aw_aus_team.pdf");
+                    try (FileOutputStream out = new FileOutputStream(f)) { out.write(bytes); }
+                    einlesen(act, Uri.fromFile(f), name, liste, fertig);
+                } catch (Exception e) {
+                    Toast.makeText(act, "PDF konnte nicht gespeichert werden: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            }, () -> starten(act, index));
+            return;
+        }
+        starten(act, index);
+    }
+
     /** Aus Activity.onActivityResult aufrufen. @return true wenn behandelt */
     public static boolean onActivityResult(Activity act, int req, int res, Intent data, Holzliste liste, Fertig fertig) {
         if (req != REQ_PDF) return false;
         if (res != Activity.RESULT_OK || data == null || data.getData() == null) return true;
         Uri uri = data.getData();
-        String name = KatalogAuswahl.dateiname(act, uri);
+        einlesen(act, uri, KatalogAuswahl.dateiname(act, uri), liste, fertig);
+        return true;
+    }
+
+    /** PDF lesen und die Vorschau zeigen (vom Handy oder aus Teams). */
+    static void einlesen(Activity act, Uri uri, String name, Holzliste liste, Fertig fertig) {
 
         LinearLayout l = new LinearLayout(act);
         int p = Ui.dp(act, 24);
@@ -98,7 +124,6 @@ public final class AwImport {
                 }
             });
         }).start();
-        return true;
     }
 
     /** Vorschau mit Häkchen: Überschriften, Material, Kopfdaten, Arbeitsschritte. */

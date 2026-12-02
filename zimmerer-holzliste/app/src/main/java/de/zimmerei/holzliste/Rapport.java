@@ -27,6 +27,9 @@ public class Rapport {
             ABGELEHNT = "Abgelehnt";
 
     public String id = UUID.randomUUID().toString();
+    /** Zuletzt bearbeitet von / am (siehe Stempel). */
+    public String von = "";
+    public long am;
     /** Art des Dokuments: {@link #RAPPORT}, {@link #DOKU} oder {@link #ABNAHME}. */
     public String art = RAPPORT;
     /** Tag des Rapports (Tagesbeginn in Millisekunden). */

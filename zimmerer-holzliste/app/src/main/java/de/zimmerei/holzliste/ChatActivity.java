@@ -56,16 +56,82 @@ public class ChatActivity extends Activity {
     /** Für Tests: Graph ersetzen. */
     static Graph testGraph;
 
+    /** Aus einer Baustelle geöffnet: deren Team-Kanal (dann gibt es den Schalter Team-Chat / Alle). */
+    static final String EXTRA_TEAM = "team", EXTRA_KANAL = "kanal", EXTRA_NAME = "name";
+    private String teamT = "", kanalT = "", nameT = "";
+    /** true = Team-Chat der Baustelle, false = Firmen-Chat (alle). */
+    private boolean imTeam;
+    private TextView knopfTeam, knopfAlle;
+
+    private boolean hatTeam() { return !teamT.isEmpty() && !kanalT.isEmpty(); }
+    private String aktTeam() { return imTeam ? teamT : Chat.teamId(this); }
+    private String aktKanal() { return imTeam ? kanalT : Chat.kanalId(this); }
+    private String aktName() { return imTeam ? nameT : Chat.name(this); }
+    private boolean aktiv() { return imTeam ? hatTeam() : Chat.eingerichtet(this); }
+
+    /** Zwischen Team-Chat und Firmen-Chat umschalten. */
+    void umschalten(boolean team) {
+        if (team == imTeam) return;
+        imTeam = team;
+        nachrichten.clear();
+        adapter.notifyDataSetChanged();
+        personen = new ArrayList<>();
+        antwortAuf = null;
+        antwortLeiste.setVisibility(View.GONE);
+        schalterZeigen();
+        setTitle("💬 " + aktName());
+        zustandZeigen();
+        abrufen();
+    }
+
+    private void schalterZeigen() {
+        if (knopfTeam == null) return;
+        for (TextView k : new TextView[]{knopfTeam, knopfAlle}) {
+            boolean an = (k == knopfTeam) == imTeam;
+            k.setTextColor(an ? Ui.WEISS : Ui.PRIMAER);
+            k.setBackground(Ui.rounded(an ? Ui.PRIMAER : Ui.WEISS, Ui.PRIMAER, Ui.dp(this, 18), Ui.dp(this, 2)));
+        }
+    }
+
     private Graph graph() { return testGraph != null ? testGraph : TeamSync.graph(this); }
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (getActionBar() != null) getActionBar().setDisplayHomeAsUpEnabled(true);
-        setTitle("💬 " + Chat.name(this));
+        Intent in = getIntent();
+        teamT = in.getStringExtra(EXTRA_TEAM) == null ? "" : in.getStringExtra(EXTRA_TEAM);
+        kanalT = in.getStringExtra(EXTRA_KANAL) == null ? "" : in.getStringExtra(EXTRA_KANAL);
+        nameT = in.getStringExtra(EXTRA_NAME) == null ? "Team-Chat" : in.getStringExtra(EXTRA_NAME);
+        imTeam = hatTeam(); // aus der Baustelle: immer der passende Team-Chat
+        setTitle("💬 " + aktName());
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(0xFFECE5DD);
+        if (hatTeam()) { // Schalter: 👥 Team-Chat | 🏢 Alle
+            LinearLayout sch = new LinearLayout(this);
+            sch.setBackgroundColor(Ui.WEISS);
+            sch.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
+            knopfTeam = Ui.text(this, "👥  " + nameT, 15, Ui.PRIMAER, true);
+            knopfAlle = Ui.text(this, "🏢  Alle", 15, Ui.PRIMAER, true);
+            for (TextView k : new TextView[]{knopfTeam, knopfAlle}) {
+                k.setGravity(Gravity.CENTER);
+                k.setSingleLine(true);
+                k.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                k.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
+            }
+            knopfTeam.setOnClickListener(v -> umschalten(true));
+            knopfAlle.setOnClickListener(v -> {
+                if (!Chat.eingerichtet(this)) { Toast.makeText(this, "Firmen-Chat erst in den Einstellungen wählen (⚙️ → Microsoft Teams)", Toast.LENGTH_LONG).show(); return; }
+                umschalten(false);
+            });
+            LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, Ui.dp(this, 38), 2);
+            l1.setMarginEnd(Ui.dp(this, 8));
+            sch.addView(knopfTeam, l1);
+            sch.addView(knopfAlle, new LinearLayout.LayoutParams(0, Ui.dp(this, 38), 1));
+            root.addView(sch);
+            schalterZeigen();
+        }
 
         android.widget.FrameLayout rahmen = new android.widget.FrameLayout(this);
         lv = new ListView(this);
@@ -131,14 +197,14 @@ public class ChatActivity extends Activity {
         root.addView(leiste);
         setContentView(root);
 
-        if (getIntent().getBooleanExtra(EXTRA_KANAL_WAEHLEN, false) || (TeamsKonto.angemeldet(this) && !Chat.eingerichtet(this))) kanalWaehlen();
+        if (getIntent().getBooleanExtra(EXTRA_KANAL_WAEHLEN, false) || (!imTeam && TeamsKonto.angemeldet(this) && !Chat.eingerichtet(this))) kanalWaehlen();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         laeuft = true;
-        setTitle("💬 " + Chat.name(this));
+        setTitle("💬 " + aktName());
         zustandZeigen();
         abrufen();
     }
@@ -152,9 +218,9 @@ public class ChatActivity extends Activity {
 
     private void zustandZeigen() {
         boolean an = TeamsKonto.angemeldet(this) || testGraph != null;
-        eingabe.setEnabled(an && Chat.eingerichtet(this));
+        eingabe.setEnabled(an && aktiv());
         if (!an) leer.setText("Für den Chat mit Microsoft anmelden:\nauf der Startseite den Teams-Knopf antippen.");
-        else if (!Chat.eingerichtet(this)) leer.setText("Noch kein Chat-Kanal gewählt.\n⋮ → „Kanal wählen“");
+        else if (!aktiv()) leer.setText("Noch kein Chat-Kanal gewählt.\n⋮ → „Kanal wählen“");
         else if (nachrichten.isEmpty()) leer.setText(laedt ? "Wird geladen …" : "Noch keine Nachrichten.\nSchreib die erste!");
         leer.setVisibility(nachrichten.isEmpty() ? View.VISIBLE : View.GONE);
     }
@@ -163,9 +229,10 @@ public class ChatActivity extends Activity {
 
     void abrufen() {
         ui.removeCallbacksAndMessages(null);
-        if (!Chat.eingerichtet(this) || !(TeamsKonto.angemeldet(this) || testGraph != null)) return;
+        if (!aktiv() || !(TeamsKonto.angemeldet(this) || testGraph != null)) return;
         laedt = true;
-        String team = Chat.teamId(this), kanal = Chat.kanalId(this);
+        String team = aktTeam(), kanal = aktKanal();
+        boolean modus = imTeam;
         new Thread(() -> {
             List<Chat.Nachricht> l = null;
             List<Graph.Person> p = null;
@@ -187,6 +254,7 @@ public class ChatActivity extends Activity {
             ui.post(() -> {
                 laedt = false;
                 if (isFinishing()) return;
+                if (modus != imTeam) return; // inzwischen umgeschaltet
                 if (fl != null) {
                     boolean neu = fl.size() != nachrichten.size()
                             || (!fl.isEmpty() && !fl.get(fl.size() - 1).id.equals(nachrichten.isEmpty() ? "" : nachrichten.get(nachrichten.size() - 1).id));
@@ -196,13 +264,13 @@ public class ChatActivity extends Activity {
                         adapter.notifyDataSetChanged();
                     }
                     personen = fp;
-                    if (!fl.isEmpty()) Chat.gelesen(this, fl.get(fl.size() - 1).zeit);
+                    if (!fl.isEmpty() && !imTeam) Chat.gelesen(this, fl.get(fl.size() - 1).zeit);
                 } else if (ff != null && nachrichten.isEmpty()) {
                     leer.setText("Chat nicht erreichbar:\n" + ff);
                 }
                 zustandZeigen();
-                if (fl == null && ff != null && !nachrichten.isEmpty()) setTitle("💬 " + Chat.name(this) + " · offline");
-                else setTitle("💬 " + Chat.name(this));
+                if (fl == null && ff != null && !nachrichten.isEmpty()) setTitle("💬 " + aktName() + " · offline");
+                else setTitle("💬 " + aktName());
                 if (laeuft) ui.postDelayed(this::abrufen, TAKT);
             });
         }).start();
@@ -212,12 +280,12 @@ public class ChatActivity extends Activity {
 
     void senden() {
         String text = eingabe.getText().toString().trim();
-        if (text.isEmpty() || !Chat.eingerichtet(this)) return;
+        if (text.isEmpty() || !aktiv()) return;
         List<Graph.Person> wer = new ArrayList<>();
         for (Graph.Person p : erwaehnt) if (text.contains("@" + p.name)) wer.add(p);
         String antwort = antwortAuf == null ? null : (antwortAuf.antwortAuf.isEmpty() ? antwortAuf.id : antwortAuf.antwortAuf);
         senden.setEnabled(false);
-        String team = Chat.teamId(this), kanal = Chat.kanalId(this);
+        String team = aktTeam(), kanal = aktKanal();
         new Thread(() -> {
             String fehler = null;
             try {
@@ -339,9 +407,11 @@ public class ChatActivity extends Activity {
                                     .setMessage(kanaele.isEmpty() ? "Tipp: In Teams einen Kanal „Mitarbeiter-Chat“ anlegen." : null)
                                     .setItems(kn, (d2, w2) -> {
                                         Chat.einrichten(this, t.id, kanaele.get(w2).optString("id"), t.name + " › " + kn[w2]);
+                                        imTeam = false;
+                                        schalterZeigen();
                                         nachrichten.clear();
                                         adapter.notifyDataSetChanged();
-                                        setTitle("💬 " + Chat.name(this));
+                                        setTitle("💬 " + aktName());
                                         zustandZeigen();
                                         abrufen();
                                     }).setNegativeButton("Abbrechen", null).show();

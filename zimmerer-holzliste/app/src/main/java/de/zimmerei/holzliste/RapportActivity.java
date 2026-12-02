@@ -89,6 +89,7 @@ public class RapportActivity extends Activity {
             finish();
             return;
         }
+        if (rapport == null) Stempel.oeffnen(this, baustelle.id, Stempel.rapport(art)); // Liste: Änderungen anderer markieren
         render();
     }
 
@@ -224,6 +225,8 @@ public class RapportActivity extends Activity {
                 s.append("\n✎ Entwurf – nicht abgeschlossen · ").append(entwurfFrist(r));
                 farbe = Ui.AKZENT;
             }
+            String stp = Stempel.text(r.von, r.am);
+            if (!stp.isEmpty()) s.append("\n").append(Stempel.neu(this, baustelle.id, Stempel.rapport(r.art), r.von, r.am) ? "● neu · " : "").append(stp);
             View k = karte((r.entwurf ? "✎ " : Rapport.symbol(r.art) + "  ") + new SimpleDateFormat("EE, dd.MM.yyyy", DE).format(new Date(r.tag)) + "  ·  " + r.titel,
                     s.toString(), farbe);
             k.setOnClickListener(v -> oeffnen(r));

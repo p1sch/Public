@@ -69,10 +69,11 @@ public class EditorActivity extends Activity {
         }
         if (getActionBar() != null) getActionBar().setDisplayHomeAsUpEnabled(true);
         reiter = getIntent().getIntExtra(EXTRA_REITER, R_MATERIAL);
+        Stempel.oeffnen(this, liste.id, reiter == R_WERKZEUG ? Stempel.WERKZEUG : reiter == R_AUFGABEN ? Stempel.AUFGABEN : Stempel.MATERIAL);
         AufgabenAnsicht.modusHeute = null; // je Baustelle neu: Heute, wenn etwas für heute ausgewählt ist
         setContentView(buildLayout());
         render();
-        if (state == null && getIntent().getBooleanExtra(EXTRA_AW, false)) AwImport.starten(this, 0);
+        if (state == null && getIntent().getBooleanExtra(EXTRA_AW, false)) AwImport.starten(this, 0, liste, this::speichern);
         else if (state == null && getIntent().getBooleanExtra(EXTRA_NEU, false)) kopfdatenDialog(this, liste, this::speichern);
     }
 
@@ -139,7 +140,7 @@ public class EditorActivity extends Activity {
         vorschlagBtn.setOnClickListener(v -> {
             if (reiter == R_MATERIAL && auswahlModus) auswahlBeenden();
             else if (reiter == R_AUFGABEN && AufgabenAnsicht.heuteModus(liste) && !liste.aufgaben.isEmpty()) AufgabenAnsicht.heuteWaehlen(this, liste, this::speichern);
-            else if (reiter == R_AUFGABEN) AwImport.starten(this, liste.positionen.size());
+            else if (reiter == R_AUFGABEN) AwImport.starten(this, liste.positionen.size(), liste, this::speichern);
             else WerkzeugAnsicht.vorschlaege(this, liste, null, this::speichern);
         });
         LinearLayout.LayoutParams lpV = new LinearLayout.LayoutParams(0, Ui.dp(this, 58), 1);
@@ -290,6 +291,8 @@ public class EditorActivity extends Activity {
             w.setPadding(0, Ui.dp(this, 2), 0, 0);
             mitte.addView(w);
         }
+        TextView stp = Stempel.zeile(this, liste.id, Stempel.MATERIAL, p.von, p.am);
+        if (stp != null) mitte.addView(stp);
         card.addView(mitte, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         if (auswahlModus) {
             CheckBox cb = auswahlKaestchen(p);
@@ -586,7 +589,7 @@ public class EditorActivity extends Activity {
                 .setAdapter(ad, (d, w) -> {
                     String typ = items[w][0];
                     if (AW.equals(typ)) {
-                        AwImport.starten(this, index);
+                        AwImport.starten(this, index, liste, this::speichern);
                     } else if (KATALOG.equals(typ)) {
                         KatalogAuswahl.zeigen(this, null, a -> {
                             Position p = new Position();
@@ -889,7 +892,7 @@ public class EditorActivity extends Activity {
             case M_KOPF: kopfdatenDialog(this, liste, this::speichern); return true;
             case M_PASTE: ausZwischenablage(); return true;
             case M_KATALOG: KatalogAuswahl.verwalten(this); return true;
-            case M_AW: AwImport.starten(this, liste.positionen.size()); return true;
+            case M_AW: AwImport.starten(this, liste.positionen.size(), liste, this::speichern); return true;
             case M_WZ: WerkzeugAnsicht.vorschlaege(this, liste, null, this::speichern); return true;
             case M_TITEL: { Position t = new Position(); t.typ = Position.TITEL; neuePosition(t, liste.positionen.size()); } return true;
         }

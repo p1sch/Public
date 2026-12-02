@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
             return true;
         });
 
-        leer = Ui.text(this, "Noch keine Baustelle angelegt.\n\nTippe unten auf  „＋ Neue Baustelle“ –\nleer, aus einer Arbeitsanweisung (PDF) oder aus einem Microsoft Team.\n\nJede Baustelle hat Material, Werkzeug und Aufgaben.", 16, Ui.GRAU, false);
+        leer = Ui.text(this, LEER_TEXT, 16, Ui.GRAU, false);
         leer.setGravity(Gravity.CENTER);
         leer.setPadding(Ui.dp(this, 32), 0, Ui.dp(this, 32), 0);
 
@@ -101,6 +101,18 @@ public class MainActivity extends Activity {
         lpZ.setMargins(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), 0);
         root.addView(knopfZeile, lpZ);
 
+        // 🔍 Suche + ⇅ Sortieren
+        String[] sortWerte = {Einstellungen.SORT_GEAENDERT, Einstellungen.SORT_NAME, Einstellungen.SORT_DATUM};
+        int[] sortIdx = {0};
+        for (int i = 0; i < sortWerte.length; i++) if (sortWerte[i].equals(Einstellungen.sortierung(this))) sortIdx[0] = i;
+        LinearLayout such = Suchleiste.bauen(this, "Baustelle suchen …",
+                new String[]{"Zuletzt geändert zuerst", "Nach Name (A–Z)", "Nach Datum (neueste zuerst)"}, sortIdx,
+                s -> { suche = s; listeNeu(); },
+                () -> { Einstellungen.setze(this, Einstellungen.SORTIERUNG, sortWerte[sortIdx[0]]); sortieren(); listeNeu(); });
+        LinearLayout.LayoutParams lpS = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lpS.setMargins(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), 0);
+        root.addView(such, lpS);
+
         android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
         frame.addView(lv);
         frame.addView(leer, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -129,9 +141,7 @@ public class MainActivity extends Activity {
         listen.clear();
         listen.addAll(Storage.alle(this));
         sortieren();
-        eintraegeAufbauen();
-        adapter.notifyDataSetChanged();
-        leer.setVisibility(listen.isEmpty() ? View.VISIBLE : View.GONE);
+        listeNeu();
         knoepfeAnzeigen();
         glockeAbrufen();
         erinnerungEinrichten();
@@ -223,15 +233,31 @@ public class MainActivity extends Activity {
     }
 
     /** Team-Baustellen zuerst (im Vordergrund), danach die Baustellen nur auf dem Handy. */
+    private String suche = "";
+    private static final String LEER_TEXT = "Noch keine Baustelle angelegt.\n\nTippe unten auf  „＋ Neue Baustelle“ –\nleer, aus einer Arbeitsanweisung (PDF) oder aus einem Microsoft Team.\n\nJede Baustelle hat Material, Werkzeug und Aufgaben.";
+
+    /** Nach Suche/Sortierung/Favorit neu zeichnen. */
+    private void listeNeu() {
+        eintraegeAufbauen();
+        adapter.notifyDataSetChanged();
+        leer.setText(listen.isEmpty() ? LEER_TEXT : "Keine Baustelle passt zu „" + suche.trim() + "“");
+        leer.setVisibility(eintraege.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
     private void eintraegeAufbauen() {
         eintraege.clear();
-        List<Holzliste> team = new ArrayList<>(), handy = new ArrayList<>();
-        for (Holzliste h : listen) (TeamSync.verknuepft(h) ? team : handy).add(h);
+        java.util.Set<String> fav = Suchleiste.favoriten(this, Suchleiste.BAUSTELLEN);
+        List<Holzliste> stern = new ArrayList<>(), team = new ArrayList<>(), handy = new ArrayList<>();
+        for (Holzliste h : listen) {
+            if (!Suchleiste.passt(suche, h.titel(), h.kunde, h.bauteil, h.teamName, h.datum)) continue;
+            (fav.contains(h.id) ? stern : TeamSync.verknuepft(h) ? team : handy).add(h);
+        }
+        if (!stern.isEmpty()) { eintraege.add("⭐  FAVORITEN"); eintraege.addAll(stern); }
         if (!team.isEmpty()) {
             eintraege.add("👥  AUS MEINEN TEAMS");
             eintraege.addAll(team);
-            if (!handy.isEmpty()) eintraege.add("📱  NUR AUF DEM HANDY");
         }
+        if (!handy.isEmpty() && (!team.isEmpty() || !stern.isEmpty())) eintraege.add("📱  NUR AUF DEM HANDY");
         eintraege.addAll(handy);
     }
 
@@ -295,7 +321,10 @@ public class MainActivity extends Activity {
 
     private void aktionen(Holzliste h) {
         new AlertDialog.Builder(this).setTitle(h.titel())
-                .setItems(new String[]{"Öffnen", "Kopieren (als Vorlage)", "Löschen"}, (d, w) -> {
+                .setItems(new String[]{"Öffnen", Suchleiste.istFavorit(this, Suchleiste.BAUSTELLEN, h.id) ? "☆ Favorit entfernen" : "⭐ Als Favorit oben anpinnen",
+                        "Kopieren (als Vorlage)", "Löschen"}, (d, w) -> {
+                    if (w == 1) { Suchleiste.umschalten(this, Suchleiste.BAUSTELLEN, h.id); listeNeu(); return; }
+                    if (w > 1) w--;
                     if (w == 0) oeffnen(h, false);
                     else if (w == 1) { Storage.duplizieren(this, h); onResume(); }
                     else new AlertDialog.Builder(this).setMessage("Baustelle „" + h.titel() + "“ wirklich löschen?")
@@ -449,6 +478,8 @@ public class MainActivity extends Activity {
             right.addView(m3);
             right.addView(n);
             card.addView(right);
+            boolean fav = Suchleiste.istFavorit(MainActivity.this, Suchleiste.BAUSTELLEN, h.id);
+            card.addView(Suchleiste.stern(MainActivity.this, fav, () -> { Suchleiste.umschalten(MainActivity.this, Suchleiste.BAUSTELLEN, h.id); listeNeu(); }));
 
             LinearLayout wrap = new LinearLayout(MainActivity.this);
             wrap.setPadding(0, Ui.dp(MainActivity.this, 4), 0, Ui.dp(MainActivity.this, 4));

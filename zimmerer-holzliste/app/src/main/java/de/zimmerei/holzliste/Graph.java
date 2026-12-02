@@ -369,6 +369,26 @@ public class Graph {
         }
     }
 
+    /** Inhalt eines Ordners im Team-Speicher (ordner null = oberste Ebene): Ordner zuerst, dann Dateien, je alphabetisch. */
+    public List<JSONObject> ordnerInhalt(String drive, String ordner) throws IOException {
+        List<JSONObject> out = new ArrayList<>();
+        String url = BASIS + "/drives/" + drive + (ordner == null || ordner.isEmpty() ? "/root" : "/items/" + ordner)
+                + "/children?$select=id,name,size,folder,file,lastModifiedDateTime&$top=200";
+        while (url != null) {
+            JSONObject o = anfrage("GET", url, null, null, null).json();
+            JSONArray a = o.optJSONArray("value");
+            if (a != null) for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i) != null) out.add(a.optJSONObject(i));
+            url = o.optString("@odata.nextLink", null);
+            if ("".equals(url)) url = null;
+        }
+        java.text.Collator col = java.text.Collator.getInstance(java.util.Locale.GERMANY);
+        out.sort((x, y) -> {
+            int fx = x.has("folder") ? 0 : 1, fy = y.has("folder") ? 0 : 1;
+            return fx != fy ? fx - fy : col.compare(x.optString("name"), y.optString("name"));
+        });
+        return out;
+    }
+
     public byte[] laden(String drive, String itemId) throws IOException {
         return anfrage("GET", BASIS + "/drives/" + drive + "/items/" + itemId + "/content", null, null, null).body;
     }

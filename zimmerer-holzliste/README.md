@@ -157,6 +157,17 @@ Person bekommt im Kanal der Baustelle eine echte **Teams-Erwähnung** („@Tim �
 Teams-Benachrichtigung, und in der App Glocke, Widget und Erinnerungston. In der Liste steht „👤 für dich“ bzw. der Name.
 Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
 
+## Neu im ersten Update
+
+- **💬 Team-Chat auf der Baustelle:** oben auf der Baustellen-Seite. Der Chat öffnet immer im Kanal des Baustellen-Teams; oben
+  schaltet man zwischen **👥 Team-Chat** und **🏢 Alle** (Firmen-Chat aus den Einstellungen) um.
+- **🔍 Suche, ⇅ Sortieren, ⭐ Favoriten** auf der Startseite und in „Meine Teams“. Stern antippen = oben anpinnen.
+- **„bearbeitet 12.12.26 FP“:** unter jedem Material, Werkzeug, jeder Aufgabe und jedem Bericht steht, wer zuletzt geändert hat.
+  Änderungen anderer seit dem letzten Ansehen sind **orange „● neu“** markiert, die Kacheln der Baustelle zeigen „● 2 neu von MM“.
+- **🔔 Glocke:** Gesehen/Erledigt-Knöpfe und Erinnerungston nur noch bei **Erwähnungen**; Änderungen und Mails werden nur angezeigt.
+- **📄 Arbeitsanweisung aus Teams:** Bei Team-Baustellen öffnet „PDF einlesen“ die **Dateien des Teams** (Ordner durchblättern,
+  PDF antippen). „📱 Vom Handy“ gibt es nur noch als Ausweichknopf, z. B. ohne Netz.
+
 ## 💬 Firmen-Chat (wie eine WhatsApp-Gruppe)
 
 Auf der Startseite **💬 Chat** antippen: ein gemeinsamer Chat für alle Mitarbeiter – eigene Nachrichten grün rechts,

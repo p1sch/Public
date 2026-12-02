@@ -7,6 +7,9 @@ import org.json.JSONObject;
 public class Aufgabe {
 
     public String text = "";
+    /** Zuletzt bearbeitet von / am (siehe Stempel). */
+    public String von = "";
+    public long am;
     public String abschnitt = "";   // Überschrift, unter der die Aufgabe steht (z. B. „Zimmererarbeiten“)
     public String info = "";        // z. B. „Pos. 2.5 · 20 m“
     public boolean erledigt;
