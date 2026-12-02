@@ -110,6 +110,7 @@ public class GlockeActivity extends Activity {
             lp.topMargin = Ui.dp(this, 8);
             inhalt.addView(t, lp);
         }
+        abschnitt(s, Glocke.FREIGABE, "🟠  FREIGABEN");
         abschnitt(s, Glocke.AENDERUNG, "📋  TEAM-BAUSTELLEN");
         abschnitt(s, Glocke.ERWAEHNUNG, "💬  ERWÄHNUNGEN IN TEAMS");
         abschnitt(s, Glocke.MAIL, "📧  E-MAILS (UNGELESEN)");
@@ -208,6 +209,14 @@ public class GlockeActivity extends Activity {
     }
 
     private void oeffnen(Glocke.Eintrag e) {
+        if (e.link.startsWith(Glocke.FREIGABE_LINK)) {
+            String id = e.link.substring(Glocke.FREIGABE_LINK.length());
+            Freigabe f = Freigabe.ausArchiv(this, id);
+            if (f != null && Freigabe.OFFEN.equals(f.status) && TeamsKonto.meineId(this).equalsIgnoreCase(f.anId))
+                FreigabeUi.entscheiden(this, f, this::aktualisieren);
+            else startActivity(new Intent(this, FreigabenActivity.class).putExtra(FreigabenActivity.EXTRA_ID, id));
+            return;
+        }
         if (Glocke.AENDERUNG.equals(e.art)) {
             Intent i = new Intent(this, BaustelleActivity.class);
             i.putExtra(BaustelleActivity.EXTRA_ID, e.baustelle);

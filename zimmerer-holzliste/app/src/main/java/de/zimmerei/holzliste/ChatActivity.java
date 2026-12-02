@@ -63,6 +63,10 @@ public class ChatActivity extends Activity {
     private boolean imTeam;
     private TextView knopfTeam, knopfAlle;
 
+    /** Freigaben in diesem Kanal (nach ID), für die Karten in den Sprechblasen. */
+    private java.util.Map<String, Freigabe> freigaben = new java.util.HashMap<>();
+    private volatile java.util.Map<String, Freigabe> freigabenNeu;
+
     private boolean hatTeam() { return !teamT.isEmpty() && !kanalT.isEmpty(); }
     private String aktTeam() { return imTeam ? teamT : Chat.teamId(this); }
     private String aktKanal() { return imTeam ? kanalT : Chat.kanalId(this); }
@@ -184,6 +188,15 @@ public class ChatActivity extends Activity {
             public void onTextChanged(CharSequence s, int a, int b, int c) {}
             public void afterTextChanged(Editable s) { vorschlaegeZeigen(); senden.setAlpha(s.toString().trim().isEmpty() ? 0.5f : 1f); }
         });
+        // 📎 links (bewusst weit weg vom Senden-Knopf): Foto, Datei, Freigabe anfragen
+        TextView klammer = Ui.text(this, "📎", 22, Ui.PRIMAER, false);
+        klammer.setGravity(Gravity.CENTER);
+        klammer.setContentDescription("Foto, Datei oder Freigabe");
+        klammer.setBackground(Ui.rounded(Ui.WEISS, 0, Ui.dp(this, 24), 0));
+        klammer.setOnClickListener(v -> anhangMenue());
+        LinearLayout.LayoutParams lpK = new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48));
+        lpK.setMarginEnd(Ui.dp(this, 6));
+        leiste.addView(klammer, lpK);
         leiste.addView(eingabe, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         senden = Ui.text(this, "➤", 22, Ui.WEISS, true);
         senden.setGravity(Gravity.CENTER);
@@ -194,6 +207,12 @@ public class ChatActivity extends Activity {
         LinearLayout.LayoutParams lpS = new LinearLayout.LayoutParams(Ui.dp(this, 48), Ui.dp(this, 48));
         lpS.setMarginStart(Ui.dp(this, 6));
         leiste.addView(senden, lpS);
+        anhangLeiste = Ui.text(this, "", 14, Ui.PRIMAER, true);
+        anhangLeiste.setBackground(Ui.rounded(Ui.WEISS, Ui.HELL, 0, Ui.dp(this, 1)));
+        anhangLeiste.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
+        anhangLeiste.setVisibility(View.GONE);
+        anhangLeiste.setOnClickListener(v -> anhangWeg());
+        root.addView(anhangLeiste);
         root.addView(leiste);
         setContentView(root);
 
@@ -245,6 +264,12 @@ public class ChatActivity extends Activity {
                 List<JSONObject> roh = g.kanalBeitraege(team, kanal, 50);
                 l = Chat.aus(roh, id);
                 p = Chat.personen(roh, id);
+                List<Freigabe> fr = Freigabe.aus(roh, team, kanal, modus ? nameT : Chat.name(this));
+                for (Freigabe x : fr) Freigabe.merken(this, x);
+                FreigabeMeldung.melden(this, fr);
+                java.util.Map<String, Freigabe> m = new java.util.HashMap<>();
+                for (Freigabe x : fr) m.put(x.id, x);
+                freigabenNeu = m;
             } catch (Exception e) {
                 fehler = e.getMessage();
             }
@@ -258,6 +283,7 @@ public class ChatActivity extends Activity {
                 if (fl != null) {
                     boolean neu = fl.size() != nachrichten.size()
                             || (!fl.isEmpty() && !fl.get(fl.size() - 1).id.equals(nachrichten.isEmpty() ? "" : nachrichten.get(nachrichten.size() - 1).id));
+                    if (freigabenNeu != null) { neu = neu || !freigabenNeu.keySet().equals(freigaben.keySet()); freigaben = freigabenNeu; }
                     if (neu) {
                         nachrichten.clear();
                         nachrichten.addAll(fl);
@@ -280,7 +306,10 @@ public class ChatActivity extends Activity {
 
     void senden() {
         String text = eingabe.getText().toString().trim();
-        if (text.isEmpty() || !aktiv()) return;
+        if ((text.isEmpty() && anhang == null) || !aktiv()) return;
+        android.net.Uri datei = anhang;
+        String dateiName = anhangName;
+        boolean bild = anhangBild;
         List<Graph.Person> wer = new ArrayList<>();
         for (Graph.Person p : erwaehnt) if (text.contains("@" + p.name)) wer.add(p);
         String antwort = antwortAuf == null ? null : (antwortAuf.antwortAuf.isEmpty() ? antwortAuf.id : antwortAuf.antwortAuf);
@@ -289,7 +318,10 @@ public class ChatActivity extends Activity {
         new Thread(() -> {
             String fehler = null;
             try {
-                graph().nachrichtSenden(team, kanal, antwort, text, wer);
+                Graph g = graph();
+                List<Graph.Datei> dateien = new ArrayList<>();
+                if (datei != null) dateien.add(hochladen(g, team, kanal, datei, dateiName, bild));
+                g.nachrichtSenden(team, kanal, antwort, text, wer, dateien);
             } catch (Exception e) {
                 fehler = e.getMessage();
             }
@@ -301,12 +333,115 @@ public class ChatActivity extends Activity {
                     return;
                 }
                 eingabe.setText("");
+                anhangWeg();
                 erwaehnt.clear();
                 antwortAuf = null;
                 antwortLeiste.setVisibility(View.GONE);
                 abrufen();
             });
         }).start();
+    }
+
+    // ================================================================ Anhänge: Fotos und Dateien
+
+    static final int REQ_KAMERA = 71, REQ_GALERIE = 72, REQ_DATEI = 73;
+    private android.net.Uri anhang;
+    private String anhangName = "", kameraDatei;
+    private boolean anhangBild;
+    private TextView anhangLeiste;
+
+    /** 📎: Foto, Bild, Datei – oder eine Freigabe anfragen. */
+    void anhangMenue() {
+        if (!aktiv()) { Toast.makeText(this, "Erst einen Chat-Kanal wählen", Toast.LENGTH_SHORT).show(); return; }
+        String[] w = {"📷  Foto aufnehmen", "🖼  Bild aus der Galerie", "📄  Datei (PDF, Excel …)", "🟠  Freigabe anfragen …", "📋  Freigaben-Archiv"};
+        new AlertDialog.Builder(this).setItems(w, (d, i) -> {
+            if (i == 0) kamera();
+            else if (i == 1) waehlen("image/*", REQ_GALERIE);
+            else if (i == 2) waehlen("*/*", REQ_DATEI);
+            else if (i == 3) FreigabeUi.anfragen(this, aktTeam(), aktKanal(), aktName(), eingabe.getText().toString().trim(), personen, () -> {
+                eingabe.setText("");
+                abrufen();
+            });
+            else startActivity(new Intent(this, FreigabenActivity.class));
+        }).show();
+    }
+
+    private void waehlen(String typ, int req) {
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType(typ).addCategory(Intent.CATEGORY_OPENABLE);
+        try { startActivityForResult(Intent.createChooser(i, "Auswählen"), req); }
+        catch (Exception e) { Toast.makeText(this, "Keine passende App gefunden", Toast.LENGTH_SHORT).show(); }
+    }
+
+    private void kamera() {
+        java.io.File dir = new java.io.File(getCacheDir(), "export");
+        if (!dir.exists()) dir.mkdirs();
+        kameraDatei = "kamera_" + System.currentTimeMillis() + ".jpg";
+        android.net.Uri uri = ExportProvider.uriFor(kameraDatei);
+        Intent i = new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+        i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri);
+        i.setClipData(ClipData.newRawUri("", uri));
+        i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try { startActivityForResult(i, REQ_KAMERA); } catch (Exception e) { Toast.makeText(this, "Keine Kamera-App gefunden", Toast.LENGTH_SHORT).show(); }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (res != RESULT_OK) return;
+        if (req == REQ_KAMERA && kameraDatei != null) {
+            java.io.File f = new java.io.File(new java.io.File(getCacheDir(), "export"), kameraDatei);
+            if (f.length() > 0) anhangSetzen(android.net.Uri.fromFile(f), "Foto_" + new SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.GERMANY).format(new Date()) + ".jpg", true);
+        } else if ((req == REQ_GALERIE || req == REQ_DATEI) && data != null && data.getData() != null) {
+            String name = KatalogAuswahl.dateiname(this, data.getData());
+            anhangSetzen(data.getData(), name == null || name.isEmpty() ? "Datei" : name, req == REQ_GALERIE || Chat.istBild(name));
+        }
+    }
+
+    void anhangSetzen(android.net.Uri u, String name, boolean bild) {
+        anhang = u;
+        anhangName = name;
+        anhangBild = bild;
+        anhangLeiste.setText((bild ? "🖼  " : "📄  ") + name + "   ✕");
+        anhangLeiste.setVisibility(View.VISIBLE);
+        senden.setAlpha(1f);
+    }
+
+    void anhangWeg() {
+        anhang = null;
+        anhangName = "";
+        anhangLeiste.setVisibility(View.GONE);
+        senden.setAlpha(eingabe.getText().toString().trim().isEmpty() ? 0.5f : 1f);
+    }
+
+    /** Datei in die Team-Dateien laden (Ordner „Chat-Anhänge“ des Kanals). Fotos werden vorher verkleinert. */
+    private Graph.Datei hochladen(Graph g, String team, String kanal, android.net.Uri u, String name, boolean bild) throws Exception {
+        byte[] daten;
+        String typ;
+        if (bild) {
+            String f = RapportDateien.fotoSpeichern(this, u); // dreht richtig, verkleinert, JPEG
+            java.io.File d = RapportDateien.datei(this, f);
+            daten = java.nio.file.Files.readAllBytes(d.toPath());
+            d.delete();
+            typ = "image/jpeg";
+            if (!name.toLowerCase(Locale.ROOT).endsWith(".jpg") && !name.toLowerCase(Locale.ROOT).endsWith(".jpeg")) name = name.replaceAll("\\.[A-Za-z0-9]+$", "") + ".jpg";
+        } else {
+            try (java.io.InputStream in = getContentResolver().openInputStream(u)) {
+                if (in == null) throw new java.io.IOException("Datei nicht lesbar");
+                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    b.write(buf, 0, n);
+                    if (b.size() > 50 * 1024 * 1024) throw new java.io.IOException("Datei zu groß (max. 50 MB)");
+                }
+                daten = b.toByteArray();
+            }
+            typ = getContentResolver().getType(u) == null ? "application/octet-stream" : getContentResolver().getType(u);
+        }
+        String[] ordner = g.dateiOrdner(team, kanal);
+        String sauber = name.replaceAll("[\\\\/:*?\"<>|#%]", "_");
+        String pfad = "Chat-Anhänge/" + new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.GERMANY).format(new Date()) + "_" + sauber;
+        return g.hochladen(ordner[0], ordner[1], pfad, daten, typ, null);
     }
 
     // ================================================================ @-Vorschläge
@@ -424,6 +559,7 @@ public class ChatActivity extends Activity {
     public boolean onCreateOptionsMenu(Menu menu) {
         menu.add(0, 1, 0, "Kanal wählen …");
         menu.add(0, 2, 1, "In Teams öffnen");
+        menu.add(0, 3, 2, "📋 Freigaben-Archiv");
         return true;
     }
 
@@ -431,6 +567,7 @@ public class ChatActivity extends Activity {
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == android.R.id.home) { finish(); return true; }
         if (item.getItemId() == 1) { kanalWaehlen(); return true; }
+        if (item.getItemId() == 3) { startActivity(new Intent(this, FreigabenActivity.class)); return true; }
         if (item.getItemId() == 2) {
             Intent app = getPackageManager().getLaunchIntentForPackage("com.microsoft.teams");
             if (app != null) startActivity(app);
@@ -491,9 +628,30 @@ public class ChatActivity extends Activity {
                 lz.bottomMargin = Ui.dp(ChatActivity.this, 4);
                 blase.addView(z, lz);
             }
-            TextView text = Ui.text(ChatActivity.this, "", 16, Ui.TEXT, false);
-            text.setText(hervorheben(n.text));
-            blase.addView(text);
+            String fid = Freigabe.idIn(n.text);
+            Freigabe fr = fid.isEmpty() ? null : freigaben.get(fid);
+            if (fr != null && n.antwortAuf.isEmpty()) {
+                // 🟠 Freigabe-Anfrage als Karte (mit Knöpfen, wenn ich entscheide)
+                blase.addView(FreigabeUi.karte(ChatActivity.this, fr, null, ChatActivity.this::abrufen));
+            } else if (!n.text.isEmpty()) {
+                TextView text = Ui.text(ChatActivity.this, "", 16, Ui.TEXT, !fid.isEmpty());
+                text.setText(hervorheben(n.text));
+                if (!fid.isEmpty()) text.setTextColor(n.text.contains("ABGELEHNT") ? 0xFFC62828 : n.text.contains("ANRUFEN") ? Ui.BLAU : Ui.GRUEN);
+                blase.addView(text);
+            }
+            for (String[] an : n.anhaenge) {
+                TextView a = Ui.text(ChatActivity.this, ("bild".equals(an[2]) ? "🖼  " : "📄  ") + an[0], 15, Ui.BLAU, true);
+                a.setPadding(Ui.dp(ChatActivity.this, 10), Ui.dp(ChatActivity.this, 8), Ui.dp(ChatActivity.this, 10), Ui.dp(ChatActivity.this, 8));
+                a.setBackground(Ui.rounded(n.meine ? 0xFFCFE9BA : 0xFFF1F4F8, 0, Ui.dp(ChatActivity.this, 8), 0));
+                a.setOnClickListener(v -> {
+                    if (an[1].isEmpty()) return;
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(an[1]))); }
+                    catch (Exception e) { Toast.makeText(ChatActivity.this, "Kann nicht geöffnet werden", Toast.LENGTH_SHORT).show(); }
+                });
+                LinearLayout.LayoutParams la = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                la.topMargin = Ui.dp(ChatActivity.this, 4);
+                blase.addView(a, la);
+            }
             TextView zeit = Ui.text(ChatActivity.this, new SimpleDateFormat("HH:mm", Locale.GERMANY).format(new Date(n.zeit)), 11, Ui.GRAU, false);
             zeit.setGravity(Gravity.END);
             blase.addView(zeit, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));

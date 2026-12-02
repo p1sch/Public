@@ -300,12 +300,32 @@ public class Graph {
     }
 
     public JSONObject nachrichtSenden(String teamId, String kanalId, String antwortAuf, String text, List<Person> erwaehnt) throws IOException {
+        return nachrichtSenden(teamId, kanalId, antwortAuf, text, erwaehnt, null);
+    }
+
+    /** GUID einer Datei für Teams-Anhänge: aus dem eTag „"{GUID},3"“. */
+    static String guid(Datei d) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\{?([0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})").matcher(d.eTag == null ? "" : d.eTag);
+        return m.find() ? m.group(1).toLowerCase(java.util.Locale.ROOT) : java.util.UUID.randomUUID().toString();
+    }
+
+    /** Nachricht mit Dateien (vorher in die Team-Dateien hochgeladen) als Teams-Anhänge. */
+    public JSONObject nachrichtSenden(String teamId, String kanalId, String antwortAuf, String text, List<Person> erwaehnt,
+                                      List<Datei> anhaenge) throws IOException {
         try {
             JSONObject b = new JSONObject();
             JSONObject body = new JSONObject();
             body.put("contentType", "html");
-            body.put("content", chatHtml(text, erwaehnt));
+            StringBuilder html = new StringBuilder(text.trim().isEmpty() ? "" : chatHtml(text, erwaehnt));
+            JSONArray an = new JSONArray();
+            if (anhaenge != null) for (Datei d : anhaenge) {
+                String g = guid(d);
+                html.append("<attachment id=\"").append(g).append("\"></attachment>");
+                an.put(new JSONObject().put("id", g).put("contentType", "reference").put("contentUrl", d.webUrl).put("name", d.name));
+            }
+            body.put("content", html.toString());
             b.put("body", body);
+            if (an.length() > 0) b.put("attachments", an);
             JSONArray m = new JSONArray();
             int n = 0;
             for (Person p : erwaehnt) {

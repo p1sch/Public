@@ -21,7 +21,9 @@ public final class Glocke {
 
     private Glocke() {}
 
-    public static final String AENDERUNG = "aenderung", ERWAEHNUNG = "erwaehnung", MAIL = "mail", TERMIN = "termin";
+    public static final String AENDERUNG = "aenderung", ERWAEHNUNG = "erwaehnung", MAIL = "mail", TERMIN = "termin", FREIGABE = "freigabe";
+    /** Link für Glocke/Widget: öffnet die Freigabe in der App. */
+    public static final String FREIGABE_LINK = "materialliste:freigabe:";
     static final int MAX_MAILS = 25, MAX_BEITRAEGE = 25, MAX_CHATS = 20, MAX_KANAELE = 25, MAX_TERMINE = 30;
     static final long TAG = 24L * 3600 * 1000;
 
@@ -62,6 +64,8 @@ public final class Glocke {
         public long abgerufen;
         /** Beim Abruf war kein Internet (dann gilt der letzte Stand weiter). */
         transient boolean offline;
+        /** Beim Abruf gefundene Freigaben (für die Benachrichtigungen). */
+        transient final List<Freigabe> freigaben = new ArrayList<>();
     }
 
     /** Kein Netz (Funkloch, WLAN-Wechsel, Datensparen) – kein Fehler von Microsoft. */
@@ -298,6 +302,7 @@ public final class Glocke {
             return alt;
         }
         speichern(c, s);
+        try { FreigabeMeldung.melden(c, s.freigaben); } catch (Throwable ignored) {}
         try { MaterialWidget.datenGeaendert(c); } catch (Throwable ignored) {}
         try { Erinnerung.pruefen(c); } catch (Throwable ignored) {}
         return s;
@@ -400,8 +405,12 @@ public final class Glocke {
                 continue;
             }
             if (chat) Chat.zaehlen(c, Chat.aus(beitraege, ich));
+            freigabenAus(c, s, Freigabe.aus(beitraege, k[0], k[1], k[2]), ich);
             for (JSONObject m : beitraege) {
                 if (!erwaehnt(m, ich)) continue;
+                JSONObject body = m.optJSONObject("body");
+                if (body != null && Freigabe.istFreigabeText(Chat.text(body.optString("content"), "html".equalsIgnoreCase(body.optString("contentType")))))
+                    continue; // Freigaben haben einen eigenen Eintrag
                 Eintrag e = new Eintrag();
                 e.art = ERWAEHNUNG;
                 e.zeit = Graph.zeit(m.optString("createdDateTime"));
@@ -419,9 +428,35 @@ public final class Glocke {
                     + "die letzten bekannten Erwähnungen bleiben stehen, nächster Versuch automatisch.");
     }
 
+    /** Freigaben eines Kanals: archivieren, offene Anfragen an mich und Entscheidungen zu meinen Anfragen in die Glocke. */
+    static void freigabenAus(Context c, Stand s, List<Freigabe> l, String ich) {
+        long grenze = System.currentTimeMillis() - 7 * TAG;
+        for (Freigabe f : l) {
+            Freigabe.merken(c, f);
+            s.freigaben.add(f);
+            boolean offen = Freigabe.OFFEN.equals(f.status);
+            if (offen && f.anId.equalsIgnoreCase(ich)) {
+                Eintrag e = new Eintrag();
+                e.art = FREIGABE; e.id = "f:" + f.id; e.zeit = f.zeit;
+                e.titel = "🟠 Freigabe-Anfrage von " + f.vonName;
+                e.text = kurz(f.text, 160);
+                e.link = FREIGABE_LINK + f.id;
+                s.eintraege.add(e);
+            } else if (!offen && f.vonId.equalsIgnoreCase(ich) && f.entschiedenAm > grenze) {
+                Eintrag e = new Eintrag();
+                e.art = FREIGABE; e.id = "fa:" + f.id + ":" + f.status; e.zeit = f.entschiedenAm;
+                e.titel = Freigabe.statusText(f.status) + " – " + f.entschiedenVon;
+                e.text = kurz(f.text + (f.kommentar.isEmpty() ? "" : " · " + f.kommentar), 160);
+                e.link = FREIGABE_LINK + f.id;
+                s.eintraege.add(e);
+            }
+        }
+    }
+
     /** Bei einem Fehler: die zuletzt bekannten Erwähnungen (eines Kanals oder alle) aus dem gespeicherten Stand übernehmen. */
     private static void altesBehalten(Context c, Stand s, String kanalName) {
         for (Eintrag e : gespeichert(c).eintraege) {
+            if (FREIGABE.equals(e.art) && kanalName == null) { s.eintraege.add(e); continue; }
             if (!ERWAEHNUNG.equals(e.art) || !e.titel.contains(" hat dich erwähnt · ")) continue;
             if (kanalName != null && !e.titel.endsWith(" · " + kanalName)) continue;
             s.eintraege.add(e);

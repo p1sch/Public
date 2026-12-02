@@ -34,6 +34,11 @@
         </activity>
 
         <activity
+            android:name=".FreigabenActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
             android:name=".AbsturzActivity"
             android:exported="false" />
 
@@ -97,6 +102,10 @@
         <!-- Widget „Termine & Erwähnungen“ -->
         <receiver
             android:name=".Erinnerung"
+            android:exported="false" />
+
+        <receiver
+            android:name=".FreigabeMeldung"
             android:exported="false" />
 
         <!-- ⏱ „Stunden geschrieben?“ nach Feierabend; nach Neustart/Update neu stellen -->

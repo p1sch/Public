@@ -27,6 +27,28 @@ public final class Chat {
         public boolean meine, erwaehntMich;
         /** Bei Antworten: Anfang der Nachricht, auf die geantwortet wurde. */
         public String zitat = "";
+        /** Dateien und Fotos: {Name, Link, "bild"/"datei"}. */
+        public final List<String[]> anhaenge = new ArrayList<>();
+    }
+
+    static boolean istBild(String name) {
+        String n = name == null ? "" : name.toLowerCase(java.util.Locale.ROOT);
+        return n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".png") || n.endsWith(".heic") || n.endsWith(".webp") || n.endsWith(".gif");
+    }
+
+    /** Anhänge einer Teams-Nachricht: Dateien (reference) und eingebettete Bilder. */
+    static void anhaengeLesen(JSONObject m, Nachricht n) {
+        JSONArray a = m.optJSONArray("attachments");
+        if (a != null) for (int i = 0; i < a.length(); i++) {
+            JSONObject x = a.optJSONObject(i);
+            if (x == null || !"reference".equals(x.optString("contentType"))) continue;
+            String name = x.optString("name", "Datei");
+            n.anhaenge.add(new String[]{name, x.optString("contentUrl", ""), istBild(name) ? "bild" : "datei"});
+        }
+        JSONObject b = m.optJSONObject("body");
+        String html = b == null ? "" : b.optString("content", "");
+        java.util.regex.Matcher im = java.util.regex.Pattern.compile("(?i)<img[^>]*>").matcher(html);
+        while (im.find()) n.anhaenge.add(new String[]{"Bild (in Teams ansehen)", m.optString("webUrl", ""), "bild"});
     }
 
     // ================================================================ Einstellung: welcher Kanal
@@ -93,7 +115,8 @@ public final class Chat {
             n.zeit = Graph.zeit(m.optString("createdDateTime"));
             n.meine = ich != null && !ich.isEmpty() && ich.equalsIgnoreCase(n.vonId);
             n.erwaehntMich = Glocke.erwaehnt(m, ich);
-            if (n.text.isEmpty()) continue;
+            anhaengeLesen(m, n);
+            if (n.text.isEmpty() && n.anhaenge.isEmpty()) continue;
             alle.put(n.id, n);
         }
         List<Nachricht> l = new ArrayList<>(alle.values());

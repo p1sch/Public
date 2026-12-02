@@ -30,13 +30,18 @@ public class WidgetService extends RemoteViewsService {
     static List<Zeile> zeilen(Context c) {
         Glocke.Stand s = Glocke.gespeichert(c);
         List<Zeile> out = new ArrayList<>();
-        List<Glocke.Eintrag> termine = new ArrayList<>(), erw = new ArrayList<>(), aend = new ArrayList<>();
+        List<Glocke.Eintrag> termine = new ArrayList<>(), erw = new ArrayList<>(), aend = new ArrayList<>(), frei = new ArrayList<>();
         long jetzt = System.currentTimeMillis();
         for (Glocke.Eintrag e : s.eintraege) {
             if (Glocke.ERLEDIGT.equals(Glocke.status(c, e))) continue; // abgehakt
             if (Glocke.TERMIN.equals(e.art) && (e.ende == 0 || e.ende > jetzt)) termine.add(e);
             else if (Glocke.ERWAEHNUNG.equals(e.art)) erw.add(e);
             else if (Glocke.AENDERUNG.equals(e.art)) aend.add(e);
+            else if (Glocke.FREIGABE.equals(e.art)) frei.add(e);
+        }
+        if (!frei.isEmpty()) {
+            out.add(new Zeile("🟠  FREIGABEN", null));
+            for (Glocke.Eintrag e : frei) out.add(new Zeile(null, e));
         }
         termine.sort((a, b) -> Long.compare(a.zeit, b.zeit));
         if (!termine.isEmpty()) {

@@ -35,6 +35,8 @@ public class WidgetOeffnenActivity extends Activity {
                 Intent i = new Intent(this, BaustelleActivity.class);
                 i.putExtra(BaustelleActivity.EXTRA_ID, baustelle);
                 startActivity(i);
+            } else if (link != null && link.startsWith(Glocke.FREIGABE_LINK)) {
+                startActivity(new Intent(this, FreigabenActivity.class).putExtra(FreigabenActivity.EXTRA_ID, link.substring(Glocke.FREIGABE_LINK.length())));
             } else if (Chat.LINK.equals(link)) {
                 startActivity(new Intent(this, ChatActivity.class));
             } else if (link != null && !link.isEmpty()) {

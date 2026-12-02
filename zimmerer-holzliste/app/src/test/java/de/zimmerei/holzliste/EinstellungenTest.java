@@ -69,8 +69,10 @@ public class EinstellungenTest {
         assertTrue(TeamSync.verknuepft((Holzliste) lv.getAdapter().getItem(1)));
         assertEquals("📱  NUR AUF DEM HANDY", lv.getAdapter().getItem(3));
 
-        // „＋ Neue Baustelle“ fragt nach der Art
-        android.widget.Button neu = knopf(main.getWindow().getDecorView(), "＋  Neue Baustelle");
+        // „＋ Baustelle“ (oben; unten ist jetzt der große Chat-Knopf) fragt nach der Art
+        android.view.View neu = null;
+        for (android.view.View x : TeamsTest.alle(main.getWindow().getDecorView()))
+            if (x instanceof android.widget.TextView && "＋ Baustelle".contentEquals(((android.widget.TextView) x).getText())) neu = x;
         neu.performClick();
         ShadowLooper.idleMainLooper();
         AlertDialog d = (AlertDialog) ShadowDialog.getLatestDialog();

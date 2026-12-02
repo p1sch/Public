@@ -24,7 +24,18 @@ public final class Einstellungen {
     static void setze(Context c, String k, double v) { prefs(c).edit().putFloat(k, (float) v).apply(); }
 
     // ---------------------------------------------------------------- Allgemein
-    public static final String BEARBEITER = "bearbeiter", FIRMA = "firma";
+    public static final String BEARBEITER = "bearbeiter", FIRMA = "firma", TELEFON = "telefon";
+    /** Eigene Telefonnummer (für Rückruf bei Freigaben). */
+    public static String telefon(Context c) { return s(c, TELEFON, "").trim(); }
+
+    /** An wen Freigaben zuletzt gingen (Vorschlag für die nächste). */
+    public static Graph.Person freigabeAn(Context c) {
+        String v = s(c, "freigabe_an", "");
+        int i = v.indexOf('|');
+        return i <= 0 ? null : new Graph.Person(v.substring(0, i), v.substring(i + 1));
+    }
+
+    static void setzeFreigabeAn(Context c, Graph.Person p) { setze(c, "freigabe_an", p == null ? "" : p.id + "|" + p.name); }
 
     public static String bearbeiter(Context c) { return s(c, BEARBEITER, ""); }
     /** Firmenname – einer für PDF-Briefkopf und Excel (früher getrennt; der Briefkopf hat Vorrang). */

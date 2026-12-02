@@ -31,6 +31,8 @@ public class MainActivity extends Activity {
     private TextView leer;
     private TextView stempel;
     private TextView teamsKnopf, outlookKnopf, chatKnopf;
+    /** Großer Knopf unten: 💬 Chat (oder „＋ Neue Baustelle“, wenn der Chat-Knopf ausgeschaltet ist). */
+    private Button gross;
     private LinearLayout knopfZeile;
 
     @Override
@@ -85,11 +87,13 @@ public class MainActivity extends Activity {
         outlookKnopf.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
         outlookKnopf.setBackground(Ui.rounded(Ui.WEISS, OUTLOOK_BLAU, Ui.dp(this, 10), Ui.dp(this, 2)));
         outlookKnopf.setOnClickListener(v -> outlookOeffnen());
-        chatKnopf = Ui.text(this, "💬 Chat", 15, CHAT_GRUEN, true);
+        // Kleiner Knopf oben: ＋ Neue Baustelle (der Chat ist unten groß)
+        chatKnopf = Ui.text(this, "＋ Baustelle", 15, Ui.AKZENT, true);
         chatKnopf.setGravity(Gravity.CENTER);
         chatKnopf.setSingleLine(true);
         chatKnopf.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), 0);
-        chatKnopf.setOnClickListener(v -> startActivity(new Intent(this, ChatActivity.class)));
+        chatKnopf.setBackground(Ui.rounded(Ui.WEISS, Ui.AKZENT, Ui.dp(this, 10), Ui.dp(this, 2)));
+        chatKnopf.setOnClickListener(v -> neueBaustelleWaehlen());
         LinearLayout.LayoutParams lpK1 = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1);
         LinearLayout.LayoutParams lpK2 = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1);
         LinearLayout.LayoutParams lpK3 = new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1);
@@ -118,18 +122,15 @@ public class MainActivity extends Activity {
         frame.addView(leer, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         root.addView(frame, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-        // Ein großer Knopf – fragt dann: aus PDF, aus Team oder leer
-        Button neu = new Button(this);
-        neu.setText("＋  Neue Baustelle");
-        neu.setAllCaps(false);
-        neu.setTextSize(19);
-        neu.setTypeface(Typeface.DEFAULT_BOLD);
-        neu.setTextColor(Ui.WEISS);
-        neu.setBackground(Ui.rounded(Ui.AKZENT, 0, Ui.dp(this, 12), 0));
+        // Großer Knopf unten: 💬 Chat (wird oft gebraucht) – grün gefüllt, mit Zahl neuer Nachrichten
+        gross = new Button(this);
+        gross.setAllCaps(false);
+        gross.setTextSize(19);
+        gross.setTypeface(Typeface.DEFAULT_BOLD);
+        gross.setTextColor(Ui.WEISS);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 58));
         lp.setMargins(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 14));
-        neu.setOnClickListener(v -> neueBaustelleWaehlen());
-        root.addView(neu, lp);
+        root.addView(gross, lp);
 
         setContentView(root);
         setTitle("Meine Baustellen");
@@ -158,7 +159,7 @@ public class MainActivity extends Activity {
         ((LinearLayout.LayoutParams) outlookKnopf.getLayoutParams()).setMarginStart(st || tm ? Ui.dp(this, anzahlKnoepfe() >= 4 ? 6 : 8) : 0);
         chatKnopf.setVisibility(ch ? View.VISIBLE : View.GONE);
         ((LinearLayout.LayoutParams) chatKnopf.getLayoutParams()).setMarginStart(st || tm || ol ? Ui.dp(this, 6) : 0);
-        if (ch) chatKnopfAnzeigen();
+        chatKnopfAnzeigen();
         // Bei vier Knöpfen etwas kleiner, damit alles in eine Zeile passt
         int anzahl = (st ? 1 : 0) + (tm ? 1 : 0) + (ol ? 1 : 0) + (ch ? 1 : 0);
         for (TextView t : new TextView[]{stempel, teamsKnopf, outlookKnopf, chatKnopf}) {
@@ -240,7 +241,7 @@ public class MainActivity extends Activity {
     private void listeNeu() {
         eintraegeAufbauen();
         adapter.notifyDataSetChanged();
-        leer.setText(listen.isEmpty() ? LEER_TEXT : "Keine Baustelle passt zu „" + suche.trim() + "“");
+        leer.setText(listen.isEmpty() ? (Einstellungen.startChat(this) ? LEER_TEXT.replace("unten auf  „＋ Neue Baustelle“", "oben auf  „＋ Baustelle“") : LEER_TEXT) : "Keine Baustelle passt zu „" + suche.trim() + "“");
         leer.setVisibility(eintraege.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
@@ -341,14 +342,20 @@ public class MainActivity extends Activity {
                 + (Einstellungen.startOutlook(this) ? 1 : 0) + (Einstellungen.startChat(this) ? 1 : 0);
     }
 
-    static final int CHAT_GRUEN = 0xFF128C7E;
+    static final int CHAT_GRUEN = 0xFF128C7E, CHAT_GRUEN_DUNKEL = 0xFF075E54;
 
     /** „💬 Chat“ – mit Zahl der ungelesenen Nachrichten grün gefüllt. */
     void chatKnopfAnzeigen() {
+        if (!Einstellungen.startChat(this)) { // Chat-Knopf aus: unten wieder „＋ Neue Baustelle“
+            gross.setText("＋  Neue Baustelle");
+            gross.setBackground(Ui.rounded(Ui.AKZENT, 0, Ui.dp(this, 12), 0));
+            gross.setOnClickListener(v -> neueBaustelleWaehlen());
+            return;
+        }
         int n = Chat.eingerichtet(this) ? Chat.ungelesen(this) : 0;
-        chatKnopf.setText(n > 0 ? "💬 Chat " + (n > 99 ? "99+" : n) : "💬 Chat");
-        chatKnopf.setTextColor(n > 0 ? Ui.WEISS : CHAT_GRUEN);
-        chatKnopf.setBackground(Ui.rounded(n > 0 ? CHAT_GRUEN : Ui.WEISS, CHAT_GRUEN, Ui.dp(this, 10), Ui.dp(this, 2)));
+        gross.setText(n > 0 ? "💬  Chat   ·   " + (n > 99 ? "99+" : n) + " neu" : "💬  Chat");
+        gross.setBackground(Ui.rounded(n > 0 ? CHAT_GRUEN_DUNKEL : CHAT_GRUEN, 0, Ui.dp(this, 12), 0));
+        gross.setOnClickListener(v -> startActivity(new Intent(this, ChatActivity.class)));
     }
 
     /** 🔁 Erinnerungston: Hintergrund-Takt planen und (Android 13+) einmal um Erlaubnis für Benachrichtigungen fragen. */
@@ -379,7 +386,7 @@ public class MainActivity extends Activity {
         glockeZuletzt = System.currentTimeMillis();
         new Thread(() -> {
             try { Glocke.abrufen(this); } catch (Throwable e) { android.util.Log.e("Materialliste", "Glocke", e); }
-            runOnUiThread(() -> { if (!isFinishing()) { invalidateOptionsMenu(); if (Einstellungen.startChat(this)) chatKnopfAnzeigen(); } });
+            runOnUiThread(() -> { if (!isFinishing()) { invalidateOptionsMenu(); chatKnopfAnzeigen(); } });
         }).start();
     }
 

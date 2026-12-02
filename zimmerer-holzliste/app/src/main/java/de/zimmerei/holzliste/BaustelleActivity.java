@@ -83,12 +83,12 @@ public class BaustelleActivity extends Activity {
         inhalt.addView(kopf());
         if (TeamSync.verknuepft(liste) && liste.teamKanal != null && !liste.teamKanal.isEmpty()) {
             // 💬 Team-Chat der Baustelle – ganz oben
-            TextView chat = Ui.text(this, "💬  Team-Chat · " + liste.teamName, 17, MainActivity.CHAT_GRUEN, true);
+            TextView chat = Ui.text(this, "💬  Team-Chat · " + liste.teamName, 17, Ui.WEISS, true);
             chat.setGravity(Gravity.CENTER);
             chat.setSingleLine(true);
             chat.setEllipsize(android.text.TextUtils.TruncateAt.END);
             chat.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
-            chat.setBackground(Ui.rounded(Ui.WEISS, MainActivity.CHAT_GRUEN, Ui.dp(this, 12), Ui.dp(this, 2)));
+            chat.setBackground(Ui.rounded(MainActivity.CHAT_GRUEN, 0, Ui.dp(this, 12), 0));
             chat.setOnClickListener(v -> startActivity(new Intent(this, ChatActivity.class)
                     .putExtra(ChatActivity.EXTRA_TEAM, liste.teamId).putExtra(ChatActivity.EXTRA_KANAL, liste.teamKanal)
                     .putExtra(ChatActivity.EXTRA_NAME, liste.teamName)));

@@ -142,6 +142,8 @@ public class EinstellungenActivity extends Activity {
         LinearLayout k = karte("👤  Allgemein");
         textZeile(k, "Dein Name", "Wird als Bearbeiter in neue Baustellen und Listen eingetragen", Einstellungen.BEARBEITER, "z. B. Florian");
 
+        textZeile(k, "📞 Meine Telefonnummer", "Für Rückrufe bei Freigaben („Anrufen“)", Einstellungen.TELEFON, "z. B. 0171 2345678");
+
         k = karte("🏢  Firma & Briefkopf");
         String fn = Einstellungen.firma(this);
         zeile(k, "Firmenname, Anschrift, Logo", fn.isEmpty() ? "Noch nicht eingetragen – steht oben auf Rapport, Bautagebuch, Abnahme und in der Excel-Liste"
@@ -151,7 +153,7 @@ public class EinstellungenActivity extends Activity {
         schalter(k, "⏱ Stunden-Knopf zeigen", null, Einstellungen.START_STUNDEN, true);
         schalter(k, "👥 Teams-Knopf zeigen", null, Einstellungen.START_TEAMS, true);
         schalter(k, "📧 Outlook-Knopf zeigen", "Öffnet die Outlook-App", Einstellungen.START_OUTLOOK, true);
-        schalter(k, "💬 Chat-Knopf zeigen", "Firmen-Chat mit Zahl ungelesener Nachrichten", Einstellungen.START_CHAT, true);
+        schalter(k, "💬 Chat-Knopf zeigen", "Großer grüner Knopf unten (Firmen-Chat), „＋ Baustelle“ wandert nach oben. Aus: unten wieder „＋ Neue Baustelle“", Einstellungen.START_CHAT, true);
         String sort = Einstellungen.sortierung(this);
         String[] sortNamen = {"Zuletzt geändert zuerst", "Nach Name (A–Z)", "Nach Datum (neueste zuerst)"};
         String[] sortWerte = {Einstellungen.SORT_GEAENDERT, Einstellungen.SORT_NAME, Einstellungen.SORT_DATUM};
@@ -176,6 +178,12 @@ public class EinstellungenActivity extends Activity {
             if (!TeamsKonto.angemeldet(this)) { startActivity(new Intent(this, TeamsActivity.class)); return; }
             startActivity(new Intent(this, ChatActivity.class).putExtra(ChatActivity.EXTRA_KANAL_WAEHLEN, true));
         });
+        Graph.Person fa = Einstellungen.freigabeAn(this);
+        zeile(k, "🟠 Freigaben gehen an", fa == null ? "Wird bei der ersten Anfrage gewählt" : fa.name + " (antippen zum Zurücksetzen)", v -> {
+            Einstellungen.setzeFreigabeAn(this, null);
+            aufbauen();
+        });
+        zeile(k, "📋 Freigaben-Archiv", "Alle Anfragen mit Entscheidung und Verlauf", v -> startActivity(new Intent(this, FreigabenActivity.class)));
         schalter(k, "Automatisch abgleichen", "Änderungen gehen im Hintergrund ins Team. Aus: nur über ⟳ in der Baustelle",
                 Einstellungen.TEAMS_AUTO, true);
         schalter(k, "Berichte automatisch ins Team", "Beim Speichern und nach dem Unterschreiben: PDF in die Team-Dateien und ein Beitrag im Kanal – auch ohne Unterschrift",
