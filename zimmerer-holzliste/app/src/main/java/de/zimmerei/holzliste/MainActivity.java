@@ -461,15 +461,6 @@ public class MainActivity extends Activity {
                 tm.setPadding(0, Ui.dp(MainActivity.this, 3), 0, 0);
                 left.addView(tm);
             }
-            StringBuilder stand = new StringBuilder();
-            if (!h.werkzeug.isEmpty()) stand.append("🔧 ").append(h.anzahlEingepackt()).append("/").append(h.werkzeug.size()).append(" dabei");
-            if (!h.aufgaben.isEmpty()) stand.append(stand.length() > 0 ? "   " : "").append("✅ ").append(h.anzahlErledigt()).append("/")
-                    .append(h.aufgaben.size()).append(" erledigt");
-            if (stand.length() > 0) {
-                TextView st = Ui.text(MainActivity.this, stand.toString(), 13, Ui.PRIMAER, true);
-                st.setPadding(0, Ui.dp(MainActivity.this, 3), 0, Ui.dp(MainActivity.this, 1));
-                left.addView(st);
-            }
             left.addView(g);
             card.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
