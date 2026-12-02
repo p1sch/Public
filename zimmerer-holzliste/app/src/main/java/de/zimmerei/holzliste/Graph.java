@@ -120,8 +120,16 @@ public class Graph {
      */
     public List<JSONObject> kanalBeitraege(String teamId, String kanalId, int anzahl) throws IOException {
         List<JSONObject> out = new ArrayList<>();
-        JSONObject o = anfrage("GET", BASIS + "/teams/" + teamId + "/channels/" + kanalId + "/messages?$top=" + anzahl + "&$expand=replies",
-                null, null, null).json();
+        JSONObject o;
+        try {
+            o = anfrage("GET", BASIS + "/teams/" + teamId + "/channels/" + kanalId + "/messages?$top=" + anzahl + "&$expand=replies",
+                    null, null, null).json();
+        } catch (Fehler f) {
+            if (f.code != 504 && f.code != 502 && f.code != 503) throw f;
+            // Antworten mitladen ist für Microsoft teuer – notfalls nur die Beiträge, dafür weniger
+            o = anfrage("GET", BASIS + "/teams/" + teamId + "/channels/" + kanalId + "/messages?$top=" + Math.min(anzahl, 20),
+                    null, null, null).json();
+        }
         JSONArray a = o.optJSONArray("value");
         if (a != null) for (int i = 0; i < a.length(); i++) {
             JSONObject m = a.optJSONObject(i);
@@ -443,6 +451,9 @@ public class Graph {
 
     // ================================================================ HTTP
 
+    /** Wartezeit vor dem Wiederholen bei 502/504 (Tests: 0). */
+    static long wartenMs = 1500;
+
     private Antwort anfrage(String methode, String url, byte[] body, String typ, String ifMatch) throws IOException {
         Map<String, String> h = new HashMap<>();
         h.put("Authorization", "Bearer " + token.token());
@@ -450,6 +461,11 @@ public class Graph {
         if (typ != null) h.put("Content-Type", typ);
         if (ifMatch != null) h.put("If-Match", ifMatch);
         Antwort a = t.senden(methode, url, h, body);
+        if ((a.code == 502 || a.code == 504) && "GET".equals(methode)) {
+            // Microsoft hat nicht rechtzeitig geantwortet: kurz warten, einmal wiederholen
+            try { Thread.sleep(wartenMs); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            a = t.senden(methode, url, h, body);
+        }
         if (a.code == 429 || a.code == 503) {
             // Microsoft bremst: kurz warten (Retry-After), dann einmal wiederholen
             long s = 2;

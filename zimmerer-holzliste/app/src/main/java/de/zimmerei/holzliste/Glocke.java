@@ -256,49 +256,74 @@ public final class Glocke {
 
     /** Erwähnungen mit deinem Namen in den Kanälen deiner Baustellen-Teams. */
     static void erwaehnungen(Context c, Graph g, Stand s) {
+        String ich;
         try {
-            String ich = meineId(c, g);
-            Map<String, String[]> kanaele = new LinkedHashMap<>(); // teamId/kanal → {teamId, kanalId, teamName}
-            String chatSchluessel = Chat.eingerichtet(c) ? Chat.teamId(c) + "/" + Chat.kanalId(c) : "";
-            if (!chatSchluessel.isEmpty()) kanaele.put(chatSchluessel, new String[]{Chat.teamId(c), Chat.kanalId(c), "💬 " + Chat.name(c)});
-            for (Holzliste h : Storage.alle(c))
-                if (TeamSync.verknuepft(h)) kanaele.put(h.teamId + "/" + h.teamKanal, new String[]{h.teamId, h.teamKanal, h.teamName});
-            if (Einstellungen.glockeAlleTeams(c)) {
-                for (Graph.Team t : g.meineTeams()) {
-                    if (kanaele.size() >= MAX_KANAELE) break;
-                    for (JSONObject k : g.kanaele(t.id)) {
-                        if (kanaele.size() >= MAX_KANAELE) break;
-                        String kid = k.optString("id");
-                        if (!kid.isEmpty() && !kanaele.containsKey(t.id + "/" + kid))
-                            kanaele.put(t.id + "/" + kid, new String[]{t.id, kid, t.name + " › " + k.optString("displayName", "")});
-                    }
-                }
-            }
-            for (Map.Entry<String, String[]> ke : kanaele.entrySet()) {
-                String[] k = ke.getValue();
-                boolean chat = ke.getKey().equals(chatSchluessel);
-                List<JSONObject> beitraege;
-                try {
-                    beitraege = g.kanalBeitraege(k[0], k[1], chat ? 50 : MAX_BEITRAEGE);
-                } catch (IOException einzeln) {
-                    if (chat) { hinweis(s, "Firmen-Chat", einzeln); continue; }
-                    throw einzeln;
-                }
-                if (chat) Chat.zaehlen(c, Chat.aus(beitraege, ich));
-                for (JSONObject m : beitraege) {
-                    if (!erwaehnt(m, ich)) continue;
-                    Eintrag e = new Eintrag();
-                    e.art = ERWAEHNUNG;
-                    e.zeit = Graph.zeit(m.optString("createdDateTime"));
-                    String von = absender(m);
-                    e.titel = "💬 " + (von.isEmpty() ? "Jemand" : von) + " hat dich erwähnt · " + k[2];
-                    e.text = kurz(ohneHtml(m.optJSONObject("body") == null ? "" : m.optJSONObject("body").optString("content")), 160);
-                    e.link = chat ? Chat.LINK : m.optString("webUrl", "");
-                    s.eintraege.add(e);
-                }
-            }
+            ich = meineId(c, g);
         } catch (IOException ex) {
             hinweis(s, "Teams-Erwähnungen", ex);
+            altesBehalten(c, s, null);
+            return;
+        }
+        Map<String, String[]> kanaele = new LinkedHashMap<>(); // teamId/kanal → {teamId, kanalId, teamName}
+        String chatSchluessel = Chat.eingerichtet(c) ? Chat.teamId(c) + "/" + Chat.kanalId(c) : "";
+        if (!chatSchluessel.isEmpty()) kanaele.put(chatSchluessel, new String[]{Chat.teamId(c), Chat.kanalId(c), "💬 " + Chat.name(c)});
+        for (Holzliste h : Storage.alle(c))
+            if (TeamSync.verknuepft(h)) kanaele.put(h.teamId + "/" + h.teamKanal, new String[]{h.teamId, h.teamKanal, h.teamName});
+        if (Einstellungen.glockeAlleTeams(c)) {
+            try {
+                for (Graph.Team t : g.meineTeams()) {
+                    if (kanaele.size() >= MAX_KANAELE) break;
+                    try {
+                        for (JSONObject k : g.kanaele(t.id)) {
+                            if (kanaele.size() >= MAX_KANAELE) break;
+                            String kid = k.optString("id");
+                            if (!kid.isEmpty() && !kanaele.containsKey(t.id + "/" + kid))
+                                kanaele.put(t.id + "/" + kid, new String[]{t.id, kid, t.name + " › " + k.optString("displayName", "")});
+                        }
+                    } catch (IOException einTeam) { /* dieses Team diesmal auslassen */ }
+                }
+            } catch (IOException ex) { /* dann nur die Baustellen-Kanäle */ }
+        }
+        // Jeden Kanal einzeln: hängt einer bei Microsoft (z. B. Fehler 504), laufen die anderen trotzdem
+        int fehler = 0;
+        IOException letzter = null;
+        for (Map.Entry<String, String[]> ke : kanaele.entrySet()) {
+            String[] k = ke.getValue();
+            boolean chat = ke.getKey().equals(chatSchluessel);
+            List<JSONObject> beitraege;
+            try {
+                beitraege = g.kanalBeitraege(k[0], k[1], chat ? 50 : MAX_BEITRAEGE);
+            } catch (IOException einzeln) {
+                fehler++;
+                letzter = einzeln;
+                altesBehalten(c, s, k[2]); // bisherige Erwähnungen aus diesem Kanal nicht verlieren
+                continue;
+            }
+            if (chat) Chat.zaehlen(c, Chat.aus(beitraege, ich));
+            for (JSONObject m : beitraege) {
+                if (!erwaehnt(m, ich)) continue;
+                Eintrag e = new Eintrag();
+                e.art = ERWAEHNUNG;
+                e.zeit = Graph.zeit(m.optString("createdDateTime"));
+                String von = absender(m);
+                e.titel = "💬 " + (von.isEmpty() ? "Jemand" : von) + " hat dich erwähnt · " + k[2];
+                e.text = kurz(ohneHtml(m.optJSONObject("body") == null ? "" : m.optJSONObject("body").optString("content")), 160);
+                e.link = chat ? Chat.LINK : m.optString("webUrl", "");
+                s.eintraege.add(e);
+            }
+        }
+        if (fehler > 0 && fehler == kanaele.size()) hinweis(s, "Teams-Erwähnungen", letzter);
+        else if (fehler > 0)
+            s.hinweise.add("Teams-Erwähnungen: " + fehler + (fehler == 1 ? " Kanal" : " Kanäle") + " gerade nicht erreichbar (Microsoft) – "
+                    + "die letzten bekannten Erwähnungen bleiben stehen, nächster Versuch automatisch.");
+    }
+
+    /** Bei einem Fehler: die zuletzt bekannten Erwähnungen (eines Kanals oder alle) aus dem gespeicherten Stand übernehmen. */
+    private static void altesBehalten(Context c, Stand s, String kanalName) {
+        for (Eintrag e : gespeichert(c).eintraege) {
+            if (!ERWAEHNUNG.equals(e.art) || !e.titel.contains(" hat dich erwähnt · ")) continue;
+            if (kanalName != null && !e.titel.endsWith(" · " + kanalName)) continue;
+            s.eintraege.add(e);
         }
     }
 

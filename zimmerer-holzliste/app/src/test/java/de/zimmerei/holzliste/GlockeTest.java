@@ -317,6 +317,33 @@ public class GlockeTest {
     }
 
     @Test
+    public void kanalMitFehler504LegtNichtAllesLahm() {
+        Activity c = vorbereiten();
+        Graph.wartenMs = 0;
+        try {
+            Glocke.abrufen(c); // erster Abruf: alles da (u. a. „Chef … · Firma › Büro“)
+            Graph.Transport hakt = (m, url, h, body) -> {
+                if (url.contains("/channels/kanal-9/messages")) return new Graph.Antwort(504, "{}".getBytes(StandardCharsets.UTF_8), null);
+                if (url.contains("/channels/kanal-1/messages") && url.contains("expand")) return new Graph.Antwort(504, "{}".getBytes(StandardCharsets.UTF_8), null);
+                return fake.senden(m, url, h, body);
+            };
+            TeamSync.testGraph = new Graph(hakt, () -> "a");
+            Glocke.Stand s = Glocke.abrufen(c);
+            boolean chef = false, baustelle = false;
+            for (Glocke.Eintrag e : s.eintraege) {
+                if (e.titel.startsWith("💬 Chef hat dich erwähnt · Firma › Büro")) chef = true;
+                if (e.titel.contains("· BV Huber")) baustelle = true;
+            }
+            assertTrue("Kanal mit 504: letzte bekannte Erwähnung bleibt", chef);
+            assertTrue("Kanal ohne Antworten nachgeladen", baustelle);
+            assertEquals(1, s.hinweise.size());
+            assertTrue(s.hinweise.get(0), s.hinweise.get(0).contains("1 Kanal gerade nicht erreichbar"));
+        } finally {
+            Graph.wartenMs = 1500;
+        }
+    }
+
+    @Test
     public void widgetTakt10oder15Minuten() {
         Activity c = vorbereiten();
         android.app.job.JobScheduler js = c.getSystemService(android.app.job.JobScheduler.class);
