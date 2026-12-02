@@ -119,6 +119,7 @@ public class Erinnerung extends BroadcastReceiver {
     public void onReceive(Context c, Intent i) {
         if (!ALLE_GESEHEN.equals(i.getAction())) return;
         for (Glocke.Eintrag e : Glocke.offene(c)) Glocke.setzeStatus(c, Glocke.schluessel(e), Glocke.GESEHEN);
+        Glocke.statusSpaeterAbgleichen(c);
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm != null) nm.cancel(ID);
         try { MaterialWidget.datenGeaendert(c); } catch (Throwable ignored) {}

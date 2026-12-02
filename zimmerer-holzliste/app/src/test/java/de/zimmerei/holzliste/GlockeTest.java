@@ -317,6 +317,53 @@ public class GlockeTest {
     }
 
     @Test
+    public void verschobeneMailBleibtErledigtUndStatusUeberlebtNeuinstallation() throws Exception {
+        Activity c = vorbereiten();
+        // Mail-Erwähnung: Link ändert sich beim Verschieben, internetMessageId nicht
+        Glocke.Eintrag m1 = new Glocke.Eintrag();
+        m1.art = Glocke.ERWAEHNUNG; m1.titel = "📧 Weber hat dich in einer E-Mail erwähnt"; m1.zeit = 1000;
+        m1.link = "https://outlook/?ItemID=AAA"; m1.id = Glocke.mitId("m:", "<abc@firma.de>");
+        Glocke.setzeStatus(c, Glocke.schluessel(m1), Glocke.ERLEDIGT);
+        Glocke.Eintrag verschoben = Glocke.Eintrag.von(m1.json());
+        verschoben.link = "https://outlook/?ItemID=BBB";
+        assertEquals("verschoben = gleiche Meldung", Glocke.ERLEDIGT, Glocke.status(c, verschoben));
+        // alter Schlüssel (bis 2.0.49) wird übernommen
+        Glocke.Eintrag alt = new Glocke.Eintrag();
+        alt.art = Glocke.ERWAEHNUNG; alt.titel = "💬 Max hat dich erwähnt · BV"; alt.zeit = 2000; alt.link = "https://teams/1";
+        Glocke.setzeStatus(c, Glocke.alterSchluessel(alt), Glocke.GESEHEN);
+        alt.id = Glocke.mitId("t:", "1700000000");
+        assertEquals(Glocke.GESEHEN, Glocke.status(c, alt));
+        assertEquals("", Glocke.mitId("m:", ""));
+
+        // Abgleich über OneDrive: Datei wird gespeichert und nach „Neuinstallation“ zurückgeholt
+        java.util.Map<String, byte[]> onedrive = new java.util.HashMap<>();
+        Graph.Transport mitDrive = (m, url, h, body) -> {
+            if (url.contains("/me/drive/root:/Apps/Materialliste/glocke-status.json:/content")) {
+                if ("PUT".equals(m)) { onedrive.put("datei", body); return new Graph.Antwort(201, "{}".getBytes(StandardCharsets.UTF_8), null); }
+                byte[] d = onedrive.get("datei");
+                return d == null ? new Graph.Antwort(404, "{}".getBytes(StandardCharsets.UTF_8), null) : new Graph.Antwort(200, d, null);
+            }
+            return fake.senden(m, url, h, body);
+        };
+        Graph g = new Graph(mitDrive, () -> "a");
+        TeamSync.testGraph = g;
+        Glocke.statusAbgleichen(c, g);
+        assertNotNull("hochgeladen", onedrive.get("datei"));
+        assertTrue(new String(onedrive.get("datei"), StandardCharsets.UTF_8).contains("erledigt:"));
+        c.getSharedPreferences("glocke_status", 0).edit().clear().commit(); // Neuinstallation
+        assertEquals("", Glocke.status(c, verschoben));
+        Glocke.abrufen(c); // holt den Stand aus dem OneDrive
+        assertEquals(Glocke.ERLEDIGT, Glocke.status(c, verschoben));
+        // wieder offen machen gewinnt, weil jünger
+        Thread.sleep(3);
+        Glocke.setzeStatus(c, Glocke.schluessel(verschoben), "");
+        Glocke.statusAbgleichen(c, g);
+        c.getSharedPreferences("glocke_status", 0).edit().clear().commit();
+        Glocke.statusAbgleichen(c, g);
+        assertEquals("", Glocke.status(c, verschoben));
+    }
+
+    @Test
     public void ohneInternetBleibtDerLetzteStand() {
         Activity c = vorbereiten();
         Glocke.Stand vorher = Glocke.abrufen(c);

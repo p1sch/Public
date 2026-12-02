@@ -86,6 +86,7 @@ public class GlockeActivity extends Activity {
         if (item.getItemId() == 2) { startActivity(new Intent(this, EinstellungenActivity.class)); return true; }
         if (item.getItemId() == 3) {
             int n = Glocke.erledigteZurueck(this);
+            Glocke.statusSpaeterAbgleichen(this);
             Toast.makeText(this, n == 0 ? "Nichts abgehakt" : n + " wieder da", Toast.LENGTH_SHORT).show();
             MaterialWidget.datenGeaendert(this);
             zeigen(zuletzt != null ? zuletzt : Glocke.gespeichert(this));
@@ -192,6 +193,7 @@ public class GlockeActivity extends Activity {
 
     void statusSetzen(Glocke.Eintrag e, String s) {
         Glocke.setzeStatus(this, Glocke.schluessel(e), s);
+        Glocke.statusSpaeterAbgleichen(this);
         if (Glocke.ERLEDIGT.equals(s)) Toast.makeText(this, "✓ Erledigt – zurückholen über ⋮", Toast.LENGTH_SHORT).show();
         MaterialWidget.datenGeaendert(this);
         Erinnerung.aktualisieren(this);

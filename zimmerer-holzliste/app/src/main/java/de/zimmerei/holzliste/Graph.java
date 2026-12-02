@@ -145,7 +145,7 @@ public class Graph {
     public List<JSONObject> ungeleseneMails(int anzahl) throws IOException {
         List<JSONObject> out = new ArrayList<>();
         JSONObject o = anfrage("GET", BASIS + "/me/mailFolders/inbox/messages?$filter=isRead%20eq%20false&$top=" + anzahl
-                + "&$select=id,subject,from,receivedDateTime,bodyPreview,webLink", null, null, null).json();
+                + "&$select=id,internetMessageId,subject,from,receivedDateTime,bodyPreview,webLink", null, null, null).json();
         JSONArray a = o.optJSONArray("value");
         if (a != null) for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i) != null) out.add(a.optJSONObject(i));
         out.sort((x, y) -> Long.compare(zeit(y.optString("receivedDateTime")), zeit(x.optString("receivedDateTime"))));
@@ -184,7 +184,7 @@ public class Graph {
     public List<JSONObject> mailErwaehnungen(int anzahl) throws IOException {
         List<JSONObject> out = new ArrayList<>();
         JSONObject o = anfrage("GET", "https://graph.microsoft.com/beta/me/messages?$filter=mentionsPreview/isMentioned%20eq%20true&$top="
-                + anzahl + "&$select=id,subject,from,receivedDateTime,bodyPreview,webLink", null, null, null).json();
+                + anzahl + "&$select=id,internetMessageId,subject,from,receivedDateTime,bodyPreview,webLink", null, null, null).json();
         JSONArray a = o.optJSONArray("value");
         if (a != null) for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i) != null) out.add(a.optJSONObject(i));
         out.sort((x, y) -> Long.compare(zeit(y.optString("receivedDateTime")), zeit(x.optString("receivedDateTime"))));
@@ -395,6 +395,23 @@ public class Graph {
             return fx != fy ? fx - fy : col.compare(x.optString("name"), y.optString("name"));
         });
         return out;
+    }
+
+    /** JSON-Datei im eigenen OneDrive unter Apps/Materialliste (null, wenn es sie noch nicht gibt). */
+    public JSONObject meineDatei(String name) throws IOException {
+        try {
+            byte[] b = anfrage("GET", BASIS + "/me/drive/root:/Apps/Materialliste/" + name + ":/content", null, null, null).body;
+            return new JSONObject(new String(b, StandardCharsets.UTF_8));
+        } catch (Fehler f) {
+            if (f.code == 404) return null;
+            throw f;
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    public void meineDateiSpeichern(String name, byte[] inhalt) throws IOException {
+        anfrage("PUT", BASIS + "/me/drive/root:/Apps/Materialliste/" + name + ":/content", inhalt, "application/json", null);
     }
 
     public byte[] laden(String drive, String itemId) throws IOException {

@@ -22,6 +22,7 @@ public class WidgetOeffnenActivity extends Activity {
         if (schluessel != null && !schluessel.isEmpty()) { // 👁 / ✓ im Widget: nur Status setzen, nichts öffnen
             String aktion = getIntent().getStringExtra(EXTRA_AKTION);
             Glocke.setzeStatus(this, schluessel, aktion);
+            Glocke.statusSpaeterAbgleichen(this);
             MaterialWidget.datenGeaendert(this);
             Erinnerung.aktualisieren(this);
             Toast.makeText(this, Glocke.ERLEDIGT.equals(aktion) ? "✓ Erledigt" : Glocke.GESEHEN.equals(aktion) ? "👁 In Bearbeitung" : "Wieder offen",

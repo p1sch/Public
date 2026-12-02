@@ -28,6 +28,8 @@ public final class Glocke {
     /** Ein Eintrag in der Glocke. */
     public static final class Eintrag {
         public String art = "", titel = "", text = "", link = "", baustelle = "";
+        /** Feste ID der Nachricht bei Microsoft (Teams-Nachricht, Mail) – ändert sich nicht, wenn die Mail verschoben wird. */
+        public String id = "";
         public long zeit;
         /** Nur Termine: Ende und ganztägig. */
         public long ende;
@@ -37,6 +39,7 @@ public final class Glocke {
             JSONObject o = new JSONObject();
             o.put("art", art); o.put("titel", titel); o.put("text", text); o.put("link", link);
             o.put("baustelle", baustelle); o.put("zeit", zeit);
+            if (!id.isEmpty()) o.put("id", id);
             if (ende > 0) o.put("ende", ende);
             if (ganztag) o.put("ganztag", true);
             return o;
@@ -47,6 +50,7 @@ public final class Glocke {
             e.art = o.optString("art"); e.titel = o.optString("titel"); e.text = o.optString("text");
             e.link = o.optString("link"); e.baustelle = o.optString("baustelle"); e.zeit = o.optLong("zeit");
             e.ende = o.optLong("ende"); e.ganztag = o.optBoolean("ganztag");
+            e.id = o.optString("id", "");
             return e;
         }
     }
@@ -81,20 +85,46 @@ public final class Glocke {
         return c.getApplicationContext().getSharedPreferences("glocke_status", Context.MODE_PRIVATE);
     }
 
-    /** Fester Schlüssel einer Meldung (bleibt über Abrufe hinweg gleich). */
+    /**
+     * Fester Schlüssel einer Meldung. Mit Microsoft-ID (Teams-Nachricht, Mail): nur Art + ID – der Link einer Mail ändert
+     * sich nämlich, wenn sie verschoben oder archiviert wird, und dann klingelte die Meldung früher erneut.
+     */
     public static String schluessel(Eintrag e) {
-        String s = e.art + "|" + e.baustelle + "|" + e.link + "|" + e.titel + "|" + (e.titel.startsWith("⚠") ? 0 : e.zeit);
+        if (e.id != null && !e.id.isEmpty()) return uuid(e.art + "|id|" + e.id);
+        return alterSchluessel(e);
+    }
+
+    /** Schlüssel bis Version 2.0.49 (ohne ID) – damit schon abgehakte Meldungen abgehakt bleiben. */
+    static String alterSchluessel(Eintrag e) {
+        return uuid(e.art + "|" + e.baustelle + "|" + e.link + "|" + e.titel + "|" + (e.titel.startsWith("⚠") ? 0 : e.zeit));
+    }
+
+    private static String uuid(String s) {
         return java.util.UUID.nameUUIDFromBytes(s.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
     }
 
     /** "", {@link #GESEHEN} oder {@link #ERLEDIGT}. */
-    public static String status(Context c, Eintrag e) { return statusVon(c, schluessel(e)); }
-
-    static String statusVon(Context c, String schluessel) {
-        String v = status(c).getString(schluessel, "");
-        int i = v.indexOf(':');
-        return i < 0 ? v : v.substring(0, i);
+    public static String status(Context c, Eintrag e) {
+        String k = schluessel(e);
+        String v = status(c).getString(k, "");
+        if (v.isEmpty() && e.id != null && !e.id.isEmpty()) { // alter Schlüssel? übernehmen
+            String alt = status(c).getString(alterSchluessel(e), "");
+            if (!alt.isEmpty()) { status(c).edit().putString(k, alt).apply(); v = alt; }
+        }
+        return wert(v);
     }
+
+    static String statusVon(Context c, String schluessel) { return wert(status(c).getString(schluessel, "")); }
+
+    /** „erledigt:1733…“ → „erledigt“; „offen:…“ → „“. */
+    private static String wert(String v) {
+        int i = v.indexOf(':');
+        String s = i < 0 ? v : v.substring(0, i);
+        return OFFEN.equals(s) ? "" : s;
+    }
+
+    /** Zurück auf offen (wird gespeichert, damit es auch auf anderen Geräten ankommt). */
+    static final String OFFEN = "offen";
 
     /** Status setzen (null/"" = zurück auf offen). Alte Einträge (> 60 Tage) werden dabei aufgeräumt. */
     public static void setzeStatus(Context c, String schluessel, String s) {
@@ -106,9 +136,55 @@ public final class Glocke {
             int i = v.indexOf(':');
             try { if (i > 0 && jetzt - Long.parseLong(v.substring(i + 1)) > 60 * TAG) ed.remove(x.getKey()); } catch (NumberFormatException ignored) {}
         }
-        if (s == null || s.isEmpty()) ed.remove(schluessel);
-        else ed.putString(schluessel, s + ":" + jetzt);
+        ed.putString(schluessel, (s == null || s.isEmpty() ? OFFEN : s) + ":" + jetzt);
         ed.commit();
+    }
+
+    // ---------------------------------------------------------------- Abgleich über OneDrive (Neuinstallation, mehrere Geräte)
+
+    static final String STATUS_DATEI = "glocke-status.json";
+
+    /**
+     * Status mit der Datei im eigenen OneDrive (Apps/Materialliste) abgleichen: je Meldung gilt die jüngste Änderung.
+     * So bleibt „erledigt“ auch nach einer Neuinstallation und auf allen Geräten erledigt.
+     */
+    static synchronized void statusAbgleichen(Context c, Graph g) throws IOException {
+        JSONObject fern = g.meineDatei(STATUS_DATEI);
+        SharedPreferences p = status(c);
+        SharedPreferences.Editor ed = p.edit();
+        JSONObject zusammen = new JSONObject();
+        boolean hoch = false;
+        long grenze = System.currentTimeMillis() - 60 * TAG;
+        java.util.Set<String> keys = new java.util.HashSet<>(p.getAll().keySet());
+        if (fern != null) { java.util.Iterator<String> it = fern.keys(); while (it.hasNext()) keys.add(it.next()); }
+        try {
+            for (String k : keys) {
+                String l = String.valueOf(p.getAll().containsKey(k) ? p.getAll().get(k) : "");
+                String r = fern == null ? "" : fern.optString(k, "");
+                long tl = zeitVon(l), tr = zeitVon(r);
+                String neu = tl >= tr ? l : r;
+                if (zeitVon(neu) < grenze) { ed.remove(k); if (!r.isEmpty()) hoch = true; continue; } // aufräumen
+                if (!neu.equals(l)) ed.putString(k, neu);
+                if (!neu.equals(r)) hoch = true;
+                zusammen.put(k, neu);
+            }
+        } catch (org.json.JSONException ex) {
+            throw new IOException(ex);
+        }
+        ed.commit();
+        if (hoch || fern == null) g.meineDateiSpeichern(STATUS_DATEI, zusammen.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static long zeitVon(String v) {
+        int i = v == null ? -1 : v.indexOf(':');
+        try { return i < 0 ? 0 : Long.parseLong(v.substring(i + 1)); } catch (NumberFormatException e) { return 0; }
+    }
+
+    /** Nach Gesehen/Erledigt: im Hintergrund hochladen (ohne Netz beim nächsten Abruf). */
+    public static void statusSpaeterAbgleichen(Context c) {
+        if (!TeamsKonto.angemeldet(c) || testModus) return;
+        Context app = c.getApplicationContext();
+        new Thread(() -> { try { statusAbgleichen(app, TeamSync.graph(app)); } catch (Throwable ignored) {} }).start();
     }
 
     /** Alle erledigten wieder anzeigen. Gibt die Anzahl zurück. */
@@ -116,8 +192,9 @@ public final class Glocke {
         SharedPreferences p = status(c);
         SharedPreferences.Editor ed = p.edit();
         int n = 0;
+        long jetzt = System.currentTimeMillis();
         for (Map.Entry<String, ?> x : p.getAll().entrySet())
-            if (String.valueOf(x.getValue()).startsWith(ERLEDIGT)) { ed.remove(x.getKey()); n++; }
+            if (String.valueOf(x.getValue()).startsWith(ERLEDIGT)) { ed.putString(x.getKey(), OFFEN + ":" + jetzt); n++; }
         ed.commit();
         return n;
     }
@@ -196,6 +273,7 @@ public final class Glocke {
 
         if (Einstellungen.glockeAenderungen(c)) sicher(s, "Team-Baustellen", () -> aenderungen(c, g, s));
         if (angemeldet) {
+            try { statusAbgleichen(c, g); } catch (Exception ignored) {} // erledigt/gesehen von anderen Geräten
             java.util.List<String> fehlt = testModus ? new ArrayList<>() : TeamsKonto.fehlendeScopes(c);
             if (!fehlt.isEmpty())
                 s.hinweise.add("Für " + rechteText(fehlt) + " einmal neu bei Microsoft anmelden (⚙️ Einstellungen → 🔔 Glocke).");
@@ -331,6 +409,7 @@ public final class Glocke {
                 e.titel = "💬 " + (von.isEmpty() ? "Jemand" : von) + " hat dich erwähnt · " + k[2];
                 e.text = kurz(ohneHtml(m.optJSONObject("body") == null ? "" : m.optJSONObject("body").optString("content")), 160);
                 e.link = chat ? Chat.LINK : m.optString("webUrl", "");
+                e.id = mitId("t:", m.optString("id", ""));
                 s.eintraege.add(e);
             }
         }
@@ -368,6 +447,7 @@ public final class Glocke {
                     e.titel = "💬 " + (von.isEmpty() ? "Jemand" : von) + " hat dich erwähnt · " + thema;
                     e.text = kurz(ohneHtml(m.optJSONObject("body") == null ? "" : m.optJSONObject("body").optString("content")), 160);
                     e.link = chat.optString("webUrl", "");
+                    e.id = mitId("c:", m.optString("id", ""));
                     s.eintraege.add(e);
                 }
             }
@@ -375,6 +455,15 @@ public final class Glocke {
             hinweis(s, "Teams-Chats", ex);
         }
     }
+
+    /** Mail-ID, die beim Verschieben gleich bleibt (internetMessageId), sonst die Graph-ID. */
+    static String mailId(JSONObject m) {
+        String i = m.optString("internetMessageId", "");
+        return mitId("m:", i.isEmpty() || "null".equals(i) ? m.optString("id", "") : i);
+    }
+
+    /** „t:“ + ID, leer wenn Microsoft keine ID geliefert hat (dann gilt der alte Schlüssel). */
+    static String mitId(String art, String id) { return id == null || id.isEmpty() || "null".equals(id) ? "" : art + id; }
 
     /** E-Mails, in denen man mit @Namen erwähnt wurde. */
     static void mailErwaehnungen(Graph g, Stand s) {
@@ -390,6 +479,7 @@ public final class Glocke {
                 String betreff = m.optString("subject", "");
                 e.text = kurz((betreff.isEmpty() || "null".equals(betreff) ? "" : betreff + " – ") + m.optString("bodyPreview", ""), 160);
                 e.link = m.optString("webLink", "");
+                e.id = mailId(m);
                 s.eintraege.add(e);
             }
         } catch (IOException ex) {
@@ -464,6 +554,7 @@ public final class Glocke {
                 e.titel = "📧 " + (von.isEmpty() ? "E-Mail" : von) + ": " + (betreff.isEmpty() || "null".equals(betreff) ? "(kein Betreff)" : betreff);
                 e.text = kurz(m.optString("bodyPreview", ""), 140);
                 e.link = m.optString("webLink", "");
+                e.id = mailId(m);
                 s.eintraege.add(e);
             }
         } catch (IOException ex) {
