@@ -173,8 +173,8 @@ Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
 - **📎 links neben der Eingabe:** 📷 Foto aufnehmen · 🖼 Bild aus der Galerie · 📄 Datei · 🟠 Freigabe anfragen · 📋 Archiv.
   Fotos werden verkleinert, Dateien landen im Team unter *Dateien → (Kanal) → Chat-Anhänge* und erscheinen im Chat (und in
   Teams) als antippbarer Anhang.
-- **🟠 Freigabe anfragen:** Worum geht es? Wer entscheidet? → die Person bekommt eine **auffällige Benachrichtigung** (Alarmton,
-  bleibt stehen, bis entschieden ist, mit „✅ Ja“ / „❌ Nein“ direkt in der Benachrichtigung) und im Chat eine Karte mit
+- **🟠 Freigabe anfragen:** Worum geht es? Wer entscheidet? → die Person bekommt eine **Benachrichtigung** (einmal mit Ton beim
+  Eingang, Erinnerung alle 30 Minuten, solange offen; mit „✅ Ja“ / „❌ Nein“ direkt in der Benachrichtigung) und im Chat eine Karte mit
   **✅ Ja · ❌ Nein · ✏️ Angepasst · 📞 Anrufen**. Die Entscheidung geht als Antwort mit @Erwähnung zurück – der Anfragende wird
   benachrichtigt. Bei „Anrufen“ öffnet sich das Telefon mit der Nummer des Anfragenden; die eigene Nummer steht in
   ⚙️ Einstellungen → „📞 Meine Telefonnummer“.

@@ -431,8 +431,9 @@ public final class Glocke {
     /** Freigaben eines Kanals: archivieren, offene Anfragen an mich und Entscheidungen zu meinen Anfragen in die Glocke. */
     static void freigabenAus(Context c, Stand s, List<Freigabe> l, String ich) {
         long grenze = System.currentTimeMillis() - 7 * TAG;
-        for (Freigabe f : l) {
-            Freigabe.merken(c, f);
+        for (Freigabe roh : l) {
+            Freigabe.merken(c, roh);
+            Freigabe f = Freigabe.aktuell(c, roh);
             s.freigaben.add(f);
             boolean offen = Freigabe.OFFEN.equals(f.status);
             if (offen && f.anId.equalsIgnoreCase(ich)) {

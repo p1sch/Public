@@ -265,10 +265,11 @@ public class ChatActivity extends Activity {
                 l = Chat.aus(roh, id);
                 p = Chat.personen(roh, id);
                 List<Freigabe> fr = Freigabe.aus(roh, team, kanal, modus ? nameT : Chat.name(this));
-                for (Freigabe x : fr) Freigabe.merken(this, x);
-                FreigabeMeldung.melden(this, fr);
+                List<Freigabe> frA = new java.util.ArrayList<>();
+                for (Freigabe x : fr) { Freigabe.merken(this, x); frA.add(Freigabe.aktuell(this, x)); }
+                FreigabeMeldung.melden(this, frA);
                 java.util.Map<String, Freigabe> m = new java.util.HashMap<>();
-                for (Freigabe x : fr) m.put(x.id, x);
+                for (Freigabe x : frA) m.put(x.id, x);
                 freigabenNeu = m;
             } catch (Exception e) {
                 fehler = e.getMessage();

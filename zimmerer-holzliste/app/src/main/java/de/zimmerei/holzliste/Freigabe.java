@@ -254,6 +254,16 @@ public final class Freigabe {
         return l;
     }
 
+    /**
+     * Teams liefert eine gerade gesendete Antwort oft erst Sekunden später. Steht im Archiv auf dem Handy schon eine
+     * Entscheidung, gilt die – sonst würde eine eben entschiedene Anfrage noch einmal als „offen“ gemeldet.
+     */
+    static Freigabe aktuell(Context c, Freigabe f) {
+        if (!OFFEN.equals(f.status)) return f;
+        Freigabe a = ausArchiv(c, f.id);
+        return a != null && !OFFEN.equals(a.status) ? a : f;
+    }
+
     static Freigabe ausArchiv(Context c, String id) {
         String s = archiv(c).getString(id, "");
         try { return s.isEmpty() ? null : von(new JSONObject(s)); } catch (JSONException e) { return null; }

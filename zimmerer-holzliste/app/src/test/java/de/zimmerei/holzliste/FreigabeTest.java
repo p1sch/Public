@@ -139,15 +139,37 @@ public class FreigabeTest {
         NotificationManager nm = chef.getSystemService(NotificationManager.class);
         Notification n = Shadows.shadowOf(nm).getNotification(FreigabeMeldung.nr(g));
         assertNotNull("Benachrichtigung an den Chef", n);
-        assertTrue((n.flags & Notification.FLAG_ONGOING_EVENT) != 0);
+        assertEquals("wegwischbar, nicht aufdringlich", 0, n.flags & Notification.FLAG_ONGOING_EVENT);
         assertEquals(3, n.actions.length);
+        assertEquals(FreigabeMeldung.KANAL_ANFRAGE, n.getChannelId());
+        assertNull("alter Alarm-Kanal weg", nm.getNotificationChannel(FreigabeMeldung.KANAL_ALT));
+        // weggewischt + weitere Abrufe innerhalb von 30 Minuten: kein neues Klingeln
+        nm.cancel(FreigabeMeldung.nr(g));
+        FreigabeMeldung.melden(chef, l);
+        FreigabeMeldung.melden(chef, l);
+        assertNull("nicht bei jedem Abruf neu", Shadows.shadowOf(nm).getNotification(FreigabeMeldung.nr(g)));
+        // nach 30 Minuten noch offen: eine Erinnerung
+        chef.getSharedPreferences("freigabe_meldung", 0).edit().putLong("a:" + g.id, System.currentTimeMillis() - FreigabeMeldung.ERINNERN_MS - 1000).apply();
+        FreigabeMeldung.melden(chef, l);
+        Notification erinnerung = Shadows.shadowOf(nm).getNotification(FreigabeMeldung.nr(g));
+        assertNotNull("Erinnerung nach 30 Minuten", erinnerung);
+        assertTrue(String.valueOf(erinnerung.extras.getCharSequence(Notification.EXTRA_TITLE)).contains("Noch offen"));
 
+        List<JSONObject> veraltet = TeamSync.graph(chef).kanalBeitraege("t1", "k1", 50); // Stand vor der Antwort
         // Chef entscheidet: angepasst
         Einstellungen.setze(chef, Einstellungen.TELEFON, "0170 999");
         Freigabe ausArchiv = Freigabe.ausArchiv(chef, f.id);
         Freigabe.entscheiden(chef, TeamSync.graph(chef), ausArchiv, Freigabe.ANGEPASST, "Ja, aber nur 2 Platten");
         assertTrue(aufrufe.stream().anyMatch(u -> u.startsWith("POST") && u.endsWith("/messages/" + f.nachricht + "/replies")));
         assertNull("Benachrichtigung beim Chef weg", Shadows.shadowOf(nm).getNotification(FreigabeMeldung.nr(g)));
+        // Teams liefert noch ein paar Sekunden den alten Stand „offen“ – trotzdem kein neues Klingeln, Glocke zeigt sie nicht mehr offen
+        chef.getSharedPreferences("freigabe_meldung", 0).edit().remove("a:" + g.id).apply();
+        FreigabeMeldung.melden(chef, l);
+        assertNull("kein Nachklingeln nach dem Beantworten", Shadows.shadowOf(nm).getNotification(FreigabeMeldung.nr(g)));
+        Glocke.Stand s2 = new Glocke.Stand();
+        Glocke.freigabenAus(chef, s2, Freigabe.aus(veraltet, "t1", "k1", "Firma"), "chef-1");
+        assertEquals(Freigabe.ANGEPASST, s2.freigaben.get(0).status);
+        for (Glocke.Eintrag x : s2.eintraege) assertFalse("keine offene Anfrage mehr in der Glocke", x.titel.startsWith("🟠 Freigabe-Anfrage"));
 
         // Max bekommt die Entscheidung
         Activity max = als("max-9", "Max Polier");

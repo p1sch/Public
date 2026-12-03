@@ -19,13 +19,15 @@ import android.widget.Toast;
 import java.util.List;
 
 /**
- * Benachrichtigungen zu Freigaben – bewusst auffällig:
- * - an den Entscheider: Alarmton, Vibration, bleibt stehen, bis entschieden ist (bei jedem Abruf erneut), mit Knöpfen Ja / Nein,
+ * Benachrichtigungen zu Freigaben:
+ * - an den Entscheider: einmal mit Ton, wenn die Anfrage ankommt; ist sie nach 30 Minuten noch offen, eine Erinnerung
+ *   (dann wieder alle 30 Minuten). Dazwischen bleibt es still, egal wie oft abgerufen wird. Wegwischen geht.
  * - an den Anfragenden: sobald entschieden ist (einmal je Entscheidung).
  */
 public class FreigabeMeldung extends BroadcastReceiver {
 
-    static final String KANAL_ANFRAGE = "freigabe_anfrage", KANAL_ANTWORT = "freigabe_antwort";
+    static final String KANAL_ANFRAGE = "freigabe_anfrage2", KANAL_ALT = "freigabe_anfrage", KANAL_ANTWORT = "freigabe_antwort";
+    static final long ERINNERN_MS = 30 * 60_000L;
     static final String AKTION = "de.zimmerei.holzliste.FREIGABE", EXTRA_ID = "id", EXTRA_STATUS = "status";
 
     private static SharedPreferences prefs(Context c) {
@@ -42,17 +44,16 @@ public class FreigabeMeldung extends BroadcastReceiver {
 
     private static void kanaele(Context c) {
         NotificationManager nm = nm(c);
+        if (nm.getNotificationChannel(KANAL_ALT) != null) nm.deleteNotificationChannel(KANAL_ALT); // alter Kanal mit Alarmton
         if (nm.getNotificationChannel(KANAL_ANFRAGE) == null) {
             NotificationChannel k = new NotificationChannel(KANAL_ANFRAGE, "Freigabe-Anfragen an mich", NotificationManager.IMPORTANCE_HIGH);
-            k.setDescription("Jemand bittet dich um eine Freigabe – klingelt, bis du entschieden hast");
-            Uri ton = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-            if (ton == null) ton = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-            k.setSound(ton, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).build());
+            k.setDescription("Jemand bittet dich um eine Freigabe – einmal beim Eingang, Erinnerung alle 30 Minuten, solange offen");
+            Uri ton = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            k.setSound(ton, new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
             k.enableVibration(true);
-            k.setVibrationPattern(new long[]{0, 600, 250, 600, 250, 900});
+            k.setVibrationPattern(new long[]{0, 400, 200, 400});
             k.enableLights(true);
             k.setLightColor(0xFFE67E22);
-            k.setBypassDnd(true);
             nm.createNotificationChannel(k);
         }
         if (nm.getNotificationChannel(KANAL_ANTWORT) == null) {
@@ -64,15 +65,25 @@ public class FreigabeMeldung extends BroadcastReceiver {
         }
     }
 
-    /** Nach jedem Abruf: offene Anfragen an mich melden (immer wieder), Entscheidungen zu meinen Anfragen (einmal). */
-    static void melden(Context c, List<Freigabe> alle) {
+    /**
+     * Nach jedem Abruf: offene Anfragen an mich – beim ersten Mal und dann höchstens alle 30 Minuten;
+     * Entscheidungen zu meinen Anfragen – einmal.
+     */
+    static void melden(Context c, List<Freigabe> liste) {
         if (!darf(c)) return;
         String ich = TeamsKonto.meineId(c);
         if (ich.isEmpty()) return;
         kanaele(c);
-        for (Freigabe f : alle) {
-            if (Freigabe.OFFEN.equals(f.status) && ich.equalsIgnoreCase(f.anId)) anfrage(c, f);
-            else if (!Freigabe.OFFEN.equals(f.status)) nm(c).cancel(nr(f)); // entschieden (auch auf einem anderen Gerät)
+        long jetzt = System.currentTimeMillis();
+        for (Freigabe roh : liste) {
+            Freigabe f = Freigabe.aktuell(c, roh); // gerade hier entschieden, Teams hinkt noch hinterher → nicht noch mal melden
+            if (Freigabe.OFFEN.equals(f.status) && ich.equalsIgnoreCase(f.anId)) {
+                long zuletzt = prefs(c).getLong("a:" + f.id, 0);
+                if (jetzt - zuletzt >= ERINNERN_MS) {
+                    prefs(c).edit().putLong("a:" + f.id, jetzt).apply();
+                    anfrage(c, f, zuletzt > 0);
+                }
+            } else if (!Freigabe.OFFEN.equals(f.status)) nm(c).cancel(nr(f)); // entschieden (auch auf einem anderen Gerät)
             if (!Freigabe.OFFEN.equals(f.status) && ich.equalsIgnoreCase(f.vonId)) {
                 String key = f.id + ":" + f.status + ":" + f.entschiedenAm;
                 if (!prefs(c).getBoolean(key, false)) {
@@ -94,16 +105,15 @@ public class FreigabeMeldung extends BroadcastReceiver {
         return PendingIntent.getBroadcast(c, rc, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    static void anfrage(Context c, Freigabe f) {
+    static void anfrage(Context c, Freigabe f, boolean erinnerung) {
         Notification n = new Notification.Builder(c, KANAL_ANFRAGE)
                 .setSmallIcon(R.drawable.ic_launcher_foreground)
                 .setColor(0xFFE67E22)
-                .setColorized(true)
-                .setContentTitle("🟠 FREIGABE: " + f.vonName + " fragt an")
+                .setContentTitle((erinnerung ? "🟠 Noch offen: Freigabe für " : "🟠 Freigabe: ") + f.vonName + (erinnerung ? "" : " fragt an"))
                 .setContentText(f.text)
                 .setStyle(new Notification.BigTextStyle().bigText(f.text + "\n\n" + f.id + (f.kanalName.isEmpty() ? "" : " · " + f.kanalName)))
                 .setCategory(Notification.CATEGORY_REMINDER)
-                .setOngoing(true)
+                .setOnlyAlertOnce(true)
                 .setContentIntent(oeffnen(c, f))
                 .addAction(new Notification.Action.Builder(null, "✅ Ja", knopf(c, f, Freigabe.JA, nr(f) * 10 + 1)).build())
                 .addAction(new Notification.Action.Builder(null, "❌ Nein", knopf(c, f, Freigabe.NEIN, nr(f) * 10 + 2)).build())
