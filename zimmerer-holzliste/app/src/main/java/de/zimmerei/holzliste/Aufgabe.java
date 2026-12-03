@@ -6,6 +6,8 @@ import org.json.JSONObject;
 /** Ein Punkt der To-do-Liste (Reiter „Aufgaben“), z. B. aus einer Position der Arbeitsanweisung. */
 public class Aufgabe {
 
+    /** Feste Kennung (für „☀️ Heute“, das nur auf diesem Handy gemerkt wird). */
+    public String id = java.util.UUID.randomUUID().toString();
     public String text = "";
     /** Zuletzt bearbeitet von / am (siehe Stempel). */
     public String von = "";
@@ -15,7 +17,10 @@ public class Aufgabe {
     public boolean erledigt;
     /** Dringlichkeit: Werkzeug.ROT = dringend, GELB = normal, GRUEN = hat Zeit. */
     public int prio = Werkzeug.GELB;
-    /** Für heute ausgewählt (Tages-To-do). */
+    /**
+     * Für heute ausgewählt (Tages-To-do) – persönlich: wird nicht ins Team geteilt, sondern pro Handy gemerkt
+     * (siehe Storage.meinTag). Jeder hat seinen eigenen „Heute“-Plan.
+     */
     public boolean heute;
     /** Per @ zugewiesene Team-Mitglieder (Microsoft-ID + Name). */
     public final java.util.List<Graph.Person> zugewiesen = new java.util.ArrayList<>();
@@ -55,6 +60,7 @@ public class Aufgabe {
 
     public Aufgabe copy() {
         Aufgabe a = new Aufgabe(abschnitt, text, info);
+        a.id = id;
         a.erledigt = erledigt;
         a.prio = prio;
         a.heute = heute;
@@ -66,12 +72,12 @@ public class Aufgabe {
 
     public JSONObject toJson() throws JSONException {
         JSONObject o = new JSONObject();
+        o.put("id", id);
         o.put("text", text);
         o.put("abschnitt", abschnitt);
         o.put("info", info);
         o.put("erledigt", erledigt);
         o.put("prio", prio);
-        o.put("heute", heute);
         if (!zugewiesen.isEmpty()) {
             org.json.JSONArray z = new org.json.JSONArray();
             for (Graph.Person p : zugewiesen) z.put(new JSONObject().put("id", p.id).put("name", p.name));
@@ -86,7 +92,10 @@ public class Aufgabe {
         Aufgabe a = new Aufgabe(o.optString("abschnitt", ""), o.optString("text", ""), o.optString("info", ""));
         a.erledigt = o.optBoolean("erledigt", false);
         a.prio = o.optInt("prio", Werkzeug.GELB);
-        a.heute = o.optBoolean("heute", false);
+        a.heute = o.optBoolean("heute", false); // alte Dateien; ab jetzt kommt „Heute“ vom Handy
+        String id = o.optString("id", "");
+        // alte Aufgaben ohne Kennung: aus dem Inhalt ableiten, damit alle Handys dieselbe bekommen
+        a.id = !id.isEmpty() ? id : "a" + Integer.toHexString((a.abschnitt + "\u0001" + a.text + "\u0001" + a.info).hashCode());
         org.json.JSONArray z = o.optJSONArray("zugewiesen");
         if (z != null) for (int i = 0; i < z.length(); i++) {
             JSONObject p = z.optJSONObject(i);

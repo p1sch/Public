@@ -466,7 +466,6 @@ public final class TeamSync {
         s.append('\n').append(Werkzeug.prioSymbol(a.prio)).append(' ').append(Aufgabe.prioName(a.prio)).append(" · ").append(h.titel());
         if (!a.abschnitt.isEmpty()) s.append(" · ").append(a.abschnitt);
         if (!a.info.isEmpty()) s.append(" · ").append(a.info);
-        if (a.heute) s.append(" · ☀️ heute");
         return s.toString();
     }
 

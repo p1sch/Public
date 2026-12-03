@@ -43,13 +43,38 @@ public final class Storage {
 
     public static Holzliste laden(Context c, String id) {
         if (id == null) return null;
-        return read(new File(dir(c), id + ".json"));
+        Holzliste h = read(new File(dir(c), id + ".json"));
+        if (h != null) meinTagAnwenden(c, h);
+        return h;
+    }
+
+    // ---------------------------------------------------------------- ☀️ Heute – nur auf diesem Handy
+
+    private static android.content.SharedPreferences meinTag(Context c) {
+        return c.getApplicationContext().getSharedPreferences("mein_tag", Context.MODE_PRIVATE);
+    }
+
+    /** Meine Heute-Auswahl auf die Aufgaben legen (was andere für heute gewählt haben, zählt hier nicht). */
+    static void meinTagAnwenden(Context c, Holzliste h) {
+        if (h.id == null) return;
+        String s = meinTag(c).getString(h.id, null);
+        if (s == null) return; // noch nie gemerkt: alter Stand aus der Datei bleibt (Umstieg)
+        java.util.Set<String> ids = new java.util.HashSet<>(java.util.Arrays.asList(s.split("\n")));
+        for (Aufgabe a : h.aufgaben) a.heute = ids.contains(a.id);
+    }
+
+    static void meinTagMerken(Context c, Holzliste h) {
+        if (h.id == null) return;
+        StringBuilder sb = new StringBuilder();
+        for (Aufgabe a : h.aufgaben) if (a.heute) sb.append(sb.length() > 0 ? "\n" : "").append(a.id);
+        meinTag(c).edit().putString(h.id, sb.toString()).apply();
     }
 
     /** Speichert und lädt die Änderung bei einer Team-Baustelle im Hintergrund ins Team hoch. */
     public static void speichern(Context c, Holzliste h) {
         try { Stempel.stempeln(c, laden(c, h.id), h); } catch (RuntimeException ignored) {} // „bearbeitet … FP“
         schreiben(c, h, true);
+        meinTagMerken(c, h);
         TeamSync.geaendert(c, h);
     }
 
