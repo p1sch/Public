@@ -120,6 +120,7 @@ public class RapportActivity extends Activity {
         if (rid != null) for (Rapport r : baustelle.rapporte) if (r.id.equals(rid)) rapport = r;
         String a = getIntent().getStringExtra(EXTRA_ART);
         art = rapport != null ? rapport.art : a != null ? a : Rapport.RAPPORT;
+        if (rapport != null) teamLeuteLaden(null); // alle Team-Mitglieder in die Namensauswahl
         return rid == null || rapport != null;
     }
 
@@ -591,6 +592,7 @@ public class RapportActivity extends Activity {
     private String[] namensVorschlaege() {
         Set<String> s = new LinkedHashSet<>();
         if (!Zeiten.mitarbeiter(this).isEmpty()) s.add(Zeiten.mitarbeiter(this));
+        if (TeamSync.verknuepft(baustelle)) Collections.addAll(s, RapportDateien.teamNamen(this, baustelle.teamId)); // alle aus dem Team
         for (String n : RapportDateien.namen(this, "mitarbeiter")) s.add(n);
         for (Zeiteintrag z : Zeiten.alle(this)) if (!z.mitarbeiter.trim().isEmpty()) s.add(z.mitarbeiter.trim());
         return s.toArray(new String[0]);
@@ -774,8 +776,32 @@ public class RapportActivity extends Activity {
         return k;
     }
 
+    private boolean teamGeladen;
+
+    /** Mitglieder des verknüpften Teams aus Microsoft holen und merken; danach (auch bei Fehler/offline) weiter. */
+    private void teamLeuteLaden(Runnable danach) {
+        if (teamGeladen || !TeamSync.verknuepft(baustelle)) { if (danach != null) danach.run(); return; }
+        String team = baustelle.teamId;
+        TeamSync.imHintergrund(() -> TeamSync.graph(this).mitglieder(team), (m, f) -> {
+            if (m != null) {
+                List<String> n = new ArrayList<>();
+                for (Graph.Person p : m) n.add(p.name);
+                RapportDateien.merkeTeamNamen(this, team, n);
+                teamGeladen = true;
+            }
+            if (danach != null && !isFinishing()) danach.run();
+        });
+    }
+
     /** Mehrfachauswahl der Mitarbeiter; Ergebnis steht kommagetrennt im Feld. */
     private void anwesendeWaehlen(EditText feld) {
+        if (!teamGeladen && TeamSync.verknuepft(baustelle)) {
+            Toast.makeText(this, "Team-Mitglieder werden geladen …", Toast.LENGTH_SHORT).show();
+            teamLeuteLaden(() -> anwesendeAuswahl(feld));
+        } else anwesendeAuswahl(feld);
+    }
+
+    private void anwesendeAuswahl(EditText feld) {
         Set<String> alle = new LinkedHashSet<>();
         Set<String> drin = new LinkedHashSet<>();
         for (String x : feld.getText().toString().split(",")) if (!x.trim().isEmpty()) { drin.add(x.trim()); alle.add(x.trim()); }

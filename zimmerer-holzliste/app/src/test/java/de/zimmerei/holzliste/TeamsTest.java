@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -565,6 +566,33 @@ public class TeamsTest {
         assertNotNull(m365.text("drive-t1", "Rapporte/" + RapportPdf.dateiname(h, r)));
         assertEquals(1, m365.beitraege.size());
         assertTrue(m365.beitraege.get(0).contains("01_Rapport_EFH Huber – Dachstuhl"));
+    }
+
+    @Test
+    public void dokuZeigtAlleTeamMitgliederZurAuswahl() throws Exception {
+        Holzliste a = baustelleMitRapport();
+        TeamSync.verknuepfen(c, a, m365.teams.get(0));
+        Holzliste h = Storage.laden(c, a.id);
+        Rapport d = Rapport.neu(Rapport.DOKU, ZeiterfassungTest.um(26, 11, 18, 0), h, new ArrayList<>(), "", 0);
+        h.rapporte.add(d);
+        Storage.speichern(c, h);
+        android.content.Intent i = new android.content.Intent(c, RapportActivity.class);
+        i.putExtra(RapportActivity.EXTRA_BAUSTELLE, h.id);
+        i.putExtra(RapportActivity.EXTRA_RAPPORT, d.id);
+        RapportActivity act = Robolectric.buildActivity(RapportActivity.class, i).setup().get();
+        for (int k = 0; k < 50 && RapportDateien.teamNamen(c, h.teamId).length == 0; k++) { Thread.sleep(40); ShadowLooper.idleMainLooper(); }
+        assertEquals(Arrays.asList("Eva Büro", "Max Muster", "Tim Azubi"), Arrays.asList(RapportDateien.teamNamen(c, h.teamId)));
+        android.widget.Button pfeil = null;
+        for (android.view.View v : alle(act.getWindow().getDecorView()))
+            if (v instanceof android.widget.Button && "▾".equals(((android.widget.Button) v).getText().toString())) pfeil = (android.widget.Button) v;
+        assertNotNull("Auswahl „Anwesende Mitarbeiter“", pfeil);
+        pfeil.performClick();
+        ShadowLooper.idleMainLooper();
+        android.app.AlertDialog dlg = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        android.widget.ListView lv = dlg.getListView();
+        List<String> namen = new ArrayList<>();
+        for (int k = 0; k < lv.getAdapter().getCount(); k++) namen.add(String.valueOf(lv.getAdapter().getItem(k)));
+        assertTrue(namen.toString(), namen.containsAll(Arrays.asList("Eva Büro", "Max Muster", "Tim Azubi")));
     }
 
     static List<android.view.View> alle(android.view.View v) {

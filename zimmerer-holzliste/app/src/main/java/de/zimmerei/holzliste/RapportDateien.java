@@ -80,6 +80,17 @@ public final class RapportDateien {
         return s.isEmpty() ? new String[0] : s.split("\n");
     }
 
+    /** Mitglieder eines Microsoft-Teams (zuletzt geladen – damit die Auswahl auch ohne Netz klappt). */
+    public static String[] teamNamen(Context c, String teamId) {
+        String s = teamId == null || teamId.isEmpty() ? "" : prefs(c).getString("team_" + teamId, "");
+        return s.isEmpty() ? new String[0] : s.split("\n");
+    }
+
+    public static void merkeTeamNamen(Context c, String teamId, java.util.List<String> namen) {
+        if (teamId == null || teamId.isEmpty() || namen == null || namen.isEmpty()) return;
+        prefs(c).edit().putString("team_" + teamId, String.join("\n", namen)).apply();
+    }
+
     public static void merkeName(Context c, String art, String name) {
         if (name == null || name.trim().isEmpty()) return;
         StringBuilder sb = new StringBuilder(name.trim());
