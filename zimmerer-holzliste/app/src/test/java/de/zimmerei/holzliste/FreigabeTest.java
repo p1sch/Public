@@ -143,17 +143,27 @@ public class FreigabeTest {
         assertEquals(3, n.actions.length);
         assertEquals(FreigabeMeldung.KANAL_ANFRAGE, n.getChannelId());
         assertNull("alter Alarm-Kanal weg", nm.getNotificationChannel(FreigabeMeldung.KANAL_ALT));
-        // weggewischt + weitere Abrufe innerhalb von 30 Minuten: kein neues Klingeln
+        // weggewischt + weitere Abrufe innerhalb von 10 Minuten: kein neues Klingeln
         nm.cancel(FreigabeMeldung.nr(g));
         FreigabeMeldung.melden(chef, l);
         FreigabeMeldung.melden(chef, l);
         assertNull("nicht bei jedem Abruf neu", Shadows.shadowOf(nm).getNotification(FreigabeMeldung.nr(g)));
-        // nach 30 Minuten noch offen: eine Erinnerung
+        // nach 10 Minuten noch offen: eine Erinnerung (Wecker gestellt)
         chef.getSharedPreferences("freigabe_meldung", 0).edit().putLong("a:" + g.id, System.currentTimeMillis() - FreigabeMeldung.ERINNERN_MS - 1000).apply();
         FreigabeMeldung.melden(chef, l);
         Notification erinnerung = Shadows.shadowOf(nm).getNotification(FreigabeMeldung.nr(g));
-        assertNotNull("Erinnerung nach 30 Minuten", erinnerung);
+        assertNotNull("Erinnerung nach 10 Minuten", erinnerung);
         assertTrue(String.valueOf(erinnerung.extras.getCharSequence(Notification.EXTRA_TITLE)).contains("Noch offen"));
+        // Wecker für die nächste Erinnerung steht (~10 Minuten) – unabhängig vom 15-Minuten-Takt von Android
+        org.robolectric.shadows.ShadowAlarmManager.ScheduledAlarm w = Shadows.shadowOf(chef.getSystemService(android.app.AlarmManager.class)).peekNextScheduledAlarm();
+        assertNotNull("Wecker gestellt", w);
+        long bis = w.getTriggerAtMs() - System.currentTimeMillis();
+        assertTrue("in etwa 10 Minuten: " + bis, bis > 9 * 60_000 && bis < 11 * 60_000);
+        // Wecker klingelt: App sieht im Kanal nach, noch offen → Erinnerung
+        nm.cancel(FreigabeMeldung.nr(g));
+        chef.getSharedPreferences("freigabe_meldung", 0).edit().putLong("a:" + g.id, System.currentTimeMillis() - FreigabeMeldung.ERINNERN_MS - 1000).apply();
+        FreigabeMeldung.pruefen(chef.getApplicationContext(), g.id);
+        assertNotNull("Erinnerung durch den Wecker", Shadows.shadowOf(nm).getNotification(FreigabeMeldung.nr(g)));
 
         List<JSONObject> veraltet = TeamSync.graph(chef).kanalBeitraege("t1", "k1", 50); // Stand vor der Antwort
         // Chef entscheidet: angepasst

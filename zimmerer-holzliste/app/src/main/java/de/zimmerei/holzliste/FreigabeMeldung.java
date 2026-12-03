@@ -20,14 +20,17 @@ import java.util.List;
 
 /**
  * Benachrichtigungen zu Freigaben:
- * - an den Entscheider: einmal mit Ton, wenn die Anfrage ankommt; ist sie nach 30 Minuten noch offen, eine Erinnerung
- *   (dann wieder alle 30 Minuten). Dazwischen bleibt es still, egal wie oft abgerufen wird. Wegwischen geht.
+ * - an den Entscheider: einmal mit Ton, wenn die Anfrage ankommt; ist sie nach 10 Minuten noch offen, eine Erinnerung
+ *   (dann wieder alle 10 Minuten). Dazwischen bleibt es still, egal wie oft abgerufen wird. Wegwischen geht.
+ *   Für die Erinnerung stellt die App einen Wecker: nach 10 Minuten wird im Kanal nachgesehen, ob schon entschieden ist –
+ *   unabhängig vom 15-Minuten-Takt von Android.
  * - an den Anfragenden: sobald entschieden ist (einmal je Entscheidung).
  */
 public class FreigabeMeldung extends BroadcastReceiver {
 
     static final String KANAL_ANFRAGE = "freigabe_anfrage2", KANAL_ALT = "freigabe_anfrage", KANAL_ANTWORT = "freigabe_antwort";
-    static final long ERINNERN_MS = 30 * 60_000L;
+    static final long ERINNERN_MS = 10 * 60_000L;
+    static final String PRUEFEN = "de.zimmerei.holzliste.FREIGABE_PRUEFEN";
     static final String AKTION = "de.zimmerei.holzliste.FREIGABE", EXTRA_ID = "id", EXTRA_STATUS = "status";
 
     private static SharedPreferences prefs(Context c) {
@@ -82,6 +85,7 @@ public class FreigabeMeldung extends BroadcastReceiver {
                 if (jetzt - zuletzt >= ERINNERN_MS) {
                     prefs(c).edit().putLong("a:" + f.id, jetzt).apply();
                     anfrage(c, f, zuletzt > 0);
+                    wecker(c, f);
                 }
             } else if (!Freigabe.OFFEN.equals(f.status)) nm(c).cancel(nr(f)); // entschieden (auch auf einem anderen Gerät)
             if (!Freigabe.OFFEN.equals(f.status) && ich.equalsIgnoreCase(f.vonId)) {
@@ -138,6 +142,30 @@ public class FreigabeMeldung extends BroadcastReceiver {
         nm(c).notify(nr(f) + 1000, n);
     }
 
+    /** In 10 Minuten nachsehen, ob die Anfrage noch offen ist (ohne Netz: Stand auf dem Handy). */
+    static void wecker(Context c, Freigabe f) {
+        try {
+            Intent i = new Intent(c, FreigabeMeldung.class).setAction(PRUEFEN).putExtra(EXTRA_ID, f.id);
+            PendingIntent pi = PendingIntent.getBroadcast(c, nr(f) * 10 + 5, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            c.getSystemService(android.app.AlarmManager.class).setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP,
+                    System.currentTimeMillis() + ERINNERN_MS + 5_000, pi);
+        } catch (Exception ignored) {}
+    }
+
+    static void pruefen(Context app, String id) {
+        Freigabe f = Freigabe.ausArchiv(app, id);
+        if (f == null) return;
+        List<Freigabe> l = new java.util.ArrayList<>();
+        try {
+            for (Freigabe x : Freigabe.aus(TeamSync.graph(app).kanalBeitraege(f.team, f.kanal, 50), f.team, f.kanal, f.kanalName)) {
+                Freigabe.merken(app, x);
+                if (x.id.equals(id)) l.add(x);
+            }
+        } catch (Exception ignored) {} // offline: Stand auf dem Handy
+        if (l.isEmpty()) l.add(Freigabe.ausArchiv(app, id));
+        melden(app, l);
+    }
+
     static void entfernen(Context c, Freigabe f) {
         try { nm(c).cancel(nr(f)); } catch (Exception ignored) {}
     }
@@ -145,6 +173,13 @@ public class FreigabeMeldung extends BroadcastReceiver {
     /** „✅ Ja“ / „❌ Nein“ direkt aus der Benachrichtigung. */
     @Override
     public void onReceive(Context c, Intent i) {
+        if (PRUEFEN.equals(i.getAction())) {
+            PendingResult r = goAsync();
+            Context app = c.getApplicationContext();
+            String id = i.getStringExtra(EXTRA_ID);
+            new Thread(() -> { try { if (id != null) pruefen(app, id); } catch (Throwable ignored) {} finally { r.finish(); } }).start();
+            return;
+        }
         if (!AKTION.equals(i.getAction())) return;
         Freigabe f = Freigabe.ausArchiv(c, i.getStringExtra(EXTRA_ID));
         String status = i.getStringExtra(EXTRA_STATUS);
