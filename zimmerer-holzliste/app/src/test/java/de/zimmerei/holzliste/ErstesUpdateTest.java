@@ -85,6 +85,52 @@ public class ErstesUpdateTest {
     }
 
     @Test
+    public void bearbeitetNurBeiEchterAenderung() throws Exception {
+        Activity c = ctx();
+        ich(c, "Florian Pischetsrieder");
+        Holzliste h = new Holzliste();
+        h.projekt = "EFH Huber";
+        for (String t : new String[]{"Sparren stellen", "Lattung", "Aufräumen"}) {
+            Aufgabe a = new Aufgabe("", t, "");
+            a.von = "Max Muster"; a.am = 1000;
+            h.aufgaben.add(a);
+        }
+        Rapport r = Rapport.neu(Rapport.RAPPORT, ZeiterfassungTest.um(25, 11, 18, 0), h, new ArrayList<>(), "", 0);
+        r.von = "Max Muster"; r.am = 1000;
+        h.rapporte.add(r);
+        Storage.schreiben(c, h, true);
+
+        // nur öffnen und wieder speichern (passiert beim Verlassen jedes Bildschirms): nichts ist „bearbeitet“
+        Storage.speichern(c, Storage.laden(c, h.id));
+        Holzliste z = Storage.laden(c, h.id);
+        for (Aufgabe a : z.aufgaben) assertEquals("Max Muster", a.von);
+        assertEquals("Max Muster", z.rapporte.get(0).von);
+
+        // die App trägt selbst etwas nach (Erwähnung verschickt, Titel neu gebildet): kein „bearbeitet“
+        z.aufgaben.get(0).gemeldet.add("azubi-2");
+        z.rapporte.get(0).titel = "01_Rapport_EFH Huber_Dachstuhl";
+        Storage.speichern(c, z);
+        z = Storage.laden(c, h.id);
+        assertEquals("Max Muster", z.aufgaben.get(0).von);
+        assertEquals(1000, z.aufgaben.get(0).am);
+        assertEquals("Max Muster", z.rapporte.get(0).von);
+
+        // ich habe die Liste offen, ein Kollege ändert inzwischen „Lattung“ (kommt übers Team)
+        Holzliste offen = Storage.laden(c, h.id);
+        Holzliste kollege = Storage.laden(c, h.id);
+        kollege.aufgaben.get(1).text = "Lattung 30/50";
+        kollege.aufgaben.get(1).von = "Eva Büro"; kollege.aufgaben.get(1).am = 5000;
+        Storage.schreiben(c, kollege, true);
+        // ich ändere nur „Aufräumen“ → nur das ist von mir; „Sparren“ und „Lattung“ werden nicht mir zugeschrieben
+        offen.aufgaben.get(2).erledigt = true;
+        Storage.speichern(c, offen);
+        z = Storage.laden(c, h.id);
+        assertEquals("Max Muster", z.aufgaben.get(0).von);
+        assertNotEquals("nicht angefasst = nicht von mir", "Florian Pischetsrieder", z.aufgaben.get(1).von);
+        assertEquals("Florian Pischetsrieder", z.aufgaben.get(2).von);
+    }
+
+    @Test
     public void aenderungenAndererWerdenAlsNeuMarkiert() throws Exception {
         Activity c = ctx();
         ich(c, "Florian Pischetsrieder");

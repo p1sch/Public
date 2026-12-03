@@ -23,6 +23,8 @@ public class Holzliste {
     public String awDatei = "";
     public String awDatum = "";
     public long geaendert;
+    /** Stempel-Stand beim Laden (nicht gespeichert) – siehe Stempel.basis. */
+    java.util.Map<String, java.util.List<String[]>> stempelBasis;
     /** Microsoft-Teams-Team dieser Baustelle (leer = nicht verknüpft), Standardkanal und dessen Dateiordner. */
     public String teamId = "", teamName = "", teamKanal = "", teamDrive = "", teamOrdner = "";
     public final List<Position> positionen = new ArrayList<>();

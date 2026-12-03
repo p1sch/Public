@@ -44,7 +44,10 @@ public final class Storage {
     public static Holzliste laden(Context c, String id) {
         if (id == null) return null;
         Holzliste h = read(new File(dir(c), id + ".json"));
-        if (h != null) meinTagAnwenden(c, h);
+        if (h != null) {
+            meinTagAnwenden(c, h);
+            try { h.stempelBasis = Stempel.basis(h); } catch (RuntimeException ignored) {}
+        }
         return h;
     }
 
@@ -72,9 +75,15 @@ public final class Storage {
 
     /** Speichert und lädt die Änderung bei einer Team-Baustelle im Hintergrund ins Team hoch. */
     public static void speichern(Context c, Holzliste h) {
-        try { Stempel.stempeln(c, laden(c, h.id), h); } catch (RuntimeException ignored) {} // „bearbeitet … FP“
+        speichern(c, h, true);
+    }
+
+    /** stempeln = false: Änderung durch die App selbst (z. B. „Erwähnung verschickt“) – kein „bearbeitet“. */
+    static void speichern(Context c, Holzliste h, boolean stempeln) {
+        if (stempeln) try { Stempel.stempeln(c, laden(c, h.id), h); } catch (RuntimeException ignored) {} // „bearbeitet … FP“
         schreiben(c, h, true);
         meinTagMerken(c, h);
+        try { h.stempelBasis = Stempel.basis(h); } catch (RuntimeException ignored) {}
         TeamSync.geaendert(c, h);
     }
 

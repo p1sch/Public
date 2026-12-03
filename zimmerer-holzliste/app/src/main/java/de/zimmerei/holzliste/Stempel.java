@@ -53,15 +53,37 @@ public final class Stempel {
 
     interface Eintrag { String von(); long am(); void stempel(String von, long am); JSONObject inhalt() throws Exception; }
 
-    private static String sig(Object o) {
+    /**
+     * Inhalt eines Eintrags zum Vergleichen – ohne das, was die App selbst nachträgt (z. B. „Teams-Erwähnung verschickt“,
+     * automatisch neu gebildeter Berichtstitel). Nur echte Änderungen durch einen Menschen zählen als „bearbeitet“.
+     */
+    static String sig(Object o) {
         try {
             if (o instanceof Position) return ((Position) o).toJson().toString();
             if (o instanceof Werkzeug) return ((Werkzeug) o).toJson().toString();
-            if (o instanceof Aufgabe) return ((Aufgabe) o).toJson().toString();
-            if (o instanceof Rapport) return ((Rapport) o).toJson().toString();
+            if (o instanceof Aufgabe) {
+                JSONObject j = ((Aufgabe) o).toJson();
+                j.remove("gemeldet");
+                return j.toString();
+            }
+            if (o instanceof Rapport) {
+                JSONObject j = ((Rapport) o).toJson();
+                j.remove("titel");
+                j.remove("nummer");
+                return j.toString();
+            }
         } catch (Exception ignored) {
         }
         return String.valueOf(o);
+    }
+
+    /** Stand beim Laden merken: was danach unverändert gespeichert wird, behält seinen Stempel – auch wenn inzwischen ein Kollege etwas geändert hat. */
+    static Map<String, List<String[]>> basis(Holzliste h) {
+        Map<String, List<String[]>> m = new HashMap<>();
+        List<Object> alle = new ArrayList<>();
+        alle.addAll(h.positionen); alle.addAll(h.werkzeug); alle.addAll(h.aufgaben); alle.addAll(h.rapporte);
+        for (Object x : alle) m.computeIfAbsent(x.getClass().getSimpleName() + sig(x), k -> new ArrayList<>()).add(lies(x));
+        return m;
     }
 
     private static String[] lies(Object o) {
@@ -80,13 +102,21 @@ public final class Stempel {
     }
 
     /** Unveränderte Einträge behalten ihren Stempel, geänderte und neue bekommen „ich, jetzt“. */
-    static <T> void liste(List<T> alt, List<T> neu, String ich, long jetzt) {
+    static <T> void liste(List<T> alt, List<T> neu, String ich, long jetzt) { liste(alt, neu, ich, jetzt, null); }
+
+    static <T> void liste(List<T> alt, List<T> neu, String ich, long jetzt, Map<String, List<String[]>> basis) {
         Map<String, List<String[]>> vorher = new HashMap<>();
         if (alt != null) for (T x : alt) vorher.computeIfAbsent(sig(x), k -> new ArrayList<>()).add(lies(x));
         for (T x : neu) {
-            List<String[]> l = vorher.get(sig(x));
+            String s0 = sig(x);
+            List<String[]> l = vorher.get(s0);
+            List<String[]> b = basis == null ? null : basis.get(x.getClass().getSimpleName() + s0);
             if (l != null && !l.isEmpty()) {
                 String[] s = l.remove(0);
+                setze(x, s[0], Long.parseLong(s[1]));
+            } else if (b != null && !b.isEmpty()) {
+                // seit dem Laden nicht angefasst (die Datei hat inzwischen ein Kollege geändert): alten Stempel behalten
+                String[] s = b.remove(0);
                 setze(x, s[0], Long.parseLong(s[1]));
             } else {
                 setze(x, ich, jetzt);
@@ -97,10 +127,12 @@ public final class Stempel {
     static void stempeln(Context c, Holzliste alt, Holzliste neu) {
         String ich = ich(c);
         long jetzt = System.currentTimeMillis();
-        liste(alt == null ? null : alt.positionen, neu.positionen, ich, jetzt);
-        liste(alt == null ? null : alt.werkzeug, neu.werkzeug, ich, jetzt);
-        liste(alt == null ? null : alt.aufgaben, neu.aufgaben, ich, jetzt);
-        liste(alt == null ? null : alt.rapporte, neu.rapporte, ich, jetzt);
+        Map<String, List<String[]>> b = neu.stempelBasis == null ? null : new HashMap<>();
+        if (b != null) for (Map.Entry<String, List<String[]>> e : neu.stempelBasis.entrySet()) b.put(e.getKey(), new ArrayList<>(e.getValue()));
+        liste(alt == null ? null : alt.positionen, neu.positionen, ich, jetzt, b);
+        liste(alt == null ? null : alt.werkzeug, neu.werkzeug, ich, jetzt, b);
+        liste(alt == null ? null : alt.aufgaben, neu.aufgaben, ich, jetzt, b);
+        liste(alt == null ? null : alt.rapporte, neu.rapporte, ich, jetzt, b);
     }
 
     // ================================================================ „neu“: Änderungen anderer seit dem letzten Ansehen

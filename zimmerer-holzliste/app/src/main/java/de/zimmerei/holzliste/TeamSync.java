@@ -453,7 +453,7 @@ public final class TeamSync {
                     return n; // ohne Netz: beim nächsten Abgleich wieder versuchen
                 }
             }
-            if (geaendert) Storage.speichern(c, h);
+            if (geaendert) Storage.speichern(c, h, false); // nur „gemeldet“ – kein „bearbeitet“
         }
         return n;
     }
