@@ -29,6 +29,118 @@ public final class Chat {
         public String zitat = "";
         /** Dateien und Fotos: {Name, Link, "bild"/"datei"}. */
         public final List<String[]> anhaenge = new ArrayList<>();
+        /** Reaktionen aus Teams: {Emoji, Benutzer-ID, Name (oft leer)}. */
+        public final List<String[]> reaktionen = new ArrayList<>();
+    }
+
+    // ================================================================ Reaktionen (👍 ❤️ …)
+
+    /** Teams-Reaktionstyp → Emoji („like“ → 👍); neuere Teams liefern das Emoji direkt. */
+    static String emoji(String typ) {
+        if (typ == null) return "👍";
+        switch (typ.toLowerCase(java.util.Locale.ROOT)) {
+            case "like": return "👍";
+            case "heart": return "❤️";
+            case "laugh": return "😆";
+            case "surprised": return "😮";
+            case "sad": return "😢";
+            case "angry": return "😡";
+            default: return typ.isEmpty() ? "👍" : typ;
+        }
+    }
+
+    static void reaktionenLesen(JSONObject m, Nachricht n) {
+        JSONArray a = m.optJSONArray("reactions");
+        if (a == null) return;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject r = a.optJSONObject(i);
+            if (r == null) continue;
+            String typ = r.optString("displayName", "");
+            if (typ.isEmpty() || "null".equals(typ) || typ.matches("[A-Za-z]+")) typ = r.optString("reactionType", "like");
+            JSONObject u = r.optJSONObject("user");
+            JSONObject uu = u == null ? null : u.optJSONObject("user");
+            String id = uu == null ? "" : uu.optString("id", "");
+            String name = uu == null ? "" : uu.optString("displayName", "");
+            if ("null".equals(name)) name = "";
+            n.reaktionen.add(new String[]{emoji(typ), id, name});
+        }
+    }
+
+    /** Bekannte Namen (ID → Name): Absender, Erwähnte und Reagierende mit Namen. */
+    static Map<String, String> namenAus(List<JSONObject> roh) {
+        Map<String, String> m = new java.util.HashMap<>();
+        for (Graph.Person p : personen(roh, null)) m.put(p.id.toLowerCase(java.util.Locale.ROOT), p.name);
+        for (JSONObject x : roh) {
+            JSONArray a = x.optJSONArray("reactions");
+            if (a != null) for (int i = 0; i < a.length(); i++) {
+                JSONObject r = a.optJSONObject(i);
+                JSONObject u = r == null ? null : r.optJSONObject("user");
+                JSONObject uu = u == null ? null : u.optJSONObject("user");
+                if (uu == null) continue;
+                String id = uu.optString("id", ""), name = uu.optString("displayName", "");
+                if (!id.isEmpty() && !name.isEmpty() && !"null".equals(name)) m.put(id.toLowerCase(java.util.Locale.ROOT), name);
+            }
+        }
+        return m;
+    }
+
+    /** Gemerkte Namen (u. a. alle Team-Mitglieder) – damit Reaktionen auch ohne Beitrag der Person einen Namen haben. */
+    static Map<String, String> gemerkteNamen(Context c) {
+        Map<String, String> m = new java.util.HashMap<>();
+        try {
+            JSONObject o = new JSONObject(speicher(c).getString("namen", "{}"));
+            java.util.Iterator<String> it = o.keys();
+            while (it.hasNext()) { String k = it.next(); m.put(k, o.optString(k)); }
+        } catch (Exception ignored) {}
+        return m;
+    }
+
+    static void namenMerken(Context c, Map<String, String> neu) {
+        Map<String, String> m = gemerkteNamen(c);
+        if (m.entrySet().containsAll(neu.entrySet())) return;
+        m.putAll(neu);
+        speicher(c).edit().putString("namen", new JSONObject(m).toString()).apply();
+    }
+
+    /** Reaktionen gruppiert: Emoji → Namen (ich = „Du“, zuerst; unbekannt = „Jemand“). */
+    static Map<String, List<String>> reaktionsGruppen(Nachricht n, Map<String, String> namen, String ich) {
+        Map<String, List<String>> g = new LinkedHashMap<>();
+        for (String[] r : n.reaktionen) {
+            List<String> l = g.computeIfAbsent(r[0], k -> new ArrayList<>());
+            String name;
+            if (ich != null && !ich.isEmpty() && ich.equalsIgnoreCase(r[1])) name = "Du";
+            else if (!r[2].isEmpty()) name = r[2];
+            else {
+                String b = namen == null ? null : namen.get(r[1].toLowerCase(java.util.Locale.ROOT));
+                name = b == null || b.isEmpty() ? "Jemand" : b;
+            }
+            if ("Du".equals(name)) l.add(0, name); else l.add(name);
+        }
+        return g;
+    }
+
+    /** „👍 Leopold Göring, Max Polier · ❤️ Chef“; ab 3 Namen je Emoji „👍 Leopold Göring +2“. */
+    static String reaktionsZeile(Map<String, List<String>> g) {
+        StringBuilder b = new StringBuilder();
+        for (Map.Entry<String, List<String>> e : g.entrySet()) {
+            if (b.length() > 0) b.append("  ·  ");
+            List<String> l = e.getValue();
+            b.append(e.getKey()).append(' ');
+            if (l.size() <= 2) b.append(String.join(", ", l));
+            else b.append(l.get(0)).append(" +").append(l.size() - 1);
+        }
+        return b.toString();
+    }
+
+    /** Fingerabdruck des Verlaufs inkl. Reaktionen – Microsoft ändert bei Reaktionen das Änderungsdatum nicht zuverlässig. */
+    static String signatur(List<Nachricht> l) {
+        StringBuilder b = new StringBuilder();
+        for (Nachricht n : l) {
+            b.append(n.id).append('|').append(n.text.hashCode());
+            for (String[] r : n.reaktionen) b.append(';').append(r[0]).append(r[1]);
+            b.append('\n');
+        }
+        return b.toString();
     }
 
     static boolean istBild(String name) {
@@ -116,6 +228,7 @@ public final class Chat {
             n.meine = ich != null && !ich.isEmpty() && ich.equalsIgnoreCase(n.vonId);
             n.erwaehntMich = Glocke.erwaehnt(m, ich);
             anhaengeLesen(m, n);
+            reaktionenLesen(m, n);
             if (n.text.isEmpty() && n.anhaenge.isEmpty()) continue;
             alle.put(n.id, n);
         }

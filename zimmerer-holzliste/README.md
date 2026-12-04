@@ -164,6 +164,9 @@ Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
 - **📍 Objektadresse → Google Maps:** oben links auf der Baustellen-Seite. Die Adresse liest die App aus dem Teamnamen
   („25-00661 - BV Ahornstr. 11 Eichenau …“ → „Ahornstr. 11 Eichenau“); in den Kopfdaten kann man sie von Hand eintragen
   (geht vor und wird ans Team mitgegeben). Ohne erkennbare Adresse kein Knopf.
+- **👍 Reaktionen aus Teams im Chat:** Unter jeder Sprechblase steht, wer wie reagiert hat („👍 Leopold Göring, Max Polier ·
+  ❤️ Chef“, ab 3 Namen „👍 Leopold Göring +2“, eigene als „Du“). Antippen zeigt alle Namen. Namen kommen aus den
+  Team-Mitgliedern; unbekannte heißen „Jemand“. Neue Reaktionen erscheinen beim nächsten Abruf. Reagieren selbst geht in Teams.
 - **💬 Team-Chat auf der Baustelle:** oben auf der Baustellen-Seite. Der Chat öffnet immer im Kanal des Baustellen-Teams; oben
   schaltet man zwischen **👥 Team-Chat** und **🏢 Alle** (Firmen-Chat aus den Einstellungen) um.
 - **🔍 Suche, ⇅ Sortieren, ⭐ Favoriten** auf der Startseite und in „Meine Teams“. Stern antippen = oben anpinnen.

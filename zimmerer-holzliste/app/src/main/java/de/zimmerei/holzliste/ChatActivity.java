@@ -42,6 +42,10 @@ public class ChatActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final List<Chat.Nachricht> nachrichten = new ArrayList<>();
     private List<Graph.Person> personen = new ArrayList<>();
+    /** ID → Name für die Reaktionen (Absender, Team-Mitglieder). */
+    private java.util.Map<String, String> namen = new java.util.HashMap<>();
+    /** Teams, deren Mitglieder (für Reaktions-Namen) in dieser Sitzung schon geladen wurden. */
+    private final java.util.Set<String> mitgliederGeladen = new java.util.HashSet<>();
     private final List<Graph.Person> erwaehnt = new ArrayList<>();
     private ListView lv;
     private BaseAdapter adapter;
@@ -246,6 +250,8 @@ public class ChatActivity extends Activity {
 
     // ================================================================ Abrufen (alle 5 s, solange offen)
 
+    private volatile java.util.Map<String, String> namenNeu;
+
     void abrufen() {
         ui.removeCallbacksAndMessages(null);
         if (!aktiv() || !(TeamsKonto.angemeldet(this) || testGraph != null)) return;
@@ -264,6 +270,13 @@ public class ChatActivity extends Activity {
                 List<JSONObject> roh = g.kanalBeitraege(team, kanal, 50);
                 l = Chat.aus(roh, id);
                 p = Chat.personen(roh, id);
+                java.util.Map<String, String> nm = Chat.namenAus(roh);
+                if (mitgliederGeladen.add(team)) {
+                    try { for (Graph.Person x : g.mitglieder(team)) nm.put(x.id.toLowerCase(Locale.ROOT), x.name); }
+                    catch (Exception ignored) {} // ohne TeamMember.Read.All: nur bekannte Namen
+                }
+                Chat.namenMerken(this, nm);
+                namenNeu = Chat.gemerkteNamen(this);
                 List<Freigabe> fr = Freigabe.aus(roh, team, kanal, modus ? nameT : Chat.name(this));
                 List<Freigabe> frA = new java.util.ArrayList<>();
                 for (Freigabe x : fr) { Freigabe.merken(this, x); frA.add(Freigabe.aktuell(this, x)); }
@@ -282,8 +295,8 @@ public class ChatActivity extends Activity {
                 if (isFinishing()) return;
                 if (modus != imTeam) return; // inzwischen umgeschaltet
                 if (fl != null) {
-                    boolean neu = fl.size() != nachrichten.size()
-                            || (!fl.isEmpty() && !fl.get(fl.size() - 1).id.equals(nachrichten.isEmpty() ? "" : nachrichten.get(nachrichten.size() - 1).id));
+                    boolean neu = !Chat.signatur(fl).equals(Chat.signatur(nachrichten)); // auch neue Reaktionen
+                    if (namenNeu != null && !namenNeu.equals(namen)) { namen = namenNeu; neu = true; }
                     if (freigabenNeu != null) { neu = neu || !freigabenNeu.keySet().equals(freigaben.keySet()); freigaben = freigabenNeu; }
                     if (neu) {
                         nachrichten.clear();
@@ -652,6 +665,22 @@ public class ChatActivity extends Activity {
                 LinearLayout.LayoutParams la = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 la.topMargin = Ui.dp(ChatActivity.this, 4);
                 blase.addView(a, la);
+            }
+            if (!n.reaktionen.isEmpty()) {
+                // 👍 Reaktionen aus Teams („Leopold Göring gefällt das“) – antippen zeigt alle Namen
+                java.util.Map<String, List<String>> gr = Chat.reaktionsGruppen(n, namen, ich);
+                TextView r = Ui.text(ChatActivity.this, Chat.reaktionsZeile(gr), 13, Ui.DUNKEL, false);
+                r.setPadding(Ui.dp(ChatActivity.this, 8), Ui.dp(ChatActivity.this, 3), Ui.dp(ChatActivity.this, 8), Ui.dp(ChatActivity.this, 3));
+                r.setBackground(Ui.rounded(n.meine ? 0xFFCFE9BA : 0xFFF1F4F8, Ui.LINIE, Ui.dp(ChatActivity.this, 12), Ui.dp(ChatActivity.this, 1)));
+                r.setOnClickListener(v -> {
+                    StringBuilder b = new StringBuilder();
+                    for (java.util.Map.Entry<String, List<String>> e : gr.entrySet())
+                        b.append(b.length() > 0 ? "\n\n" : "").append(e.getKey()).append("  ").append(String.join(", ", e.getValue()));
+                    new AlertDialog.Builder(ChatActivity.this).setTitle("Reaktionen").setMessage(b).setPositiveButton("OK", null).show();
+                });
+                LinearLayout.LayoutParams lr = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lr.topMargin = Ui.dp(ChatActivity.this, 4);
+                blase.addView(r, lr);
             }
             TextView zeit = Ui.text(ChatActivity.this, new SimpleDateFormat("HH:mm", Locale.GERMANY).format(new Date(n.zeit)), 11, Ui.GRAU, false);
             zeit.setGravity(Gravity.END);

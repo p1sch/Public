@@ -58,8 +58,21 @@ public class ChatTest {
             JSONObject o = new JSONObject(verlauf);
             JSONObject m1 = o.getJSONArray("value").getJSONObject(0);
             m1.put("replies", new JSONArray().put(new JSONObject(nachricht("m2", "m1", "ich-123", "Florian", JETZT - 45 * MIN, "<p>Hängt bei mir im Bus</p>", null, null))));
+            if (reaktionen != null) {
+                JSONObject m3 = o.getJSONArray("value").getJSONObject(1);
+                m3.put("reactions", new JSONArray(reaktionen));
+                m1.getJSONArray("replies").getJSONObject(0).put("reactions", new JSONArray("[" + reaktion("like", "leo-1", null) + "]"));
+            }
             return o.toString();
         } catch (Exception e) { throw new RuntimeException(e); }
+    }
+
+    /** Reaktionen auf m3 (JSON-Array) – null = keine. */
+    String reaktionen;
+
+    static String reaktion(String typ, String userId, String name) {
+        return "{\"reactionType\":\"" + typ + "\",\"createdDateTime\":\"" + GlockeTest.iso(JETZT - 5 * MIN) + "\",\"user\":{\"user\":{\"id\":\""
+                + userId + "\",\"displayName\":" + (name == null ? "null" : "\"" + name + "\"") + "}}}";
     }
 
     Graph.Transport fake = (m, url, h, body) -> {
@@ -68,6 +81,8 @@ public class ChatTest {
         if ("POST".equals(m)) { gesendet.add(url + "\n" + new String(body, StandardCharsets.UTF_8)); j = "{\"id\":\"neu\"}"; }
         else if (url.contains("/me?$select=id")) j = "{\"id\":\"ich-123\"}";
         else if (url.contains("/teams/firma/channels/chat-kanal/messages")) j = verlaufMitAntworten();
+        else if (url.contains("/teams/firma/members")) j = "{\"value\":[{\"userId\":\"leo-1\",\"displayName\":\"Leopold Göring\"},"
+                + "{\"userId\":\"chef-2\",\"displayName\":\"Chef\"},{\"userId\":\"max-9\",\"displayName\":\"Max Polier\"}]}";
         else if (url.contains("/me/joinedTeams")) j = "{\"value\":[{\"id\":\"firma\",\"displayName\":\"Firma\"}]}";
         else if (url.contains("/teams/firma/channels?")) j = "{\"value\":[{\"id\":\"chat-kanal\",\"displayName\":\"Mitarbeiter-Chat\"}]}";
         else if (url.contains("/me/chats?") || url.contains("/messages") || url.contains("calendarView")) j = "{\"value\":[]}";
@@ -172,6 +187,72 @@ public class ChatTest {
         ShadowLooper.idleMainLooper();
         bild(a, "43_chat");
         ac.pause();
+    }
+
+    @Test
+    public void reaktionenAusTeamsUnterDerBlase() throws Exception {
+        reaktionen = "[" + reaktion("like", "leo-1", null) + "," + reaktion("like", "max-9", null) + "," + reaktion("heart", "chef-2", null) + "]";
+        Activity c = vorbereiten();
+        List<Chat.Nachricht> l = Chat.aus(roh(TeamSync.testGraph), "ich-123");
+        Chat.Nachricht m3 = l.get(l.size() - 1);
+        assertEquals(3, m3.reaktionen.size());
+        java.util.Map<String, String> namen = Chat.namenAus(roh(TeamSync.testGraph));
+        namen.put("leo-1", "Leopold Göring");
+        namen.put("chef-2", "Chef");
+        assertEquals("👍 Leopold Göring, Max Polier  ·  ❤️ Chef", Chat.reaktionsZeile(Chat.reaktionsGruppen(m3, namen, "ich-123")));
+        // eigene Reaktion = „Du“ (zuerst), ab 3 Namen gekürzt, unbekannt = „Jemand“, neue Teams-Emojis direkt
+        m3.reaktionen.add(new String[]{"👍", "ich-123", ""});
+        m3.reaktionen.add(new String[]{Chat.emoji("🔥"), "fremd-0", ""});
+        assertEquals("👍 Du +2  ·  ❤️ Chef  ·  🔥 Jemand", Chat.reaktionsZeile(Chat.reaktionsGruppen(m3, namen, "ich-123")));
+        assertEquals("😆", Chat.emoji("laugh"));
+        // Signatur erkennt neue Reaktionen (gleiche Nachrichten, gleiche IDs)
+        List<Chat.Nachricht> ohne = Chat.aus(roh(TeamSync.testGraph), "ich-123");
+        String vorher = Chat.signatur(ohne);
+        reaktionen = "[" + reaktion("like", "leo-1", null) + "]";
+        assertNotEquals(vorher, Chat.signatur(Chat.aus(roh(TeamSync.testGraph), "ich-123")));
+
+        // Bildschirm: Namen der Team-Mitglieder kommen aus /members
+        reaktionen = "[" + reaktion("like", "leo-1", null) + "," + reaktion("like", "max-9", null) + "," + reaktion("heart", "chef-2", null) + "]";
+        ActivityController<ChatActivity> ac = Robolectric.buildActivity(ChatActivity.class).setup();
+        ChatActivity a = ac.get();
+        android.widget.TextView zeile = null;
+        for (int i = 0; i < 60 && zeile == null; i++) {
+            Thread.sleep(40);
+            ShadowLooper.idleMainLooper();
+            zeile = textMit(a.getWindow().getDecorView(), "❤️ Chef");
+        }
+        assertNotNull("Reaktionszeile unter der Blase", zeile);
+        assertEquals("👍 Leopold Göring, Max Polier  ·  ❤️ Chef", zeile.getText().toString());
+        assertNotNull("Antwort mit Reaktion", textMit(a.getWindow().getDecorView(), "👍 Leopold Göring"));
+        bild(a, "44_chat_reaktionen");
+        zeile.performClick();
+        ShadowLooper.idleMainLooper();
+        android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertNotNull(d);
+        String inhalt = ((android.widget.TextView) d.findViewById(android.R.id.message)).getText().toString();
+        assertTrue(inhalt, inhalt.contains("👍  Leopold Göring, Max Polier") && inhalt.contains("❤️  Chef"));
+        d.dismiss();
+
+        // neue Reaktion beim nächsten Abruf → Blase aktualisiert
+        reaktionen = "[" + reaktion("like", "leo-1", null) + "]";
+        a.abrufen();
+        android.widget.TextView neu = null;
+        for (int i = 0; i < 60; i++) {
+            Thread.sleep(40);
+            ShadowLooper.idleMainLooper();
+            if (textMit(a.getWindow().getDecorView(), "❤️ Chef") == null) { neu = textMit(a.getWindow().getDecorView(), "👍 Leopold Göring"); break; }
+        }
+        assertNotNull("Reaktionen nach Abruf aktualisiert", neu);
+        ac.pause();
+    }
+
+    static android.widget.TextView textMit(View v, String teil) {
+        if (v instanceof android.widget.TextView && ((android.widget.TextView) v).getText().toString().contains(teil)) return (android.widget.TextView) v;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) { android.widget.TextView t = textMit(g.getChildAt(i), teil); if (t != null) return t; }
+        }
+        return null;
     }
 
     @SuppressWarnings("unchecked")
