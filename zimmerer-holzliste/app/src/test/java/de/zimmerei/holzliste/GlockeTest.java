@@ -211,6 +211,84 @@ public class GlockeTest {
     }
 
     @Test
+    public void wischenGesehenUndErledigt() throws Exception {
+        Activity c = vorbereiten();
+        Glocke.abrufen(c);
+        GlockeActivity g = Robolectric.buildActivity(GlockeActivity.class).setup().get();
+        g.zeigen(Glocke.gespeichert(c));
+        ShadowLooper.idleMainLooper();
+        java.util.List<WischKarte> karten = new java.util.ArrayList<>();
+        sammeln(g.getWindow().getDecorView(), WischKarte.class, karten);
+        int vorher = karten.size();
+        assertTrue(vorher >= 3);
+        assertNotNull(textMit(g.getWindow().getDecorView(), "Wischen:"));
+
+        // ← nach links wischen (echte Fingerbewegung): gesehen → ausgeblendet, Zähler bleibt
+        WischKarte erste = karten.get(0);
+        erste.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED);
+        erste.layout(0, 0, 1000, erste.getMeasuredHeight());
+        long t0 = android.os.SystemClock.uptimeMillis();
+        erste.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, android.view.MotionEvent.ACTION_DOWN, 900, 50, 0));
+        for (int x = 850; x >= 300; x -= 50)
+            erste.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + (900 - x), android.view.MotionEvent.ACTION_MOVE, x, 52, 0));
+        erste.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + 700, android.view.MotionEvent.ACTION_UP, 300, 52, 0));
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        int gesehen = 0;
+        for (Glocke.Eintrag e : Glocke.gespeichert(c).eintraege) if (Glocke.GESEHEN.equals(Glocke.status(c, e))) gesehen++;
+        assertEquals(1, gesehen);
+        assertNotNull(textMit(g.getWindow().getDecorView(), "1 gesehen – noch offen"));
+        karten.clear(); sammeln(g.getWindow().getDecorView(), WischKarte.class, karten);
+        assertEquals(vorher - 1, karten.size());
+
+        // → nach rechts: erledigt
+        karten.get(0).ausfuehren(true);
+        ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS);
+        int erledigt = 0;
+        for (Glocke.Eintrag e : Glocke.gespeichert(c).eintraege) if (Glocke.ERLEDIGT.equals(Glocke.status(c, e))) erledigt++;
+        assertEquals(1, erledigt);
+        karten.clear(); sammeln(g.getWindow().getDecorView(), WischKarte.class, karten);
+        assertEquals(vorher - 2, karten.size());
+
+        // Zähler antippen → gesehene aufklappen
+        textMit(g.getWindow().getDecorView(), "1 gesehen – noch offen").performClick();
+        ShadowLooper.idleMainLooper();
+        karten.clear(); sammeln(g.getWindow().getDecorView(), WischKarte.class, karten);
+        assertEquals(vorher - 1, karten.size());
+        png(g.getWindow().getDecorView(), "43_glocke_wischen");
+
+        // Freigaben: nicht wischbar; die Antwort auf meine Anfrage verschwindet, sobald sie angesehen wurde
+        Glocke.Stand s = new Glocke.Stand();
+        s.abgerufen = System.currentTimeMillis();
+        Glocke.Eintrag a = new Glocke.Eintrag();
+        a.art = Glocke.FREIGABE; a.id = "fa:f1:freigegeben"; a.zeit = s.abgerufen;
+        a.titel = "✅ Freigegeben – Chef"; a.text = "Mehr Schrauben"; a.link = Glocke.FREIGABE_LINK + "f1";
+        s.eintraege.add(a);
+        g.zeigen(s);
+        karten.clear(); sammeln(g.getWindow().getDecorView(), WischKarte.class, karten);
+        assertTrue(karten.isEmpty());
+        View titel = textMit(g.getWindow().getDecorView(), "✅ Freigegeben – Chef");
+        ((View) titel.getParent()).performClick();
+        assertEquals(Glocke.ERLEDIGT, Glocke.status(c, a));
+        assertNull(textMit(g.getWindow().getDecorView(), "✅ Freigegeben – Chef"));
+    }
+
+    static <T> void sammeln(View v, Class<T> k, java.util.List<T> l) {
+        if (k.isInstance(v)) l.add(k.cast(v));
+        if (v instanceof android.view.ViewGroup)
+            for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) sammeln(((android.view.ViewGroup) v).getChildAt(i), k, l);
+    }
+
+    static View textMit(View v, String teil) {
+        if (v instanceof android.widget.TextView && ((android.widget.TextView) v).getText().toString().contains(teil)) return v;
+        if (v instanceof android.view.ViewGroup)
+            for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) {
+                View f = textMit(((android.view.ViewGroup) v).getChildAt(i), teil);
+                if (f != null) return f;
+            }
+        return null;
+    }
+
+    @Test
     public void widget() throws Exception {
         Activity c = vorbereiten();
         Glocke.abrufen(c);

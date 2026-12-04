@@ -56,6 +56,8 @@ public class GlockeActivity extends Activity {
 
     static final int BEARBEITUNG = 0xFFFFF3D6, BEARBEITUNG_RAND = 0xFFF0A020;
     private Glocke.Stand zuletzt;
+    /** Liste der gesehenen (ausgeblendeten, noch offenen) Meldungen aufgeklappt? */
+    private boolean gesehenAuf;
 
     private void aktualisieren() {
         lade.setVisibility(View.VISIBLE);
@@ -110,13 +112,28 @@ public class GlockeActivity extends Activity {
             lp.topMargin = Ui.dp(this, 8);
             inhalt.addView(t, lp);
         }
+        java.util.List<Glocke.Eintrag> gesehene = new java.util.ArrayList<>();
+        boolean wischbar = false;
+        for (Glocke.Eintrag e : s.eintraege) {
+            String st = Glocke.status(this, e);
+            if (Glocke.FREIGABE.equals(e.art)) continue;
+            if (Glocke.GESEHEN.equals(st)) gesehene.add(e);
+            else if (st.isEmpty()) wischbar = true;
+        }
+        if (!gesehene.isEmpty()) zaehler(gesehene);
+        if (wischbar || gesehenAuf && !gesehene.isEmpty()) {
+            TextView w = Ui.text(this, "Wischen:  ← 👁 gesehen   ·   ✓ erledigt →", 12, Ui.GRAU, false);
+            w.setGravity(Gravity.CENTER);
+            w.setPadding(0, Ui.dp(this, 8), 0, 0);
+            inhalt.addView(w);
+        }
         abschnitt(s, Glocke.FREIGABE, "🟠  FREIGABEN");
         abschnitt(s, Glocke.AENDERUNG, "📋  TEAM-BAUSTELLEN");
         abschnitt(s, Glocke.ERWAEHNUNG, "💬  ERWÄHNUNGEN IN TEAMS");
         abschnitt(s, Glocke.MAIL, "📧  E-MAILS (UNGELESEN)");
         abschnitt(s, Glocke.TERMIN, "📅  TERMINE (NÄCHSTE 7 TAGE)");
         boolean leer = true;
-        for (Glocke.Eintrag e : s.eintraege) if (!Glocke.ERLEDIGT.equals(Glocke.status(this, e))) leer = false;
+        for (Glocke.Eintrag e : s.eintraege) if (Glocke.status(this, e).isEmpty()) leer = false;
         if (leer) {
             TextView t = Ui.text(this, s.abgerufen == 0 ? "Wird geladen …" : "Keine Neuigkeiten 🎉", 17, Ui.GRAU, false);
             t.setGravity(Gravity.CENTER);
@@ -137,7 +154,7 @@ public class GlockeActivity extends Activity {
         if (Glocke.TERMIN.equals(art)) l.sort((a, b) -> Long.compare(a.zeit, b.zeit)); // nächster Termin zuerst
         for (Glocke.Eintrag e : l) {
             if (!art.equals(e.art)) continue;
-            if (Glocke.ERLEDIGT.equals(Glocke.status(this, e))) continue; // abgehakt
+            if (!Glocke.status(this, e).isEmpty()) continue; // erledigt oder gesehen (dann nur im Zähler)
             if (erster) {
                 TextView k = Ui.text(this, titel, 13, Ui.PRIMAER, true);
                 k.setPadding(Ui.dp(this, 6), Ui.dp(this, 16), 0, Ui.dp(this, 4));
@@ -146,6 +163,21 @@ public class GlockeActivity extends Activity {
             }
             inhalt.addView(karte(e));
         }
+    }
+
+    /** „👁 3 gesehen – noch offen“: Zähler für weggewischte Meldungen, antippen klappt sie auf. */
+    private void zaehler(java.util.List<Glocke.Eintrag> gesehene) {
+        int n = gesehene.size();
+        TextView z = Ui.text(this, "👁  " + n + " gesehen – noch offen   " + (gesehenAuf ? "▾" : "▸"), 15, 0xFFB26A00, true);
+        int p = Ui.dp(this, 12);
+        z.setPadding(p, p, p, p);
+        z.setBackground(Ui.rounded(BEARBEITUNG, BEARBEITUNG_RAND, Ui.dp(this, 10), Ui.dp(this, 2)));
+        z.setOnClickListener(v -> { gesehenAuf = !gesehenAuf; zeigen(zuletzt); });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Ui.dp(this, 8);
+        inhalt.addView(z, lp);
+        if (!gesehenAuf) return;
+        for (Glocke.Eintrag e : gesehene) inhalt.addView(karte(e));
     }
 
     private View karte(Glocke.Eintrag e) {
@@ -163,39 +195,22 @@ public class GlockeActivity extends Activity {
         k.addView(t);
         if (!e.text.isEmpty()) k.addView(Ui.text(this, e.text, 14, Ui.GRAU, false));
         if (termin) k.addView(Ui.text(this, Glocke.terminZeit(e), 13, Ui.PRIMAER, true));
-        else if (e.zeit > 0) k.addView(Ui.text(this, (inArbeit ? "◐ in Bearbeitung · " : neu ? "● neu · " : "") + zeit(e.zeit), 12,
+        else if (e.zeit > 0) k.addView(Ui.text(this, (inArbeit ? "👁 gesehen · " : neu ? "● neu · " : "") + zeit(e.zeit), 12,
                 inArbeit ? 0xFFB26A00 : neu ? Ui.AKZENT : Ui.GRAU, neu || inArbeit));
-        if (Glocke.abhakbar(e)) {
-            LinearLayout knoepfe = new LinearLayout(this);
-            knoepfe.setPadding(0, Ui.dp(this, 8), 0, 0);
-            TextView g = knopf(inArbeit ? "↺  Doch nicht" : "👁  Gesehen", inArbeit ? Ui.GRAU : 0xFFB26A00);
-            g.setOnClickListener(v -> statusSetzen(e, inArbeit ? "" : Glocke.GESEHEN));
-            TextView f = knopf("✓  Erledigt", Ui.GRUEN);
-            f.setOnClickListener(v -> statusSetzen(e, Glocke.ERLEDIGT));
-            LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1);
-            l1.setMarginEnd(Ui.dp(this, 8));
-            knoepfe.addView(g, l1);
-            knoepfe.addView(f, new LinearLayout.LayoutParams(0, Ui.dp(this, 40), 1));
-            k.addView(knoepfe);
-        }
         k.setOnClickListener(v -> oeffnen(e));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = Ui.dp(this, 8);
         k.setLayoutParams(lp);
-        return k;
-    }
-
-    private TextView knopf(String text, int farbe) {
-        TextView t = Ui.text(this, text, 14, farbe, true);
-        t.setGravity(Gravity.CENTER);
-        t.setBackground(Ui.rounded(Ui.WEISS, farbe, Ui.dp(this, 20), Ui.dp(this, 2)));
-        return t;
+        if (Glocke.FREIGABE.equals(e.art)) return k; // Freigaben verschwinden von selbst, wenn sie entschieden sind
+        return new WischKarte(this, k, "✓  Erledigt", inArbeit ? "↺  Wieder neu" : "👁  Gesehen",
+                rechts -> statusSetzen(e, rechts ? Glocke.ERLEDIGT : inArbeit ? "" : Glocke.GESEHEN));
     }
 
     void statusSetzen(Glocke.Eintrag e, String s) {
         Glocke.setzeStatus(this, Glocke.schluessel(e), s);
         Glocke.statusSpaeterAbgleichen(this);
         if (Glocke.ERLEDIGT.equals(s)) Toast.makeText(this, "✓ Erledigt – zurückholen über ⋮", Toast.LENGTH_SHORT).show();
+        else if (Glocke.GESEHEN.equals(s)) Toast.makeText(this, "👁 Gesehen – bleibt oben im Zähler", Toast.LENGTH_SHORT).show();
         MaterialWidget.datenGeaendert(this);
         Erinnerung.aktualisieren(this);
         zeigen(zuletzt != null ? zuletzt : Glocke.gespeichert(this));
@@ -211,6 +226,12 @@ public class GlockeActivity extends Activity {
     private void oeffnen(Glocke.Eintrag e) {
         if (e.link.startsWith(Glocke.FREIGABE_LINK)) {
             String id = e.link.substring(Glocke.FREIGABE_LINK.length());
+            if (e.id.startsWith("fa:")) { // Antwort auf meine Anfrage angesehen → Ablauf abgeschlossen, raus aus der Glocke
+                Glocke.setzeStatus(this, Glocke.schluessel(e), Glocke.ERLEDIGT);
+                Glocke.statusSpaeterAbgleichen(this);
+                MaterialWidget.datenGeaendert(this);
+                zeigen(zuletzt != null ? zuletzt : Glocke.gespeichert(this));
+            }
             Freigabe f = Freigabe.ausArchiv(this, id);
             if (f != null && Freigabe.OFFEN.equals(f.status) && TeamsKonto.meineId(this).equalsIgnoreCase(f.anId))
                 FreigabeUi.entscheiden(this, f, this::aktualisieren);

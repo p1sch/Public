@@ -138,9 +138,11 @@ Antippen öffnet Termin, Chat oder Mail in Teams/Outlook; **⟳** aktualisiert s
 Was abgerufen wird, steht unter ⚙️ Einstellungen → 🔔 Glocke und Widget. Voraussetzung: mit Microsoft angemeldet und die
 Rechte oben freigegeben.
 
-**👁 Gesehen / ✓ Erledigt:** Jede Meldung (in der 🔔 Glocke und im Widget) hat zwei Knöpfe. **👁 Gesehen** schaltet sie auf
-„in Bearbeitung“ (orange), **✓ Erledigt** hakt sie ab – sie verschwindet aus Glocke und Widget (zurückholen: Glocke → ⋮ →
-„Erledigte wieder anzeigen“). **🔁 Erinnerungston:** Solange eine Meldung weder gesehen noch erledigt ist, klingelt das
+**👁 Gesehen / ✓ Erledigt:** In der 🔔 Glocke wird gewischt: **nach rechts = ✓ Erledigt** (verschwindet; zurückholen: Glocke
+→ ⋮ → „Erledigte wieder anzeigen“), **nach links = 👁 Gesehen** (wird ausgeblendet, oben bleibt der Zähler „👁 3 gesehen –
+noch offen“; antippen klappt sie auf, dort nach links = wieder neu). Freigaben lassen sich nicht wegwischen: offene Anfragen
+verschwinden, sobald entschieden ist, die Antwort auf die eigene Anfrage, sobald man sie angesehen hat. Im Widget bleiben
+die zwei Knöpfe. **🔁 Erinnerungston:** Solange eine Meldung weder gesehen noch erledigt ist, klingelt das
 Handy alle 15 oder 20 Minuten (Einstellung; Ton wählbar unter ⚙️ Einstellungen → 🔔 Glocke und Widget → 🎵 Ton).
 In der Benachrichtigung setzt „👁 Alle gesehen“ alles auf einmal auf in Bearbeitung. Termine klingeln nicht.
 
