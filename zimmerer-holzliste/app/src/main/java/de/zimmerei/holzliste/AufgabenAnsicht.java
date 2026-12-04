@@ -170,6 +170,12 @@ final class AufgabenAnsicht {
             boolean wartet = !a.offeneMeldungen().isEmpty() && !a.erledigt;
             mitte.addView(Ui.text(act, "👤 " + w + (wartet ? "  ·  ⟳ Teams-Nachricht wartet" : ""), 13, ich ? Ui.AKZENT : Ui.BLAU, true));
         }
+        if (!a.quelle.isEmpty()) { // aus einer Nachricht übernommen → zurück zur Nachricht
+            TextView q = Ui.text(act, "💬 Nachricht öffnen", 13, Ui.BLAU, true);
+            q.setPadding(0, Ui.dp(act, 4), Ui.dp(act, 12), Ui.dp(act, 2));
+            q.setOnClickListener(v -> NachrichtAufgabe.quelleOeffnen(act, a.quelle));
+            mitte.addView(q, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
         TextView stp = Stempel.zeile(act, liste.id, Stempel.AUFGABEN, a.von, a.am);
         if (stp != null) mitte.addView(stp);
         card.addView(mitte, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));

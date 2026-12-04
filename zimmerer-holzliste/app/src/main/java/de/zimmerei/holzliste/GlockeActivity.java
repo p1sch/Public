@@ -197,6 +197,17 @@ public class GlockeActivity extends Activity {
         if (termin) k.addView(Ui.text(this, Glocke.terminZeit(e), 13, Ui.PRIMAER, true));
         else if (e.zeit > 0) k.addView(Ui.text(this, (inArbeit ? "👁 gesehen · " : neu ? "● neu · " : "") + zeit(e.zeit), 12,
                 inArbeit ? 0xFFB26A00 : neu ? Ui.AKZENT : Ui.GRAU, neu || inArbeit));
+        if (alsAufgabe(e)) {
+            TextView auf = Ui.text(this, "📋 Als Aufgabe", 14, Ui.BLAU, true);
+            auf.setGravity(Gravity.CENTER);
+            auf.setPadding(Ui.dp(this, 14), 0, Ui.dp(this, 14), 0);
+            auf.setBackground(Ui.rounded(Ui.WEISS, Ui.BLAU, Ui.dp(this, 18), Ui.dp(this, 2)));
+            auf.setOnClickListener(v -> aufgabeAus(e));
+            LinearLayout.LayoutParams la = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 36));
+            la.topMargin = Ui.dp(this, 8);
+            k.addView(auf, la);
+            k.setOnLongClickListener(v -> { aufgabeAus(e); return true; });
+        }
         k.setOnClickListener(v -> oeffnen(e));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = Ui.dp(this, 8);
@@ -204,6 +215,13 @@ public class GlockeActivity extends Activity {
         if (Glocke.FREIGABE.equals(e.art)) return k; // Freigaben verschwinden von selbst, wenn sie entschieden sind
         return new WischKarte(this, k, "✓  Erledigt", inArbeit ? "↺  Wieder neu" : "👁  Gesehen",
                 rechts -> statusSetzen(e, rechts ? Glocke.ERLEDIGT : inArbeit ? "" : Glocke.GESEHEN));
+    }
+
+    /** „📋 Als Aufgabe“ nur bei Erwähnungen und E-Mails (nicht Freigaben, Termine, Team-Änderungen). */
+    static boolean alsAufgabe(Glocke.Eintrag e) { return Glocke.ERWAEHNUNG.equals(e.art) || Glocke.MAIL.equals(e.art); }
+
+    void aufgabeAus(Glocke.Eintrag e) {
+        NachrichtAufgabe.dialog(this, NachrichtAufgabe.aus(e), () -> statusSetzen(e, Glocke.ERLEDIGT));
     }
 
     void statusSetzen(Glocke.Eintrag e, String s) {

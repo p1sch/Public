@@ -161,6 +161,12 @@ Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
 
 ## Neu im ersten Update
 
+- **📋 Nachricht als Aufgabe:** Kommt ein Auftrag per Nachricht statt als Aufgabe, macht man daraus mit einem Tipp eine
+  Aufgabe: in der 🔔 Glocke bei Erwähnungen und E-Mails der Knopf **„📋 Als Aufgabe“** (oder Karte lange drücken), im
+  💬 Chat Sprechblase lange drücken → **„📋 Als Aufgabe übernehmen“**. Text ist vorbefüllt, die passende Baustelle (zum Team
+  der Nachricht, sonst die zuletzt benutzte) vorausgewählt, „Für: mich“ (änderbar), Info „von … · Datum · aus Teams-Chat/E-Mail“.
+  Die Aufgabe steht unter „📨 Aus Nachrichten“ und hat einen Link **„💬 Nachricht öffnen“** zurück zur Original-Nachricht;
+  die Glocke-Meldung wird dabei (abwählbar) als erledigt abgehakt.
 - **📍 Objektadresse → Google Maps:** oben links auf der Baustellen-Seite. Die Adresse liest die App aus dem Teamnamen
   („25-00661 - BV Ahornstr. 11 Eichenau …“ → „Ahornstr. 11 Eichenau“); in den Kopfdaten kann man sie von Hand eintragen
   (geht vor und wird ans Team mitgegeben). Ohne erkennbare Adresse kein Knopf.

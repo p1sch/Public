@@ -246,6 +246,57 @@ public class ChatTest {
         ac.pause();
     }
 
+    @Test
+    public void blaseAlsAufgabeUebernehmen() throws Exception {
+        Activity c = vorbereiten();
+        Holzliste bv = new Holzliste();
+        bv.projekt = "BV Huber";
+        Storage.speichern(c, bv);
+        Holzliste firma = new Holzliste();
+        firma.projekt = "Werkstatt";
+        firma.teamId = "firma"; firma.teamName = "Firma";
+        Storage.speichern(c, firma);
+        Storage.speichern(c, Storage.laden(c, bv.id)); // BV Huber zuletzt geändert – trotzdem passt „Werkstatt“ zum Team
+        ActivityController<ChatActivity> ac = Robolectric.buildActivity(ChatActivity.class).setup();
+        ChatActivity a = ac.get();
+        android.widget.ListView lv = null;
+        for (int i = 0; i < 60; i++) {
+            Thread.sleep(40);
+            ShadowLooper.idleMainLooper();
+            lv = finde(a.getWindow().getDecorView(), android.widget.ListView.class);
+            if (lv != null && lv.getAdapter() != null && lv.getAdapter().getCount() >= 3) break;
+        }
+        int pos = -1;
+        for (int i = 0; i < lv.getAdapter().getCount(); i++) {
+            Object o = lv.getAdapter().getItem(i);
+            if (o instanceof Chat.Nachricht && ((Chat.Nachricht) o).text.contains("OSB-Lieferung")) pos = i;
+        }
+        assertTrue(pos >= 0);
+        lv.getOnItemLongClickListener().onItemLongClick(lv, null, pos, 0);
+        ShadowLooper.idleMainLooper();
+        android.app.AlertDialog menue = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertEquals("Antworten/Kopieren bleiben", 3, menue.getListView().getAdapter().getCount());
+        assertEquals("📋  Als Aufgabe übernehmen", menue.getListView().getAdapter().getItem(2).toString());
+        menue.getListView().performItemClick(null, 2, 2);
+        ShadowLooper.idleMainLooper();
+        android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        android.widget.Spinner sp = finde(d.getWindow().getDecorView(), android.widget.Spinner.class);
+        assertTrue(sp.getSelectedItem().toString(), sp.getSelectedItem().toString().startsWith("Werkstatt"));
+        assertNull("keine Glocke → kein Abhaken", textMit(d.getWindow().getDecorView(), "Meldung danach"));
+        EditText text = finde(d.getWindow().getDecorView(), EditText.class);
+        assertEquals("@Florian kannst du morgen die OSB-Lieferung annehmen?", text.getText().toString());
+        text.setText("OSB-Lieferung morgen annehmen");
+        ScreenshotTest.png(d.getWindow().getDecorView(), "48_chat_als_aufgabe");
+        d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+        ShadowLooper.idleMainLooper();
+        Aufgabe auf = Storage.laden(c, firma.id).aufgaben.get(0);
+        assertEquals("OSB-Lieferung morgen annehmen", auf.text);
+        assertTrue(auf.info, auf.info.startsWith("von Eva Büro · "));
+        assertTrue(auf.quelle, auf.quelle.startsWith("https://teams.microsoft.com/l/message/chat-kanal/m3?groupId=firma"));
+        assertTrue(Storage.laden(c, bv.id).aufgaben.isEmpty());
+        ac.pause();
+    }
+
     static android.widget.TextView textMit(View v, String teil) {
         if (v instanceof android.widget.TextView && ((android.widget.TextView) v).getText().toString().contains(teil)) return (android.widget.TextView) v;
         if (v instanceof android.view.ViewGroup) {

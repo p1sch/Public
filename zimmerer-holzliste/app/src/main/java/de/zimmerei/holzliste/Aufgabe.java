@@ -28,6 +28,8 @@ public class Aufgabe {
     public final java.util.Set<String> gemeldet = new java.util.LinkedHashSet<>();
     /** Microsoft-ID dessen, der zugewiesen hat – nur dessen Handy schickt die Benachrichtigung (keine doppelten). */
     public String zugewiesenVon = "";
+    /** Aus einer Nachricht übernommen: Link zur Original-Nachricht (Teams, Mail; leer = keine). */
+    public String quelle = "";
 
     /** Noch nicht benachrichtigte Zugewiesene. */
     public java.util.List<Graph.Person> offeneMeldungen() {
@@ -67,6 +69,7 @@ public class Aufgabe {
         a.zugewiesen.addAll(zugewiesen);
         a.gemeldet.addAll(gemeldet);
         a.zugewiesenVon = zugewiesenVon;
+        a.quelle = quelle;
         return a;
     }
 
@@ -78,6 +81,7 @@ public class Aufgabe {
         o.put("info", info);
         o.put("erledigt", erledigt);
         o.put("prio", prio);
+        if (quelle != null && !quelle.isEmpty()) o.put("quelle", quelle);
         if (!zugewiesen.isEmpty()) {
             org.json.JSONArray z = new org.json.JSONArray();
             for (Graph.Person p : zugewiesen) z.put(new JSONObject().put("id", p.id).put("name", p.name));
@@ -104,6 +108,7 @@ public class Aufgabe {
         org.json.JSONArray g = o.optJSONArray("gemeldet");
         if (g != null) for (int i = 0; i < g.length(); i++) a.gemeldet.add(g.optString(i));
         a.zugewiesenVon = o.optString("zugewiesenVon", "");
+        a.quelle = o.optString("quelle", "");
         return a;
     }
 }

@@ -289,6 +289,90 @@ public class GlockeTest {
     }
 
     @Test
+    public void nachrichtAlsAufgabe() throws Exception {
+        Activity c = vorbereiten();
+        Holzliste andere = new Holzliste();
+        andere.projekt = "EFH Maier";
+        Storage.speichern(c, andere); // jünger → stünde sonst oben
+        c.getSharedPreferences("teams", 0).edit().putString("meineId", "ich-123").putString("name", "Florian").commit();
+        Glocke.abrufen(c);
+        Glocke.Eintrag max = null;
+        for (Glocke.Eintrag e : Glocke.gespeichert(c).eintraege) if (e.text.contains("Sparren prüfen")) max = e;
+        assertNotNull(max);
+        GlockeActivity g = Robolectric.buildActivity(GlockeActivity.class).setup().get();
+        g.zeigen(Glocke.gespeichert(c));
+        ShadowLooper.idleMainLooper();
+        // Knopf nur bei Erwähnungen/Mails, nicht bei Team-Änderungen oder Terminen
+        java.util.List<android.widget.TextView> knoepfe = new java.util.ArrayList<>();
+        sammeln(g.getWindow().getDecorView(), android.widget.TextView.class, knoepfe);
+        int n = 0, erwMail = 0;
+        for (android.widget.TextView t : knoepfe) if ("📋 Als Aufgabe".contentEquals(t.getText())) n++;
+        for (Glocke.Eintrag e : Glocke.gespeichert(c).eintraege) if (GlockeActivity.alsAufgabe(e)) erwMail++;
+        assertEquals(erwMail, n);
+        assertTrue(n > 0);
+        png(g.getWindow().getDecorView(), "45_glocke_als_aufgabe");
+
+        View titel = textMit(g.getWindow().getDecorView(), "Sparren prüfen");
+        View karte = (View) titel.getParent();
+        View knopf = null;
+        for (int i = 0; i < ((android.view.ViewGroup) karte).getChildCount(); i++) {
+            View x = ((android.view.ViewGroup) karte).getChildAt(i);
+            if (x instanceof android.widget.TextView && "📋 Als Aufgabe".contentEquals(((android.widget.TextView) x).getText())) knopf = x;
+        }
+        assertNotNull(knopf);
+        assertTrue("lange drücken geht auch", karte.isLongClickable());
+        knopf.performClick();
+        ShadowLooper.idleMainLooper();
+        android.app.AlertDialog d = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertEquals("Florian bitte Sparren prüfen & melden", finde(d.getWindow().getDecorView(), android.widget.EditText.class, 0).getText().toString());
+        android.widget.Spinner sp = finde(d.getWindow().getDecorView(), android.widget.Spinner.class, 0);
+        assertTrue("passende Baustelle vorausgewählt", sp.getSelectedItem().toString().startsWith("BV Huber"));
+        String info = finde(d.getWindow().getDecorView(), android.widget.EditText.class, 1).getText().toString();
+        assertTrue(info, info.startsWith("von Max Polier · ") && info.endsWith(" · aus Teams-Chat"));
+        assertNotNull(textMit(d.getWindow().getDecorView(), "👤  Für: mich"));
+        assertNotNull(textMit(d.getWindow().getDecorView(), "Meldung danach als erledigt abhaken"));
+        png(d.getWindow().getDecorView(), "46_aufgabe_aus_nachricht");
+        d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+        ShadowLooper.idleMainLooper();
+
+        Holzliste h = null;
+        for (Holzliste x : Storage.alle(c)) if ("team-1".equals(x.teamId)) h = Storage.laden(c, x.id);
+        Aufgabe a = h.aufgaben.get(h.aufgaben.size() - 1);
+        assertEquals("Florian bitte Sparren prüfen & melden", a.text);
+        assertEquals(NachrichtAufgabe.ABSCHNITT, a.abschnitt);
+        assertEquals(max.link, a.quelle);
+        assertTrue(a.istZugewiesen("ich-123"));
+        assertTrue("sich selbst keine Teams-Nachricht", a.offeneMeldungen().isEmpty());
+        assertEquals(Glocke.ERLEDIGT, Glocke.status(c, max));
+        assertTrue(Storage.laden(c, andere.id).aufgaben.isEmpty());
+        // JSON: Link bleibt, alte Aufgaben ohne Feld
+        assertEquals(max.link, Aufgabe.fromJson(a.toJson()).quelle);
+        assertFalse(new Aufgabe("", "x", "").toJson().has("quelle"));
+
+        // „Öffnen“ → Aufgaben der Baustelle, dort „💬 Nachricht öffnen“
+        android.app.AlertDialog ok = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertTrue(((android.widget.TextView) ok.findViewById(android.R.id.message)).getText().toString().contains(NachrichtAufgabe.ABSCHNITT));
+        ok.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+        ShadowLooper.idleMainLooper();
+        android.content.Intent auf = org.robolectric.Shadows.shadowOf(g).getNextStartedActivity();
+        assertEquals(h.id, auf.getStringExtra(EditorActivity.EXTRA_ID));
+        EditorActivity ed = Robolectric.buildActivity(EditorActivity.class, auf).setup().get();
+        ShadowLooper.idleMainLooper();
+        View oeffnen = textMit(ed.getWindow().getDecorView(), "💬 Nachricht öffnen");
+        assertNotNull(oeffnen);
+        png(ed.getWindow().getDecorView(), "47_aufgabe_mit_nachricht");
+        oeffnen.performClick();
+        android.content.Intent link = org.robolectric.Shadows.shadowOf(ed).getNextStartedActivity();
+        assertEquals(max.link, link.getData().toString());
+    }
+
+    static <T extends View> T finde(View v, Class<T> k, int nr) {
+        java.util.List<T> l = new java.util.ArrayList<>();
+        sammeln(v, k, l);
+        return l.get(nr);
+    }
+
+    @Test
     public void widget() throws Exception {
         Activity c = vorbereiten();
         Glocke.abrufen(c);

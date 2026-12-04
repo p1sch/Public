@@ -512,8 +512,10 @@ public class ChatActivity extends Activity {
 
     private void aktionen(Chat.Nachricht n) {
         new AlertDialog.Builder(this).setTitle(n.vonName.isEmpty() ? "Nachricht" : n.vonName)
-                .setItems(new String[]{"↩  Antworten", "⧉  Text kopieren"}, (d, w) -> {
-                    if (w == 0) {
+                .setItems(new String[]{"↩  Antworten", "⧉  Text kopieren", "📋  Als Aufgabe übernehmen"}, (d, w) -> {
+                    if (w == 2) {
+                        NachrichtAufgabe.dialog(this, NachrichtAufgabe.aus(n, aktTeam(), aktKanal(), aktName()), null);
+                    } else if (w == 0) {
                         antwortAuf = n;
                         antwortLeiste.setText("↩ Antwort an " + (n.meine ? "dich" : n.vonName) + ": " + n.text.replace('\n', ' ') + "   ✕");
                         antwortLeiste.setVisibility(View.VISIBLE);
