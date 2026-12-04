@@ -1,0 +1,59 @@
+name: Holzwerk (Windows)
+
+on:
+  push:
+    paths:
+      - 'holzwerk/**'
+      - '.github/workflows/holzwerk-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Tests (Kern)
+        run: dotnet test holzwerk/tests/Holzwerk.Core.Tests
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Version
+        shell: bash
+        run: echo "VERSION=0.1.${{ github.run_number }}" >> $GITHUB_ENV
+      - name: Programm bauen (eine .exe, ohne .NET-Installation lauffähig)
+        run: >
+          dotnet publish holzwerk/src/Holzwerk.App -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:Version=${{ env.VERSION }} -o publish
+      - name: Paket
+        shell: pwsh
+        run: Compress-Archive -Path publish/* -DestinationPath Holzwerk-${{ env.VERSION }}-win-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Holzwerk-${{ env.VERSION }}-win-x64
+          path: Holzwerk-${{ env.VERSION }}-win-x64.zip
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: holzwerk-v${{ env.VERSION }}
+          name: Holzwerk ${{ env.VERSION }} (Windows)
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: 'false'
+          files: Holzwerk-${{ env.VERSION }}-win-x64.zip
+          body: |
+            Holzwerk für Windows, Testversion ${{ env.VERSION }}.
+            ZIP herunterladen, entpacken, `Holzwerk.exe` starten. Keine Installation nötig.
+            Windows SmartScreen warnt beim ersten Start („Unbekannter Herausgeber“): „Weitere Informationen“ → „Trotzdem ausführen“.
