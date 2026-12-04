@@ -159,6 +159,9 @@ Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
 
 ## Neu im ersten Update
 
+- **📍 Objektadresse → Google Maps:** oben links auf der Baustellen-Seite. Die Adresse liest die App aus dem Teamnamen
+  („25-00661 - BV Ahornstr. 11 Eichenau …“ → „Ahornstr. 11 Eichenau“); in den Kopfdaten kann man sie von Hand eintragen
+  (geht vor und wird ans Team mitgegeben). Ohne erkennbare Adresse kein Knopf.
 - **💬 Team-Chat auf der Baustelle:** oben auf der Baustellen-Seite. Der Chat öffnet immer im Kanal des Baustellen-Teams; oben
   schaltet man zwischen **👥 Team-Chat** und **🏢 Alle** (Firmen-Chat aus den Einstellungen) um.
 - **🔍 Suche, ⇅ Sortieren, ⭐ Favoriten** auf der Startseite und in „Meine Teams“. Stern antippen = oben anpinnen.

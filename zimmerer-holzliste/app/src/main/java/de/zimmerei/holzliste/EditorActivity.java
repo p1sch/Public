@@ -672,6 +672,9 @@ public class EditorActivity extends Activity {
         sv.addView(l);
         EditText eProjekt = feld(act, l, "Projekt / Bauvorhaben", liste.projekt);
         EditText eKunde = feld(act, l, "Kunde / Bauherr", liste.kunde);
+        EditText eAdresse = feld(act, l, "📍 Objektadresse (leer = aus dem Teamnamen)", liste.adresse);
+        String auto = Objektadresse.aus(liste.teamName).isEmpty() ? Objektadresse.aus(liste.projekt) : Objektadresse.aus(liste.teamName);
+        if (!auto.isEmpty()) eAdresse.setHint(auto);
         EditText eBauteil = feld(act, l, "Bauteil (z. B. Dachstuhl, Carport)", liste.bauteil);
         EditText eDatum = feld(act, l, "Datum", liste.datum);
         String bearb = liste.bearbeiter == null || liste.bearbeiter.isEmpty() ? prefs.getString("bearbeiter", "") : liste.bearbeiter;
@@ -682,6 +685,7 @@ public class EditorActivity extends Activity {
                 .setPositiveButton("Übernehmen", (d, w) -> {
                     liste.projekt = eProjekt.getText().toString().trim();
                     liste.kunde = eKunde.getText().toString().trim();
+                    liste.adresse = eAdresse.getText().toString().trim();
                     liste.bauteil = eBauteil.getText().toString().trim();
                     liste.datum = eDatum.getText().toString().trim();
                     liste.bearbeiter = eBearb.getText().toString().trim();

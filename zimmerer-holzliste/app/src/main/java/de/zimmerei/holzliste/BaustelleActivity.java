@@ -209,7 +209,31 @@ public class BaustelleActivity extends Activity {
         int p = Ui.dp(this, 16);
         k.setPadding(p, Ui.dp(this, 14), p, Ui.dp(this, 14));
         k.setBackground(Ui.rounded(Ui.WEISS, Ui.LINIE, Ui.dp(this, 14), Ui.dp(this, 1)));
-        k.addView(Ui.text(this, liste.titel(), 22, Ui.DUNKEL, true));
+        String adresse = Objektadresse.von(liste);
+        if (adresse.isEmpty()) k.addView(Ui.text(this, liste.titel(), 22, Ui.DUNKEL, true));
+        else {
+            // 📍 oben links: Objektadresse direkt in Google Maps öffnen
+            LinearLayout zeile = new LinearLayout(this);
+            zeile.setGravity(Gravity.CENTER_VERTICAL);
+            TextView karte = Ui.text(this, "📍", 24, Ui.TEXT, false);
+            karte.setGravity(Gravity.CENTER);
+            karte.setBackground(Ui.rounded(Ui.SUMME, Ui.LINIE, Ui.dp(this, 12), Ui.dp(this, 1)));
+            karte.setContentDescription("Objektadresse in Google Maps öffnen: " + adresse);
+            karte.setOnClickListener(v -> {
+                android.widget.Toast.makeText(this, "📍 " + adresse, android.widget.Toast.LENGTH_SHORT).show();
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Objektadresse.karte(adresse))); }
+                catch (android.content.ActivityNotFoundException e) {
+                    android.widget.Toast.makeText(this, "Keine Karten-App gefunden", android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
+            int g = Ui.dp(this, 48);
+            LinearLayout.LayoutParams lk = new LinearLayout.LayoutParams(g, g);
+            lk.setMarginEnd(Ui.dp(this, 12));
+            zeile.addView(karte, lk);
+            zeile.addView(Ui.text(this, liste.titel(), 22, Ui.DUNKEL, true),
+                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            k.addView(zeile);
+        }
         StringBuilder info = new StringBuilder();
         anhang(info, liste.kunde);
         anhang(info, liste.bauteil);

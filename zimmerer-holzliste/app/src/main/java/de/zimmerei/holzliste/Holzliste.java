@@ -15,6 +15,8 @@ public class Holzliste {
     public String id;
     public String projekt = "";
     public String kunde = "";
+    /** Objektadresse (von Hand); leer = aus dem Teamnamen, siehe {@link Objektadresse}. */
+    public String adresse = "";
     public String bauteil = "";
     public String datum = "";
     public String bearbeiter = "";
@@ -150,6 +152,7 @@ public class Holzliste {
         o.put("id", id);
         o.put("projekt", projekt);
         o.put("kunde", kunde);
+        if (adresse != null && !adresse.isEmpty()) o.put("adresse", adresse);
         o.put("bauteil", bauteil);
         o.put("datum", datum);
         o.put("bearbeiter", bearbeiter);
@@ -186,6 +189,7 @@ public class Holzliste {
         h.id = o.optString("id", null);
         h.projekt = o.optString("projekt", "");
         h.kunde = o.optString("kunde", "");
+        h.adresse = o.optString("adresse", "");
         h.bauteil = o.optString("bauteil", "");
         h.datum = o.optString("datum", "");
         h.bearbeiter = o.optString("bearbeiter", "");
