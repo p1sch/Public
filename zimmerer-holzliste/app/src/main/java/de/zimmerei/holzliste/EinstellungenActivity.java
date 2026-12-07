@@ -156,6 +156,8 @@ public class EinstellungenActivity extends Activity {
         schalter(k, "💬 Chat-Knopf zeigen", "Großer grüner Knopf unten (Firmen-Chat), „＋ Baustelle“ wandert nach oben. Aus: unten wieder „＋ Neue Baustelle“", Einstellungen.START_CHAT, true);
         schalter(k, "🧹 Baustelle: nur Genutztes groß", "Leere Bereiche (Material, Werkzeug, Rapport …) stehen klein unten unter „Weitere Bereiche“ und werden groß, sobald etwas drin ist. Aus: immer alle Kacheln groß",
                 Einstellungen.KOMPAKT, true);
+        schalter(k, "💡 Arbeitsanweisung: Vorschläge getrennt", "Beim Einlesen kommt nichts direkt in Material oder Aufgaben – alles liegt unter „💡 Vorschläge“ zum Aussuchen. Aus: wie früher Auswahl mit Häkchen beim Einlesen",
+                Einstellungen.VORSCHLAEGE_GETRENNT, true);
         String sort = Einstellungen.sortierung(this);
         String[] sortNamen = {"Zuletzt geändert zuerst", "Nach Name (A–Z)", "Nach Datum (neueste zuerst)"};
         String[] sortWerte = {Einstellungen.SORT_GEAENDERT, Einstellungen.SORT_NAME, Einstellungen.SORT_DATUM};

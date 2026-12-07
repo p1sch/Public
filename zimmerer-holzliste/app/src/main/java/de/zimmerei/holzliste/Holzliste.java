@@ -28,6 +28,9 @@ public class Holzliste {
     /** Stempel-Stand beim Laden (nicht gespeichert) – siehe Stempel.basis. */
     java.util.Map<String, java.util.List<String[]>> stempelBasis;
     /** Microsoft-Teams-Team dieser Baustelle (leer = nicht verknüpft), Standardkanal und dessen Dateiordner. */
+    /** 💡 Vorschläge aus der Arbeitsanweisung – noch NICHT in Material/Aufgaben (siehe {@link Vorschlaege}). */
+    public final java.util.List<Position> vorschlagMaterial = new java.util.ArrayList<>();
+    public final java.util.List<Aufgabe> vorschlagAufgaben = new java.util.ArrayList<>();
     public String teamId = "", teamName = "", teamKanal = "", teamDrive = "", teamOrdner = "";
     public final List<Position> positionen = new ArrayList<>();
     /** Reiter „Werkzeug“: was auf die Baustelle mit muss (zum Abhaken beim Laden). */
@@ -181,6 +184,16 @@ public class Holzliste {
         JSONArray ra = new JSONArray();
         for (Rapport x : rapporte) { JSONObject j = x.toJson(); Stempel.schreiben(j, x.von, x.am); ra.put(j); }
         o.put("rapporte", ra);
+        if (!vorschlagMaterial.isEmpty() || !vorschlagAufgaben.isEmpty()) {
+            JSONObject v = new JSONObject();
+            JSONArray vm = new JSONArray();
+            for (Position x : vorschlagMaterial) vm.put(x.toJson());
+            JSONArray va = new JSONArray();
+            for (Aufgabe x : vorschlagAufgaben) va.put(x.toJson());
+            v.put("material", vm);
+            v.put("aufgaben", va);
+            o.put("vorschlaege", v);
+        }
         return o;
     }
 
@@ -232,6 +245,13 @@ public class Holzliste {
                 JSONObject x = ra.optJSONObject(i);
                 if (x != null) { Rapport y = Rapport.fromJson(x); y.von = x.optString("von", ""); y.am = x.optLong("am", 0); h.rapporte.add(y); }
             }
+        }
+        JSONObject vo = o.optJSONObject("vorschlaege");
+        if (vo != null) {
+            JSONArray vm = vo.optJSONArray("material");
+            if (vm != null) for (int i = 0; i < vm.length(); i++) { JSONObject x = vm.optJSONObject(i); if (x != null) h.vorschlagMaterial.add(Position.fromJson(x)); }
+            JSONArray va = vo.optJSONArray("aufgaben");
+            if (va != null) for (int i = 0; i < va.length(); i++) { JSONObject x = va.optJSONObject(i); if (x != null) h.vorschlagAufgaben.add(Aufgabe.fromJson(x)); }
         }
         return h;
     }

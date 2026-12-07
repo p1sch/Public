@@ -194,6 +194,8 @@ public class EditorActivity extends Activity {
         }
         if (reiter == R_AUFGABEN) {
             AufgabenAnsicht.zeigen(this, liste, karten, this::speichern);
+            TextView vl = Vorschlaege.leiste(this, liste, false, this::speichern);
+            if (vl != null) karten.addView(vl, 0);
             emptyText.setText("Noch keine Aufgaben.\n\nTippe auf  „📄 Aus PDF“ – aus den Positionen und Arbeitsschritten der "
                     + "Arbeitsanweisung wird eine To-do-Liste.\n\nErledigt: Karte antippen ✓");
             emptyText.setVisibility(liste.aufgaben.isEmpty() ? View.VISIBLE : View.GONE);
@@ -207,6 +209,8 @@ public class EditorActivity extends Activity {
             }
             return;
         }
+        TextView vl = auswahlModus ? null : Vorschlaege.leiste(this, liste, true, this::speichern);
+        if (vl != null) karten.addView(vl);
         for (int i = 0; i < liste.positionen.size(); i++) {
             Position p = liste.positionen.get(i);
             karten.addView(p.isTitel() ? ueberschrift(p, i) : karte(p, i));

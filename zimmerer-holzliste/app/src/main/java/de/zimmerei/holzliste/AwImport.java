@@ -132,6 +132,7 @@ public final class AwImport {
     }
 
     static void vorschau(Activity act, Arbeitsanweisung.Ergebnis erg, Holzliste liste, String dateiname, Fertig fertig) {
+        if (Einstellungen.vorschlaegeGetrennt(act)) { getrenntSammeln(act, erg, liste, dateiname, fertig); return; }
         ScrollView sv = new ScrollView(act);
         LinearLayout box = new LinearLayout(act);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -242,15 +243,7 @@ public final class AwImport {
                         for (Aufgabe a : erg.aufgaben) liste.aufgaben.add(a.copy());
                         aufAnz = erg.aufgaben.size();
                     }
-                    File tmp = tempDatei(act, liste);
-                    if (dateiname != null && tmp.exists()) {
-                        File ziel = pdfDatei(act, liste);
-                        ziel.delete();
-                        if (tmp.renameTo(ziel)) {
-                            liste.awDatei = dateiname;
-                            liste.awDatum = new SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(new Date());
-                        }
-                    }
+                    pdfUebernehmen(act, liste, dateiname);
                     fertig.geaendert();
                     int anz = 0;
                     for (Position x : neu) if (!x.isTitel()) anz++;
@@ -259,6 +252,43 @@ public final class AwImport {
                             + " übernommen – bitte Mengen prüfen", Toast.LENGTH_LONG).show();
                 })
                 .setNegativeButton("Abbrechen", null).show();
+    }
+
+    /**
+     * Neu: alles aus der Arbeitsanweisung kommt in „💡 Vorschläge“ – nichts direkt in die Listen, keine Häkchen-Liste.
+     * Nur leere Kopfdaten werden ergänzt. Danach ein kurzer Hinweis, wo die Vorschläge liegen.
+     */
+    static void getrenntSammeln(Activity act, Arbeitsanweisung.Ergebnis erg, Holzliste liste, String dateiname, Fertig fertig) {
+        int vorM = Vorschlaege.anzahlMaterial(liste), vorA = Vorschlaege.anzahlAufgaben(liste);
+        Vorschlaege.sammeln(liste, erg);
+        if (leer(liste.projekt)) liste.projekt = erg.projekt;
+        if (leer(liste.kunde)) liste.kunde = erg.kunde;
+        if (leer(liste.bauteil)) liste.bauteil = erg.bauteil;
+        pdfUebernehmen(act, liste, dateiname);
+        fertig.geaendert();
+        int m = Vorschlaege.anzahlMaterial(liste) - vorM, a = Vorschlaege.anzahlAufgaben(liste) - vorA;
+        Runnable neu = fertig::geaendert;
+        AlertDialog.Builder b = new AlertDialog.Builder(act).setTitle("📄 Arbeitsanweisung eingelesen")
+                .setMessage(m == 0 && a == 0 ? "Darin wurde weder Material noch eine Aufgabe erkannt."
+                        : "💡 " + (m > 0 ? m + " Material-" : "") + (m > 0 && a > 0 ? " und " : "") + (a > 0 ? a + " Aufgaben-" : "")
+                        + "Vorschläge liegen bereit.\n\nIn deinen Listen hat sich nichts geändert. Wer mag, sucht sich unter "
+                        + "„💡 Vorschläge“ (oben im Material bzw. in den Aufgaben) aus, was er braucht – der Rest stört nicht.")
+                .setNegativeButton("Später", null);
+        if (m > 0) b.setPositiveButton("📦 Material ansehen", (d, w) -> Vorschlaege.zeigen(act, liste, true, neu));
+        if (a > 0) b.setNeutralButton("✅ Aufgaben ansehen", (d, w) -> Vorschlaege.zeigen(act, liste, false, neu));
+        b.show();
+    }
+
+    private static void pdfUebernehmen(Activity act, Holzliste liste, String dateiname) {
+        File tmp = tempDatei(act, liste);
+        if (dateiname != null && tmp.exists()) {
+            File ziel = pdfDatei(act, liste);
+            ziel.delete();
+            if (tmp.renameTo(ziel)) {
+                liste.awDatei = dateiname;
+                liste.awDatum = new SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(new Date());
+            }
+        }
     }
 
     // ------------------------------------------------------------ PDF der Baustelle (nur privat in der App)

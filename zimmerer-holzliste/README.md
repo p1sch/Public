@@ -167,6 +167,10 @@ Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
   der Nachricht, sonst die zuletzt benutzte) vorausgewählt, „Für: mich“ (änderbar), Info „von … · Datum · aus Teams-Chat/E-Mail“.
   Die Aufgabe steht unter „📨 Aus Nachrichten“ und hat einen Link **„💬 Nachricht öffnen“** zurück zur Original-Nachricht;
   die Glocke-Meldung wird dabei (abwählbar) als erledigt abgehakt.
+- **💡 Vorschläge getrennt** (Vorschau): Beim Einlesen einer Arbeitsanweisung kommt nichts mehr direkt in Material oder
+  Aufgaben und es gibt keine Häkchen-Liste mehr. Alles liegt unter „💡 Vorschläge“ (schmale Leiste oben im Material bzw. in
+  den Aufgaben, und in der Arbeitsanweisungs-Kachel). Wer mag, hakt an und übernimmt; wer nicht, muss nichts aufräumen.
+  Abschaltbar in den Einstellungen („Arbeitsanweisung: Vorschläge getrennt“).
 - **🧹 Baustelle: nur Genutztes groß** (Vorschau): Leere Bereiche (Material, Werkzeug, Rapport …) stehen klein unter
   „Weitere Bereiche“ und werden zur großen Kachel, sobald etwas drin ist. Auf einer frischen Baustelle: „Loslegen – was
   brauchst du?“. Abschaltbar in den Einstellungen (Startseite → „Baustelle: nur Genutztes groß“).

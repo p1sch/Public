@@ -53,6 +53,9 @@ public final class Einstellungen {
     public static final String START_OUTLOOK = "start_outlook";
     public static boolean startOutlook(Context c) { return b(c, START_OUTLOOK, true); }
     /** Baustellen-Seite: nur genutzte Bereiche groß, leere klein unten (Standard). */
+    /** Arbeitsanweisung: Vorschläge getrennt sammeln (💡 Vorschläge) statt Auswahl-Dialog beim Einlesen. */
+    public static final String VORSCHLAEGE_GETRENNT = "vorschlaege_getrennt";
+    public static boolean vorschlaegeGetrennt(Context c) { return b(c, VORSCHLAEGE_GETRENNT, true); }
     public static final String KOMPAKT = "baustelle_kompakt";
     public static boolean kompakt(Context c) { return b(c, KOMPAKT, true); }
     public static final String START_CHAT = "start_chat";

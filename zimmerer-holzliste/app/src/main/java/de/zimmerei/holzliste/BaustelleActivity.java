@@ -102,6 +102,7 @@ public class BaustelleActivity extends Activity {
         boolean hatAw = liste.awDatei != null && !liste.awDatei.isEmpty();
         b.add(new Bereich("📄", "Arbeitsanweisung",
                 hatAw ? liste.awDatei + (liste.awDatum.isEmpty() ? "" : "\neingelesen am " + liste.awDatum)
+                        + (Vorschlaege.anzahl(liste) == 0 ? "" : "\n💡 " + Vorschlaege.anzahl(liste) + " Vorschläge bereit")
                         : "PDF einlesen – füllt Material, Werkzeug und Aufgaben",
                 hatAw ? Ui.PRIMAER : Ui.AKZENT, !hatAw, true, hatAw, v -> arbeitsanweisung()));
 
@@ -473,13 +474,16 @@ public class BaustelleActivity extends Activity {
             return;
         }
         boolean pdf = AwImport.hatPdf(this, liste);
-        String[] punkte = pdf ? new String[]{"📄 PDF ansehen", "➕ Weitere / neue PDF einlesen"}
-                : new String[]{"➕ Weitere / neue PDF einlesen"};
+        java.util.List<String> punkte = new java.util.ArrayList<>();
+        java.util.List<Runnable> tun = new java.util.ArrayList<>();
+        if (pdf) { punkte.add("📄 PDF ansehen"); tun.add(() -> AwImport.pdfOeffnen(this, liste)); }
+        int vm = Vorschlaege.anzahlMaterial(liste), va = Vorschlaege.anzahlAufgaben(liste);
+        if (vm > 0) { punkte.add("💡 Material-Vorschläge (" + vm + ")"); tun.add(() -> Vorschlaege.zeigen(this, liste, true, this::speichern)); }
+        if (va > 0) { punkte.add("💡 Aufgaben-Vorschläge (" + va + ")"); tun.add(() -> Vorschlaege.zeigen(this, liste, false, this::speichern)); }
+        punkte.add("➕ Weitere / neue PDF einlesen");
+        tun.add(() -> AwImport.starten(this, liste.positionen.size(), liste, this::speichern));
         new AlertDialog.Builder(this).setTitle(liste.awDatei)
-                .setItems(punkte, (d, w) -> {
-                    if (pdf && w == 0) AwImport.pdfOeffnen(this, liste);
-                    else AwImport.starten(this, liste.positionen.size(), liste, this::speichern);
-                })
+                .setItems(punkte.toArray(new String[0]), (d, w) -> tun.get(w).run())
                 .setNegativeButton("Schließen", null).show();
     }
 

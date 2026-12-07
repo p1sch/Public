@@ -176,6 +176,46 @@ public class ArbeitsanweisungTest {
         ShadowLooper.idleMainLooper();
         assertNotNull(ShadowDialog.getLatestDialog());
         ScreenshotTest.png(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "11_arbeitsanweisung");
+
+        // 💡 Vorschläge getrennt: nichts in den Listen, alles im Vorschlags-Bereich
+        assertTrue(h.positionen.isEmpty());
+        assertTrue(h.aufgaben.isEmpty());
+        assertEquals(3, Vorschlaege.anzahlMaterial(h));
+        assertTrue(Vorschlaege.anzahlAufgaben(h) > 0);
+        Holzliste wieder = Holzliste.fromJson(h.toJson()); // geht mit ins Team / bleibt gespeichert
+        assertEquals(3, Vorschlaege.anzahlMaterial(wieder));
+        ShadowDialog.getLatestDialog().dismiss();
+        Storage.speichern(RuntimeEnvironment.getApplication(), h);
+        EditorActivity ed2 = Robolectric.buildActivity(EditorActivity.class, i).setup().get();
+        ShadowLooper.idleMainLooper();
+        android.view.View w = ed2.getWindow().getDecorView();
+        assertNotNull(GlockeTest.textMit(w, "3 Vorschläge aus der Arbeitsanweisung"));
+        ScreenshotTest.png(w, "12_material_vorschlaege_leiste");
+        Holzliste hl = Storage.laden(RuntimeEnvironment.getApplication(), h.id);
+        android.app.AlertDialog d = Vorschlaege.zeigen(ed2, hl, true, () -> {});
+        ShadowLooper.idleMainLooper();
+        List<android.widget.CheckBox> boxen = new ArrayList<>();
+        GlockeTest.sammeln(d.getWindow().getDecorView(), android.widget.CheckBox.class, boxen);
+        for (android.widget.CheckBox c : boxen) assertTrue("nichts vorangehakt", !c.isChecked());
+        android.widget.CheckBox einzel = null;
+        for (android.widget.CheckBox c : boxen) if (!c.getText().toString().startsWith("▸")) { einzel = c; break; }
+        einzel.setChecked(true);
+        assertEquals("Übernehmen (1)", d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).getText().toString());
+        ScreenshotTest.png(d.getWindow().getDecorView(), "13_material_vorschlaege_auswahl");
+        d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+        ShadowLooper.idleMainLooper();
+        assertEquals(2, Vorschlaege.anzahlMaterial(hl));
+        int pos = 0, tit = 0;
+        for (Position x : hl.positionen) if (x.isTitel()) tit++; else pos++;
+        assertEquals(1, pos);
+        assertEquals("Überschrift kommt mit", 1, tit);
+        // Aufgaben: übernehmen
+        int va = Vorschlaege.anzahlAufgaben(hl);
+        List<Object> erste = new ArrayList<>();
+        erste.add(hl.vorschlagAufgaben.get(0));
+        assertEquals(1, Vorschlaege.uebernehmenAufgaben(hl, erste));
+        assertEquals(1, hl.aufgaben.size());
+        assertEquals(va - 1, Vorschlaege.anzahlAufgaben(hl));
     }
 
     /** Werkzeug-Reiter: Vorschläge, Speichern, Ansicht. */
