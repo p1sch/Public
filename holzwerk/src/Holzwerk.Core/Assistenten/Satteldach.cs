@@ -39,6 +39,24 @@ public sealed class Satteldach
     public double MittelpfetteAbstand { get; set; }
     public Querschnitt Mittelpfette { get; set; } = new(140, 200);
 
+    /// <summary>Abstand Oberkante Rohdecke bis Unterkante Fußpfette (mm). Bestimmt, wo die Pfosten stehen.</summary>
+    public double Kniestock { get; set; }
+
+    /// <summary>Maximaler Abstand der Pfosten unter First-/Mittelpfetten (mm); 0 = keine Pfosten.</summary>
+    public double PfostenAbstandMax { get; set; }
+    public Querschnitt Pfosten { get; set; } = new(140, 140);
+
+    /// <summary>Höhe Unterkante Kehlbalken über Oberkante Fußpfette (mm); 0 = keine. Nur Satteldach.</summary>
+    public double KehlbalkenHoehe { get; set; }
+    public Querschnitt Kehlbalken { get; set; } = new(60, 180);
+
+    /// <summary>Statt eines Kehlbalkens je Sparrenpaar beidseitig je eine Zange.</summary>
+    public bool Zangen { get; set; }
+
+    /// <summary>Oberkante Rohdecke relativ zum Ursprung (Oberkante Fußpfette).</summary>
+    [JsonIgnore]
+    public double DeckeZ => -Fusspfette.Hoehe - Kniestock;
+
     [JsonIgnore]
     public double Neigung => NeigungGrad * Math.PI / 180;
 
@@ -69,6 +87,10 @@ public sealed class Satteldach
         if (Laenge <= 0 || Breite <= 0) throw new ArgumentException("Länge und Breite müssen größer 0 sein.");
         if (NeigungGrad is <= 0 or >= 80) throw new ArgumentException("Neigung muss zwischen 0° und 80° liegen.");
         if (SparrenabstandMax < Sparren.Breite) throw new ArgumentException("Sparrenabstand ist kleiner als die Sparrenbreite.");
+        if (Kniestock < 0) throw new ArgumentException("Kniestock darf nicht negativ sein.");
+        if (PfostenAbstandMax is > 0 and < 500) throw new ArgumentException("Pfostenabstand: mindestens 500 mm (oder 0 = keine Pfosten).");
+        if (!Pultdach && KehlbalkenHoehe > 0 && KehlbalkenHoehe + Kehlbalken.Hoehe >= Firsthoehe)
+            throw new ArgumentException("Kehlbalken liegt über dem First – Höhe verringern.");
     }
 
     public IReadOnlyList<Stab> Erzeuge()
@@ -145,6 +167,51 @@ public sealed class Satteldach
                     new(x, Breite + ueb, -ueb * t), new(x, Lauf, Lauf * t), Sparren, hochH, zugabeFirst));
             }
         }
+        // Pfosten unter First-/Mittelpfetten (bzw. hoher Pfette beim Pultdach)
+        if (PfostenAbstandMax > 0)
+        {
+            var pfetten = liste.Where(p => p.Typ is BauteilTyp.Firstpfette or BauteilTyp.Mittelpfette
+                                           || (Pultdach && p.Typ == BauteilTyp.Pfette)).ToList();
+            var felder = Math.Max(1, (int)Math.Ceiling((Laenge - Pfosten.Breite) / PfostenAbstandMax - 1e-9));
+            var schritt = (Laenge - Pfosten.Breite) / felder;
+            foreach (var pf in pfetten)
+            {
+                var y = pf.Start.Y - o.Y;
+                var oben = pf.Start.Z - o.Z; // Unterkante Pfette
+                if (oben - DeckeZ < 100) continue;
+                for (var i = 0; i <= felder; i++)
+                {
+                    var x = Pfosten.Breite / 2 + i * schritt;
+                    var st = Neu(BauteilTyp.Stuetze, $"Pfosten {i + 1} unter {pf.Bezeichnung}",
+                        new(x, y - Pfosten.Hoehe / 2, DeckeZ), new(x, y - Pfosten.Hoehe / 2, oben), Pfosten, new Vec3(0, 1, 0));
+                    // Achse = Mitte der Unterkante → bei Stützen Mitte der Seite; Hochrichtung Y zentriert den Querschnitt
+                    liste.Add(st);
+                }
+            }
+        }
+
+        // Kehlbalken / Zangen: waagrecht, seitlich an jedem Sparrenpaar, bündig mit Sparrenoberkante
+        if (!Pultdach && KehlbalkenHoehe > 0)
+        {
+            var zOben = KehlbalkenHoehe + Kehlbalken.Hoehe;
+            var yAussen = (zOben - Sparren.Hoehe / Math.Cos(Neigung)) / t; // Schnitt mit Sparrenoberkante
+            var y0 = Math.Max(0, yAussen);
+            var versatz = (Sparren.Breite + Kehlbalken.Breite) / 2;
+            for (var i = 0; i < n; i++)
+            {
+                var x = xA + Sparren.Breite / 2 + i * abstand;
+                var seiten = Zangen ? new[] { -versatz, versatz } : new[] { versatz };
+                var nrZ = 0;
+                foreach (var dx in seiten)
+                {
+                    nrZ++;
+                    var typ = Zangen ? BauteilTyp.Zange : BauteilTyp.Kehlbalken;
+                    var bez = Zangen ? $"Zange {i + 1}.{nrZ}" : $"Kehlbalken {i + 1}";
+                    liste.Add(Neu(typ, bez, new(x + dx, y0, KehlbalkenHoehe), new(x + dx, Breite - y0, KehlbalkenHoehe), Kehlbalken));
+                }
+            }
+        }
+
         return liste;
     }
 }
