@@ -1,0 +1,351 @@
+using System.Globalization;
+using Holzwerk.Core.Geometrie;
+using Holzwerk.Core.Modell;
+using Holzwerk.Core.Zeichnen;
+
+namespace Holzwerk.Core.Bearbeitung;
+
+/// <summary>
+/// Zustand des Zeichenprogramms ohne Oberfläche: Projekt, aktive Zeichnung, Auswahl, Werkzeug,
+/// Fang und Rückgängig. Die Oberfläche leitet Maus und Tastatur hierher weiter.
+/// </summary>
+public sealed class Editor
+{
+    public Projekt Projekt { get; private set; }
+    public Zeichnung Zeichnung { get; private set; }
+    public Verlauf Verlauf { get; } = new();
+    public HashSet<Guid> Auswahl { get; } = [];
+    public Werkzeug? Werkzeug { get; private set; }
+
+    public string AktiveEbene { get; set; } = "Konstruktion";
+
+    /// <summary>Bemaßung, Text und Schraffur landen automatisch auf ihren Ebenen.</summary>
+    public bool EbeneAutomatisch { get; set; } = true;
+
+    public FangModi Fangmodi { get; set; } = FangModi.Standard;
+    public bool FangAn { get; set; } = true;
+    public bool Ortho { get; set; }
+    public double Rasterweite { get; set; } = 10;
+
+    /// <summary>Zuletzt gefangener Punkt (für die Anzeige).</summary>
+    public FangErgebnis LetzterFang { get; private set; }
+
+    /// <summary>Letzte Mausposition (Naturmaß, nach Fang und Ortho).</summary>
+    public Vec2 Maus { get; private set; }
+
+    /// <summary>Meldung für die Statuszeile (Fehler, Messergebnis …).</summary>
+    public string? Meldung { get; set; }
+
+    /// <summary>Wird nach jeder Änderung am Modell ausgelöst.</summary>
+    public event Action? Geaendert;
+
+    /// <summary>Wird ausgelöst, wenn das Werkzeug einen Text braucht (Text-Werkzeug): Position → Oberfläche fragt.</summary>
+    public event Action<Vec2>? TextGewuenscht;
+
+    public Editor(Projekt p)
+    {
+        Projekt = p;
+        if (p.Zeichnungen.Count == 0) p.Zeichnungen.Add(Zeichnung.Detail("Detail 1"));
+        Zeichnung = p.Zeichnungen[0];
+        Verlauf.Start(p);
+    }
+
+    // ---------- Zeichnungen ----------
+
+    public void Waehle(Zeichnung z)
+    {
+        if (!Projekt.Zeichnungen.Contains(z)) throw new ArgumentException("Zeichnung gehört nicht zum Projekt.");
+        Abbrechen();
+        Auswahl.Clear();
+        Zeichnung = z;
+        if (z.Ebenen.All(e => e.Name != AktiveEbene)) AktiveEbene = z.Ebenen.FirstOrDefault()?.Name ?? "Konstruktion";
+        Geaendert?.Invoke();
+    }
+
+    public Zeichnung NeueZeichnung(Zeichnung z)
+    {
+        Projekt.Zeichnungen.Add(z);
+        Waehle(z);
+        Fertig($"Zeichnung „{z.Name}“ angelegt");
+        return z;
+    }
+
+    // ---------- Änderungen ----------
+
+    /// <summary>Nach jeder abgeschlossenen Änderung aufrufen: merkt den Zustand für Rückgängig.</summary>
+    public void Fertig(string beschreibung)
+    {
+        Verlauf.Merke(Projekt, beschreibung);
+        Geaendert?.Invoke();
+    }
+
+    public void Hinzufuegen(Element e, bool merken = true)
+    {
+        if (EbeneAutomatisch)
+        {
+            var auto = e switch
+            {
+                Bemassung => "Bemaßung",
+                Text => "Text",
+                Schraffur => "Schraffur",
+                _ => null,
+            };
+            e.Ebene = auto is not null && Zeichnung.Ebenen.Any(x => x.Name == auto) ? auto : AktiveEbene;
+        }
+        else e.Ebene = AktiveEbene;
+        Zeichnung.Elemente.Add(e);
+        if (merken) Fertig(Beschreibung(e) + " gezeichnet");
+    }
+
+    /// <summary>Mehrere Elemente als ein Rückgängig-Schritt, mit fester Ebene (oder automatisch, wenn null).</summary>
+    public void HinzufuegenMehrere(IEnumerable<(Element e, string? ebene)> elemente, string beschreibung)
+    {
+        foreach (var (e, ebene) in elemente)
+        {
+            if (ebene is not null && Zeichnung.Ebenen.Any(x => x.Name == ebene)) { e.Ebene = ebene; Zeichnung.Elemente.Add(e); }
+            else Hinzufuegen(e, false);
+        }
+        Fertig(beschreibung);
+    }
+
+    // ---------- Auswahl ohne Werkzeug ----------
+
+    public void AuswahlKlick(Vec2 p, double toleranz, bool umschalten)
+    {
+        var e = Holzwerk.Core.Zeichnen.Auswahl.Treffer(Zeichnung, p, toleranz);
+        if (!umschalten) Auswahl.Clear();
+        if (e is not null && !Auswahl.Add(e.Id) && umschalten) Auswahl.Remove(e.Id);
+        Geaendert?.Invoke();
+    }
+
+    public void AuswahlRahmen(Vec2 a, Vec2 b, bool hinzufuegen)
+    {
+        if (!hinzufuegen) Auswahl.Clear();
+        foreach (var e in Holzwerk.Core.Zeichnen.Auswahl.ImRahmen(Zeichnung, a, b)) Auswahl.Add(e.Id);
+        Geaendert?.Invoke();
+    }
+
+    public void AllesAuswaehlen()
+    {
+        foreach (var e in Zeichnung.Elemente.Where(Zeichnung.Bearbeitbar)) Auswahl.Add(e.Id);
+        Geaendert?.Invoke();
+    }
+
+    /// <summary>Polylinien der Auswahl in einzelne Linien zerlegen.</summary>
+    public void Zerlegen()
+    {
+        var polys = Ausgewaehlt().OfType<Polylinie>().ToList();
+        foreach (var p in polys)
+        {
+            var linien = p.Strecken().Select(s => (Element)new Linie
+            {
+                A = s.A, B = s.B, Ebene = p.Ebene, Farbe = p.Farbe, Strichstaerke = p.Strichstaerke, Linientyp = p.Linientyp,
+            }).ToList();
+            var i = Zeichnung.Elemente.IndexOf(p);
+            Zeichnung.Elemente.RemoveAt(i);
+            Zeichnung.Elemente.InsertRange(i, linien);
+            Auswahl.Remove(p.Id);
+            foreach (var l in linien) Auswahl.Add(l.Id);
+        }
+        if (polys.Count > 0) Fertig($"{polys.Count} Polylinie(n) zerlegt");
+        else Meldung = "Keine Polylinie ausgewählt.";
+    }
+
+    public static string Beschreibung(Element e) => e switch
+    {
+        Linie => "Linie",
+        Polylinie p => p.Geschlossen ? "Polygon" : "Polylinie",
+        Kreis => "Kreis",
+        Bogen => "Bogen",
+        Text => "Text",
+        Bemassung => "Maß",
+        Schraffur => "Schraffur",
+        _ => "Element",
+    };
+
+    public IEnumerable<Element> Ausgewaehlt() => Zeichnung.Elemente.Where(e => Auswahl.Contains(e.Id));
+
+    public void Loeschen()
+    {
+        var n = Zeichnung.Elemente.RemoveAll(e => Auswahl.Contains(e.Id));
+        Auswahl.Clear();
+        if (n > 0) Fertig($"{n} Element(e) gelöscht");
+    }
+
+    /// <summary>Wendet eine Abbildung auf die Auswahl an (verschieben, drehen, spiegeln) oder kopiert sie.</summary>
+    public void Abbilden(Abbildung m, bool kopieren, string beschreibung)
+    {
+        var alt = Ausgewaehlt().ToList();
+        if (alt.Count == 0) return;
+        if (kopieren)
+        {
+            var neu = alt.Select(e => { var k = e.Abgebildet(m); k.Id = Guid.NewGuid(); return k; }).ToList();
+            Zeichnung.Elemente.AddRange(neu);
+            Auswahl.Clear();
+            foreach (var e in neu) Auswahl.Add(e.Id);
+        }
+        else
+        {
+            for (var i = 0; i < Zeichnung.Elemente.Count; i++)
+                if (Auswahl.Contains(Zeichnung.Elemente[i].Id))
+                    Zeichnung.Elemente[i] = Zeichnung.Elemente[i].Abgebildet(m);
+        }
+        Fertig(beschreibung);
+    }
+
+    public void Ersetze(Element alt, IEnumerable<Element> neu, string beschreibung)
+    {
+        var i = Zeichnung.Elemente.IndexOf(alt);
+        if (i < 0) return;
+        Zeichnung.Elemente.RemoveAt(i);
+        Zeichnung.Elemente.InsertRange(i, neu);
+        Auswahl.Remove(alt.Id);
+        Fertig(beschreibung);
+    }
+
+    public void Rueckgaengig() => Setze(Verlauf.Rueckgaengig());
+    public void Wiederholen() => Setze(Verlauf.Wiederholen());
+
+    private void Setze(Projekt? p)
+    {
+        if (p is null) return;
+        var id = Zeichnung.Id;
+        Werkzeug?.Abbrechen();
+        Projekt = p;
+        Zeichnung = p.Zeichnungen.FirstOrDefault(z => z.Id == id) ?? p.Zeichnungen.FirstOrDefault() ?? Zeichnung.Detail();
+        Auswahl.RemoveWhere(g => Zeichnung.Elemente.All(e => e.Id != g));
+        Geaendert?.Invoke();
+    }
+
+    /// <summary>Lädt ein anderes Projekt (Öffnen, Neu).</summary>
+    public void Lade(Projekt p)
+    {
+        Abbrechen();
+        Projekt = p;
+        if (p.Zeichnungen.Count == 0) p.Zeichnungen.Add(Zeichnung.Detail("Detail 1"));
+        Zeichnung = p.Zeichnungen[0];
+        Auswahl.Clear();
+        Verlauf.Start(p);
+        Geaendert?.Invoke();
+    }
+
+    // ---------- Werkzeuge und Eingabe ----------
+
+    public void Starte(Werkzeug w)
+    {
+        Werkzeug?.Abbrechen();
+        Werkzeug = w;
+        w.Editor = this;
+        Meldung = null;
+        w.Gestartet();
+        Geaendert?.Invoke();
+    }
+
+    /// <summary>Esc: bricht den laufenden Schritt ab; zweimal Esc beendet das Werkzeug und hebt die Auswahl auf.</summary>
+    public void Abbrechen()
+    {
+        if (Werkzeug is { } w)
+        {
+            if (!w.Abbrechen()) return; // Werkzeug bleibt aktiv (z. B. nächste Linie)
+            Werkzeug = null;
+        }
+        else Auswahl.Clear();
+        Geaendert?.Invoke();
+    }
+
+    internal void WerkzeugBeendet()
+    {
+        Werkzeug = null;
+        Geaendert?.Invoke();
+    }
+
+    internal void FrageText(Vec2 p) => TextGewuenscht?.Invoke(p);
+
+    /// <summary>Mausbewegung: Fang und Ortho anwenden, Vorschau aktualisieren.</summary>
+    public Vec2 Bewege(Vec2 maus, double toleranz)
+    {
+        Maus = Fange(maus, toleranz);
+        Werkzeug?.Bewegung(Maus);
+        return Maus;
+    }
+
+    public Vec2 Fange(Vec2 maus, double toleranz)
+    {
+        var bezug = Werkzeug?.Bezugspunkt;
+        if (FangAn)
+        {
+            LetzterFang = Fang.Suche(Zeichnung, maus, toleranz, Fangmodi, bezug, Rasterweite, Werkzeug?.FangZusatz);
+            if (LetzterFang.Art != FangArt.Keiner && LetzterFang.Art != FangArt.Raster) return LetzterFang.Punkt;
+        }
+        else LetzterFang = new(maus, FangArt.Keiner);
+        var p = LetzterFang.Punkt;
+        if (Ortho && bezug is Vec2 b) p = Fang.Winkelfang(b, p, 90);
+        return p;
+    }
+
+    public void Klick(Vec2 maus, double toleranz)
+    {
+        var p = Fange(maus, toleranz);
+        Maus = p;
+        if (Werkzeug is { } w) w.Klick(p);
+    }
+
+    /// <summary>Zahleneingabe aus der Eingabezeile, z. B. "1250", "600;-300", "1200&lt;30" oder "#0;0".</summary>
+    public void Eingabe(string text)
+    {
+        if (Werkzeug is null || string.IsNullOrWhiteSpace(text)) return;
+        Meldung = null;
+        if (!Werkzeug.Eingabe(text.Trim()))
+            Meldung ??= $"Eingabe „{text}“ nicht verstanden. {Werkzeug.Hinweis}";
+        Geaendert?.Invoke();
+    }
+
+    public void Enter()
+    {
+        Werkzeug?.Enter();
+        Geaendert?.Invoke();
+    }
+
+    /// <summary>
+    /// Wandelt eine Eingabe in einen Punkt um:
+    /// "#x;y" absolut, "dx;dy" relativ zum Bezugspunkt, "länge&lt;winkel" polar,
+    /// "länge" in Richtung des Mauszeigers. Rechenausdrücke sind erlaubt.
+    /// </summary>
+    public Vec2? PunktAus(string text, Vec2? bezug)
+    {
+        text = text.Replace(" ", "");
+        if (text.StartsWith('#') || bezug is null)
+        {
+            var t = text.TrimStart('#');
+            var teile = t.Split(';');
+            if (teile.Length == 2 && Ausdruck.Versuche(teile[0], out var x) && Ausdruck.Versuche(teile[1], out var y))
+                return new Vec2(x, y);
+            return null;
+        }
+        var b = bezug.Value;
+        if (text.Contains(';'))
+        {
+            var teile = text.TrimStart('@').Split(';');
+            if (teile.Length == 2 && Ausdruck.Versuche(teile[0], out var dx) && Ausdruck.Versuche(teile[1], out var dy))
+                return b + new Vec2(dx, dy);
+            return null;
+        }
+        if (text.Contains('<'))
+        {
+            var teile = text.Split('<');
+            if (teile.Length == 2 && Ausdruck.Versuche(teile[0], out var l) && Ausdruck.Versuche(teile[1], out var w))
+                return b + Vec2.AusWinkel(w * Math.PI / 180, l);
+            return null;
+        }
+        if (Ausdruck.Versuche(text, out var laenge))
+        {
+            var richtung = Maus - b;
+            if (richtung.Laenge < 1e-9) richtung = new Vec2(1, 0);
+            if (Ortho) richtung = Fang.Winkelfang(Vec2.Null, richtung, 90);
+            return b + richtung.Normiert() * laenge;
+        }
+        return null;
+    }
+
+    public static string Zahl(double v) => v.ToString("0.##", CultureInfo.GetCultureInfo("de-DE"));
+}
