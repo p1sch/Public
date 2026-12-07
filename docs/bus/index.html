@@ -57,6 +57,9 @@ ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;ga
 .chip{display:inline-block;font-size:.72rem;font-weight:700;padding:1px 6px;border-radius:99px;margin-left:4px;vertical-align:1px}
 .chip.see{background:var(--soft);color:var(--lake)}
 .chip.lra{background:var(--soft);color:var(--warn)}
+.chip.pick{background:var(--good-bg);color:var(--good)}
+.row.best{outline:2px solid var(--good)}
+li.sec{font-size:.78rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--lake);margin:10px 2px 0}
 .late{color:var(--bad);font-weight:700}
 .ontime{color:var(--good)}
 .noreal{color:var(--muted)}
@@ -94,7 +97,7 @@ button:focus-visible{outline:3px solid var(--lake);outline-offset:2px}
   <footer>
     <span id="updated">–</span>
     <span class="walk" id="walk-box">Fußweg See → LRA:
-      <button id="walk-minus" aria-label="Fußweg kürzer">−</button><b id="walk-val">10</b> Min
+      <button id="walk-minus" aria-label="Fußweg kürzer">−</button><b id="walk-val">7:30</b> Min
       <button id="walk-plus" aria-label="Fußweg länger">+</button></span>
     <button id="refresh">Aktualisieren</button>
   </footer>
@@ -104,6 +107,7 @@ button:focus-visible{outline:3px solid var(--lake);outline-offset:2px}
 const API = "https://www.mvg.de/api/bgw-pt/v3";
 const STOP = { home: "de:09188:5362", see: "de:09188:5450", lra: "de:09188:5351" };
 const NAME = { [STOP.home]: "Grafstraße, Berg", [STOP.see]: "Bahnhof See", [STOP.lra]: "Landratsamt/Seebad" };
+const WINDOW = 3 * 3600000; // show every bus of the next 3 hours
 const TYPES = "SCHIFF,RUFTAXI,BAHN,UBAHN,TRAM,SBAHN,BUS,REGIONAL_BUS";
 
 const $ = id => document.getElementById(id);
@@ -113,7 +117,9 @@ const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ==
                 set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 
 let mode = store.get("mode", null) || (new Date().getHours() < 12 ? "work" : "home");
-let walk = Math.max(0, Math.min(30, parseInt(store.get("walk", "10"), 10) || 10));
+// Walking time Bahnhof See -> Landratsamt in seconds (default 7:30).
+let walk = Math.max(0, Math.min(1800, parseInt(store.get("walkSec", "450"), 10) || 450));
+const mmss = sec => Math.floor(sec / 60) + ":" + pad(sec % 60);
 let data = null, loading = false, lastOk = 0;
 
 async function getJSON(path, params) {
@@ -122,10 +128,29 @@ async function getJSON(path, params) {
   if (!r.ok) throw new Error("HTTP " + r.status);
   return r.json();
 }
-const routes = (from, to) => getJSON("/routes", {
+const routesAt = (from, to, t) => getJSON("/routes", {
   originStationGlobalId: from, destinationStationGlobalId: to,
-  routingDateTime: new Date(Date.now() - 60000).toISOString(),
+  routingDateTime: new Date(t).toISOString(),
   routingDateTimeIsArrival: "false", transportTypes: TYPES });
+// The API answers about 5 connections per request; ask again from the last one to get every bus for ~2 hours.
+async function routes(from, to, pages = 4) {
+  let all = [], t = Date.now() - 60000;
+  const seen = new Set();
+  for (let i = 0; i < pages; i++) {
+    const r = await routesAt(from, to, t);
+    let last = 0;
+    for (const c of r || []) {
+      const p = c.parts.find(x => x.line && x.line.transportType !== "PEDESTRIAN");
+      if (!p) continue;
+      const k = p.line.label + "|" + p.from.plannedDeparture;
+      last = Math.max(last, Date.parse(p.from.plannedDeparture));
+      if (!seen.has(k)) { seen.add(k); all.push(c); }
+    }
+    if (!last || last > Date.now() + WINDOW) break;
+    t = last + 60000;
+  }
+  return all;
+}
 const departures = st => getJSON("/departures", { globalId: st, limit: "60", transportTypes: "BUS,REGIONAL_BUS" });
 
 // Turn MVG route objects into simple trips, with realtime from the departure board where possible.
@@ -198,74 +223,92 @@ function render() {
   $("tab-home").setAttribute("aria-pressed", mode === "home");
   $("tab-work").setAttribute("aria-pressed", mode === "work");
   $("walk-box").hidden = mode !== "home";
-  $("walk-val").textContent = walk;
+  $("walk-val").textContent = mmss(walk);
   $("updated").textContent = lastOk ? "Stand " + hm(lastOk) + " · Daten: MVV/MVG" : "–";
-  $("list-title").textContent = mode === "home" ? "Nach Hause · Grafstraße, Berg" : "Zur Arbeit · ab Grafstraße";
+  $("list-title").textContent = mode === "home" ? "Alle Busse nach Grafstraße, Berg" : "Zur Arbeit · ab Grafstraße";
 
   const list = $("list");
   if (!data || data.mode !== mode) { list.innerHTML = ""; $("decide-box").hidden = true; return; }
 
   const trips = data.trips
-    .filter(t => t.dep > now - 60000)
+    .filter(t => t.dep > now - 60000 && t.dep < now + WINDOW)
     .map(t => {
       const need = t.origin === STOP.lra ? walk : 0;
-      return { ...t, reach: !t.cancelled && t.dep - now >= need * 60000 };
+      return { ...t, reach: !t.cancelled && t.dep - now >= need * 1000 };
     })
     .sort((a, b) => a.dep - b.dep || a.arr - b.arr);
 
-  // Decision card (home only)
-  if (mode === "home") {
-    const best = o => trips.filter(t => t.origin === o && t.reach).sort((a, b) => a.arr - b.arr || a.dep - b.dep)[0];
-    const s = best(STOP.see), l = best(STOP.lra);
-    $("decide-box").hidden = false;
-    $("see-arr").textContent = s ? "an " + hm(s.arr) : "–";
-    $("see-sub").textContent = s ? s.line + " um " + hm(s.dep) + " (in " + Math.max(0, Math.round((s.dep - now) / 60000)) + " Min)" : "keine Verbindung";
-    $("lra-arr").textContent = l ? "an " + hm(l.arr) : "–";
-    $("lra-sub").textContent = l ? l.line + " um " + hm(l.dep) + ", losgehen bis " + hm(l.dep - walk * 60000) : "nicht mehr erreichbar";
-    $("opt-see").classList.toggle("best", !!s && (!l || s.arr <= l.arr));
-    $("opt-lra").classList.toggle("best", !!l && (!s || l.arr < s.arr));
-    const v = $("verdict");
-    if (s && l && l.arr < s.arr) {
-      v.className = "verdict good";
-      v.textContent = "Lauf zum Landratsamt: " + Math.round((s.arr - l.arr) / 60000) + " Min früher daheim.";
-    } else if (s && l && s.arr === l.arr) {
-      v.className = "verdict good";
-      v.textContent = s.key === l.key || s.viaLra
-        ? "Bleib am Bahnhof See: Gleicher Bus, du sparst dir den Weg."
-        : "Beide gleich schnell: Bleib am Bahnhof See.";
-    } else if (s) {
-      v.className = "verdict good";
-      v.textContent = "Bleib am Bahnhof See" + (l ? ": " + Math.round((l.arr - s.arr) / 60000) + " Min früher daheim." : ".");
-    } else if (l) {
-      v.className = "verdict good"; v.textContent = "Lauf zum Landratsamt.";
-    } else { v.className = "verdict"; v.textContent = "Gerade keine Verbindung gefunden."; }
-  } else $("decide-box").hidden = true;
+  if (mode === "home") renderHome(trips, now); else renderWork(trips, now);
+}
 
-  if (!trips.length) { list.innerHTML = '<li class="msg">Keine Abfahrten in den nächsten Stunden gefunden.</li>'; return; }
-  // A bus that stops at both is listed once, as its Bahnhof See departure with the LRA time added.
-  const both = new Set(trips.map(t => t.viaLraKey).filter(Boolean));
-  const shown = trips.filter(t => !(t.origin === STOP.lra && both.has(t.key)));
-  list.innerHTML = shown.slice(0, 12).map(t => {
-    const mins = Math.round((t.dep - now) / 60000);
-    const chip = mode === "home"
-      ? (t.origin === STOP.see ? '<span class="chip see">See</span>' : '<span class="chip lra">LRA</span>') : "";
-    let sub = "→ " + esc(t.dest);
-    if (t.changes) sub += " · " + t.changes + "× umsteigen";
-    if (mode === "home" && t.origin === STOP.see && t.viaLra) sub = "hält auch am LRA " + hm(t.viaLra) + " · " + sub;
-    if (mode === "home" && t.origin === STOP.lra && !t.reach && !t.cancelled) sub = "zu knapp zu Fuß · " + sub;
-    return '<li class="row' + (t.reach || mode !== "home" ? "" : " miss") + '">' +
-      '<span class="line">' + esc(t.line) + '</span>' +
-      '<div class="mid"><div class="t">' + hm(t.dep) + chip + ' ' + delayHTML(t) + '</div><div class="s">' + sub + '</div></div>' +
-      '<div class="right"><div class="in">' + (mins <= 0 ? "jetzt" : "in " + mins + " Min") + '</div><div class="arr">an ' + hm(t.arr) + '</div></div></li>';
-  }).join("");
+// Leave-by times are rounded down to the full minute, so "bis 18:04" is always safe.
+const floorMin = t => t - (t % 60000);
+const minsTo = (t, now) => Math.round((t - now) / 60000);
+function rowHTML(t, now, opts) {
+  const mins = minsTo(t.dep, now);
+  let right, sub = "→ " + esc(t.dest);
+  if (t.changes) sub += " · " + t.changes + "× umsteigen";
+  if (opts.lra) {
+    const leave = t.dep - walk * 1000;
+    const lm = Math.floor((leave - now) / 60000);
+    right = t.reach ? (lm <= 0 ? "jetzt los" : "los in " + lm + " Min") : "zu knapp";
+    sub = "losgehen bis " + hm(floorMin(leave)) + " · " + sub;
+  } else right = mins <= 0 ? "jetzt" : "in " + mins + " Min";
+  return '<li class="row' + (t.reach ? "" : " miss") + (opts.best ? " best" : "") + '">' +
+    '<span class="line">' + esc(t.line) + '</span>' +
+    '<div class="mid"><div class="t">' + hm(t.dep) + ' ' + delayHTML(t) + (opts.best ? ' <span class="chip pick">Empfohlen</span>' : "") +
+    '</div><div class="s">' + sub + '</div></div>' +
+    '<div class="right"><div class="in">' + right + '</div><div class="arr">an ' + hm(t.arr) + '</div></div></li>';
+}
+
+function renderHome(trips, now) {
+  const see = trips.filter(t => t.origin === STOP.see);
+  const lra = trips.filter(t => t.origin === STOP.lra);
+  // Earliest arrival wins. On a tie the walk to the Landratsamt wins, so walking never means a later bus.
+  const byArr = (a, b) => a.arr - b.arr || a.dep - b.dep;
+  const s = see.filter(t => t.reach).sort(byArr)[0];
+  const l = lra.filter(t => t.reach).sort(byArr)[0];
+  const walkWins = !!l && (!s || l.arr <= s.arr);
+  const pick = walkWins ? l : s;
+
+  $("decide-box").hidden = false;
+  $("see-arr").textContent = s ? "an " + hm(s.arr) : "–";
+  $("see-sub").textContent = s ? s.line + " um " + hm(s.dep) + " (in " + Math.max(0, minsTo(s.dep, now)) + " Min)" : "keine Verbindung";
+  $("lra-arr").textContent = l ? "an " + hm(l.arr) : "–";
+  $("lra-sub").textContent = l ? l.line + " um " + hm(l.dep) + ", losgehen bis " + hm(floorMin(l.dep - walk * 1000)) : "nicht mehr erreichbar";
+  $("opt-see").classList.toggle("best", !!s && !walkWins);
+  $("opt-lra").classList.toggle("best", walkWins);
+  const v = $("verdict");
+  v.className = "verdict good";
+  if (walkWins && s && l.arr === s.arr) v.textContent = "Lauf zum Landratsamt: Du bist genauso früh daheim.";
+  else if (walkWins && s) v.textContent = "Lauf zum Landratsamt: " + minsTo(s.arr, l.arr) + " Min früher daheim.";
+  else if (walkWins) v.textContent = "Lauf zum Landratsamt.";
+  else if (s && l) v.textContent = "Warte am Bahnhof See: Zu Fuß wärst du " + minsTo(l.arr, s.arr) + " Min später daheim.";
+  else if (s) v.textContent = "Warte am Bahnhof See.";
+  else { v.className = "verdict"; v.textContent = "Gerade keine Verbindung gefunden."; }
+
+  const list = $("list");
+  const sec = (title, arr, lraSide) => '<li class="sec">' + title + '</li>' +
+    (arr.length ? arr.map(t => rowHTML(t, now, { lra: lraSide, best: t === pick })).join("")
+                : '<li class="msg">Keine Busse gefunden.</li>');
+  list.innerHTML =
+    sec("Ab Bahnhof See", see, false) +
+    sec("Ab Landratsamt/Seebad · " + mmss(walk) + " Min zu Fuß", lra.filter(t => t.reach || t.dep - now > -60000), true);
+}
+
+function renderWork(trips, now) {
+  $("decide-box").hidden = true;
+  $("list").innerHTML = trips.length
+    ? trips.map(t => rowHTML({ ...t, reach: true }, now, { lra: false, best: false })).join("")
+    : '<li class="msg">Keine Abfahrten in den nächsten Stunden gefunden.</li>';
 }
 
 function setMode(m) { mode = m; store.set("mode", m); store.set("modeAt", Date.now()); data = null; render(); $("status").hidden = false; $("status").className = "msg"; $("status").textContent = "Lade Live-Daten vom MVV …"; load(); }
 $("tab-home").onclick = () => setMode("home");
 $("tab-work").onclick = () => setMode("work");
 $("refresh").onclick = load;
-$("walk-minus").onclick = () => { walk = Math.max(0, walk - 1); store.set("walk", walk); render(); };
-$("walk-plus").onclick = () => { walk = Math.min(30, walk + 1); store.set("walk", walk); render(); };
+$("walk-minus").onclick = () => { walk = Math.max(0, walk - 30); store.set("walkSec", walk); render(); };
+$("walk-plus").onclick = () => { walk = Math.min(1800, walk + 30); store.set("walkSec", walk); render(); };
 
 // A manual switch counts for 30 minutes; otherwise the direction follows the time of day.
 function autoMode() {
