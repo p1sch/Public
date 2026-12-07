@@ -52,6 +52,9 @@ public final class Einstellungen {
     public static boolean startTeams(Context c) { return b(c, START_TEAMS, true); }
     public static final String START_OUTLOOK = "start_outlook";
     public static boolean startOutlook(Context c) { return b(c, START_OUTLOOK, true); }
+    /** Baustellen-Seite: nur genutzte Bereiche groß, leere klein unten (Standard). */
+    public static final String KOMPAKT = "baustelle_kompakt";
+    public static boolean kompakt(Context c) { return b(c, KOMPAKT, true); }
     public static final String START_CHAT = "start_chat";
     public static boolean startChat(Context c) { return b(c, START_CHAT, true); }
     public static String sortierung(Context c) { return s(c, SORTIERUNG, SORT_GEAENDERT); }

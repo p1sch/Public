@@ -97,38 +97,32 @@ public class BaustelleActivity extends Activity {
             inhalt.addView(chat, lc);
         }
 
-        // Arbeitsanweisung ganz oben – sie füllt alle anderen Äste.
+        // Bereiche: genutzte groß, ungenutzte (leer) klein unten in „Weitere Bereiche“ – siehe Einstellungen.kompakt
+        java.util.List<Bereich> b = new java.util.ArrayList<>();
         boolean hatAw = liste.awDatei != null && !liste.awDatei.isEmpty();
-        View aw = kachel("📄", "Arbeitsanweisung",
+        b.add(new Bereich("📄", "Arbeitsanweisung",
                 hatAw ? liste.awDatei + (liste.awDatum.isEmpty() ? "" : "\neingelesen am " + liste.awDatum)
                         : "PDF einlesen – füllt Material, Werkzeug und Aufgaben",
-                hatAw ? Ui.PRIMAER : Ui.AKZENT, !hatAw, v -> arbeitsanweisung());
-        inhalt.addView(aw, zeile(Ui.dp(this, 10)));
+                hatAw ? Ui.PRIMAER : Ui.AKZENT, !hatAw, true, hatAw, v -> arbeitsanweisung()));
 
         int nPos = liste.anzahlPositionen();
         int nW = liste.werkzeug.size(), eW = liste.anzahlEingepackt();
         int nA = liste.aufgaben.size(), eA = liste.anzahlErledigt();
-        LinearLayout r1 = reihe();
         String neuM = Stempel.neuText(this, liste, Stempel.MATERIAL), neuW = Stempel.neuText(this, liste, Stempel.WERKZEUG),
                 neuA = Stempel.neuText(this, liste, Stempel.AUFGABEN);
-        r1.addView(kachel("📦", "Material",
+        b.add(new Bereich("📦", "Material",
                 mitNeu(neuM, nPos == 0 ? "noch leer" : nPos + (nPos == 1 ? " Position" : " Positionen")),
-                Ui.HOLZ, !neuM.isEmpty(), v -> ast(EditorActivity.R_MATERIAL)), spalte(true));
-        r1.addView(kachel("🔧", "Werkzeug",
+                Ui.HOLZ, !neuM.isEmpty(), false, nPos > 0 || !neuM.isEmpty(), v -> ast(EditorActivity.R_MATERIAL)));
+        b.add(new Bereich("🔧", "Werkzeug",
                 mitNeu(neuW, nW == 0 ? "noch leer" : eW == nW ? "✓ alles dabei (" + nW + ")" : eW + " von " + nW + " dabei"),
-                Ui.BLAU, !neuW.isEmpty(), v -> ast(EditorActivity.R_WERKZEUG)), spalte(false));
-        inhalt.addView(r1, zeile(Ui.dp(this, 10)));
-
-        LinearLayout r2 = reihe();
-        r2.addView(kachel("✅", "Aufgaben", mitNeu(neuA,
+                Ui.BLAU, !neuW.isEmpty(), false, nW > 0 || !neuW.isEmpty(), v -> ast(EditorActivity.R_WERKZEUG)));
+        b.add(new Bereich("✅", "Aufgaben", mitNeu(neuA,
                 (nA == 0 ? "noch leer" : eA == nA ? "✓ alles erledigt (" + nA + ")" : eA + " von " + nA + " erledigt")
                         + (AufgabenAnsicht.anzahlHeute(liste, false) == 0 ? "" : "\n☀️ heute " + AufgabenAnsicht.anzahlHeute(liste, true)
                         + "/" + AufgabenAnsicht.anzahlHeute(liste, false))),
-                Ui.GRUEN, !neuA.isEmpty(), v -> ast(EditorActivity.R_AUFGABEN)), spalte(true));
-        r2.addView(kachel("📝", "Notiz",
-                liste.notiz == null || liste.notiz.trim().isEmpty() ? "leer" : kurz(liste.notiz),
-                Ui.LILA, false, v -> notiz()), spalte(false));
-        inhalt.addView(r2, zeile(Ui.dp(this, 10)));
+                Ui.GRUEN, !neuA.isEmpty(), false, nA > 0 || !neuA.isEmpty(), v -> ast(EditorActivity.R_AUFGABEN)));
+        boolean notiz = liste.notiz != null && !liste.notiz.trim().isEmpty();
+        b.add(new Bereich("📝", "Notiz", notiz ? kurz(liste.notiz) : "leer", Ui.LILA, false, false, notiz, v -> notiz()));
 
         // Stunden: Zeiterfassung für diese Baustelle
         java.util.List<Zeiteintrag> zeiten = Zeiten.alle(this);
@@ -136,11 +130,11 @@ public class BaustelleActivity extends Activity {
         int min = Zeiten.summeMin(Zeiten.zeitraum(zeiten, Long.MIN_VALUE, Long.MAX_VALUE, liste.id), jetzt);
         Zeiteintrag lauf = Zeiten.laufend(zeiten);
         boolean hier = lauf != null && liste.id.equals(lauf.baustelleId);
-        inhalt.addView(kachel("⏱", "Stunden",
+        b.add(new Bereich("⏱", "Stunden",
                 (min == 0 ? "noch keine Zeiten" : Zeiten.hMin(min) + " auf dieser Baustelle")
                         + (hier ? "\n● läuft gerade" + (lauf.taetigkeit.isEmpty() ? "" : " – " + lauf.taetigkeit)
                         : "\nAntippen: Kommen / Gehen stempeln"),
-                Ui.PRIMAER, hier, v -> stunden()), zeile(Ui.dp(this, 10)));
+                Ui.PRIMAER, hier, true, min > 0 || hier, v -> stunden()));
 
         // Rapport: Tagesbericht mit Stunden, Material, Fotos und Unterschrift des Kunden
         int nR = 0, uR = 0, nD = 0, nAb = 0, offeneMaengel = 0;
@@ -158,21 +152,19 @@ public class BaustelleActivity extends Activity {
         }
         String neuR = Stempel.neuText(this, liste, Stempel.rapport(Rapport.RAPPORT)), neuD = Stempel.neuText(this, liste, Stempel.rapport(Rapport.DOKU)),
                 neuAb = Stempel.neuText(this, liste, Stempel.rapport(Rapport.ABNAHME));
-        inhalt.addView(kachel("📋", "Rapport", mitNeu(neuR,
+        b.add(new Bereich("📋", "Rapport", mitNeu(neuR,
                 nR == 0 ? "Tagesbericht mit Stunden, Material, Fotos –\nKunde unterschreibt am Handy"
                         : nR + (nR == 1 ? " Rapport" : " Rapporte") + (uR == nR ? ", alle unterschrieben" : ", " + (nR - uR) + " offen")
                         + "\nzuletzt " + Zeiten.datum(letzter.tag)),
-                Ui.AKZENT, !neuR.isEmpty(), v -> dokumente(Rapport.RAPPORT)), zeile(Ui.dp(this, 10)));
-
-        LinearLayout r4 = reihe();
-        r4.addView(kachel("📷", "Doku", mitNeu(neuD,
+                Ui.AKZENT, !neuR.isEmpty(), true, nR > 0 || !neuR.isEmpty(), v -> dokumente(Rapport.RAPPORT)));
+        b.add(new Bereich("📷", "Doku", mitNeu(neuD,
                 nD == 0 ? "Bautagebuch mit Fotos" : nD + (nD == 1 ? " Eintrag" : " Einträge") + "\nzuletzt " + Zeiten.datum(letzteDoku.tag)),
-                Ui.LILA, !neuD.isEmpty(), v -> dokumente(Rapport.DOKU)), spalte(true));
-        r4.addView(kachel("✅", "Abnahme", mitNeu(neuAb,
+                Ui.LILA, !neuD.isEmpty(), false, nD > 0 || !neuD.isEmpty(), v -> dokumente(Rapport.DOKU)));
+        b.add(new Bereich("✅", "Abnahme", mitNeu(neuAb,
                 nAb == 0 ? "Protokoll mit Mängeln" : offeneMaengel > 0 ? "⚠ " + offeneMaengel + " offene Mängel"
                         : nAb + (nAb == 1 ? " Abnahme" : " Abnahmen")),
-                Ui.GRUEN, offeneMaengel > 0 || !neuAb.isEmpty(), v -> dokumente(Rapport.ABNAHME)), spalte(false));
-        inhalt.addView(r4, zeile(Ui.dp(this, 18)));
+                Ui.GRUEN, offeneMaengel > 0 || !neuAb.isEmpty(), false, nAb > 0 || !neuAb.isEmpty(), v -> dokumente(Rapport.ABNAHME)));
+        bereicheZeigen(b, Einstellungen.kompakt(this));
 
         // Microsoft Teams: ein Team pro Baustelle
         boolean imTeam = TeamSync.verknuepft(liste);
@@ -201,6 +193,70 @@ public class BaustelleActivity extends Activity {
             r3.addView(t, lp);
         }
         inhalt.addView(r3, zeile(0));
+    }
+
+    /** Ein Bereich der Baustelle (Kachel). „voll“ = ganze Breite, „genutzt“ = schon etwas drin. */
+    private static final class Bereich {
+        final String symbol, titel, stand; final int farbe; final boolean betont, voll, genutzt; final View.OnClickListener klick;
+        Bereich(String symbol, String titel, String stand, int farbe, boolean betont, boolean voll, boolean genutzt, View.OnClickListener klick) {
+            this.symbol = symbol; this.titel = titel; this.stand = stand; this.farbe = farbe;
+            this.betont = betont; this.voll = voll; this.genutzt = genutzt; this.klick = klick;
+        }
+    }
+
+    /**
+     * Kompakt: nur genutzte Bereiche als große Kacheln (halbe paarweise nebeneinander), alle leeren klein
+     * unter „Weitere Bereiche“ – damit auf einer frischen Baustelle nicht alles auf einmal auf einen einprasselt.
+     * Nicht kompakt: alle groß wie bisher.
+     */
+    private void bereicheZeigen(java.util.List<Bereich> alle, boolean kompakt) {
+        java.util.List<Bereich> gross = new java.util.ArrayList<>(), klein = new java.util.ArrayList<>();
+        for (Bereich x : alle) (kompakt && !x.genutzt ? klein : gross).add(x);
+        LinearLayout offen = null;
+        for (Bereich x : gross) {
+            View k = kachel(x.symbol, x.titel, x.stand, x.farbe, x.betont, x.klick);
+            if (x.voll) { offen = null; inhalt.addView(k, zeile(Ui.dp(this, 10))); continue; }
+            if (offen == null) {
+                offen = reihe();
+                offen.addView(k, spalte(true));
+                inhalt.addView(offen, zeile(Ui.dp(this, 10)));
+            } else {
+                offen.addView(k, spalte(false));
+                offen = null;
+            }
+        }
+        if (klein.isEmpty()) { inhalt.addView(abstand(8)); return; }
+        TextView t = Ui.text(this, gross.isEmpty() ? "LOSLEGEN – WAS BRAUCHST DU?" : "WEITERE BEREICHE", 13, Ui.GRAU, true);
+        t.setLetterSpacing(0.05f);
+        t.setPadding(Ui.dp(this, 4), Ui.dp(this, gross.isEmpty() ? 4 : 8), 0, Ui.dp(this, 6));
+        inhalt.addView(t);
+        LinearLayout r = null;
+        for (int i = 0; i < klein.size(); i++) {
+            if (i % 3 == 0) { r = reihe(); r.setBaselineAligned(false); inhalt.addView(r, zeile(Ui.dp(this, 8))); }
+            Bereich x = klein.get(i);
+            TextView c = Ui.text(this, x.symbol + "\n" + x.titel.replace("Arbeitsanweisung", "Arbeits-\nanweisung"), 14, Ui.DUNKEL, true);
+            c.setGravity(Gravity.CENTER);
+            c.setPadding(Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10));
+            c.setBackground(Ui.rounded(Ui.WEISS, x.farbe, Ui.dp(this, 12), Ui.dp(this, 1)));
+            c.setOnClickListener(x.klick);
+            c.setMinHeight(Ui.dp(this, 76)); // gleich hoch, auch wenn eine Reihe nur einen Knopf hat
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            if (i % 3 < 2) lp.setMarginEnd(Ui.dp(this, 8));
+            r.addView(c, lp);
+        }
+        for (int i = klein.size() % 3; i > 0 && i < 3; i++) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, 1, 1);
+            if (i < 2) lp.setMarginEnd(Ui.dp(this, 8));
+            r.addView(new View(this), lp);
+        }
+        inhalt.addView(abstand(10));
+    }
+
+    /** Fester Abstand (eine leere View mit WRAP_CONTENT wäre je nach Messung riesig). */
+    private View abstand(int dp) {
+        View v = new View(this);
+        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, dp)));
+        return v;
     }
 
     private View kopf() {

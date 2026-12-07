@@ -154,6 +154,8 @@ public class EinstellungenActivity extends Activity {
         schalter(k, "👥 Teams-Knopf zeigen", null, Einstellungen.START_TEAMS, true);
         schalter(k, "📧 Outlook-Knopf zeigen", "Öffnet die Outlook-App", Einstellungen.START_OUTLOOK, true);
         schalter(k, "💬 Chat-Knopf zeigen", "Großer grüner Knopf unten (Firmen-Chat), „＋ Baustelle“ wandert nach oben. Aus: unten wieder „＋ Neue Baustelle“", Einstellungen.START_CHAT, true);
+        schalter(k, "🧹 Baustelle: nur Genutztes groß", "Leere Bereiche (Material, Werkzeug, Rapport …) stehen klein unten unter „Weitere Bereiche“ und werden groß, sobald etwas drin ist. Aus: immer alle Kacheln groß",
+                Einstellungen.KOMPAKT, true);
         String sort = Einstellungen.sortierung(this);
         String[] sortNamen = {"Zuletzt geändert zuerst", "Nach Name (A–Z)", "Nach Datum (neueste zuerst)"};
         String[] sortWerte = {Einstellungen.SORT_GEAENDERT, Einstellungen.SORT_NAME, Einstellungen.SORT_DATUM};
