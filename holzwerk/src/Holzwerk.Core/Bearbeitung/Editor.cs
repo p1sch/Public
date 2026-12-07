@@ -33,6 +33,9 @@ public sealed class Editor
     /// <summary>Letzte Mausposition (Naturmaß, nach Fang und Ortho).</summary>
     public Vec2 Maus { get; private set; }
 
+    /// <summary>Zählt jede Modelländerung (auch Rückgängig) – zum Erkennen ungespeicherter Arbeit.</summary>
+    public int Version { get; private set; }
+
     /// <summary>Meldung für die Statuszeile (Fehler, Messergebnis …).</summary>
     public string? Meldung { get; set; }
 
@@ -76,6 +79,7 @@ public sealed class Editor
     public void Fertig(string beschreibung)
     {
         Verlauf.Merke(Projekt, beschreibung);
+        Version++;
         Geaendert?.Invoke();
     }
 
@@ -214,6 +218,7 @@ public sealed class Editor
         Projekt = p;
         Zeichnung = p.Zeichnungen.FirstOrDefault(z => z.Id == id) ?? p.Zeichnungen.FirstOrDefault() ?? Zeichnung.Detail();
         Auswahl.RemoveWhere(g => Zeichnung.Elemente.All(e => e.Id != g));
+        Version++;
         Geaendert?.Invoke();
     }
 
@@ -226,6 +231,7 @@ public sealed class Editor
         Zeichnung = p.Zeichnungen[0];
         Auswahl.Clear();
         Verlauf.Start(p);
+        Version++;
         Geaendert?.Invoke();
     }
 

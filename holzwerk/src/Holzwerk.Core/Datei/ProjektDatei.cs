@@ -34,11 +34,15 @@ public static class ProjektDatei
         return h.Projekt;
     }
 
-    /// <summary>Speichert sicher: erst in eine temporäre Datei, dann umbenennen (kein Datenverlust bei Absturz).</summary>
+    /// <summary>
+    /// Speichert sicher: erst in eine temporäre Datei, dann umbenennen (kein Datenverlust bei Absturz).
+    /// Der vorige Stand bleibt als .bak erhalten.
+    /// </summary>
     public static void Speichern(Projekt p, string pfad)
     {
         var tmp = pfad + ".tmp";
         File.WriteAllText(tmp, AlsJson(p));
+        if (File.Exists(pfad)) File.Copy(pfad, pfad + ".bak", overwrite: true);
         File.Move(tmp, pfad, overwrite: true);
     }
 

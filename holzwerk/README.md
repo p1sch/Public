@@ -3,15 +3,31 @@
 Schlankes Holzbau-CAD für Windows, für die Zimmerei.
 Holzwerk ist ein Arbeitstitel. Das Programm hat einen eigenen Namen und ein eigenes Aussehen, angelehnt ist nur der Funktionsumfang großer BIM-Programme.
 
-## Stand (v0.1)
+## Stand (v0.2): 2D-Zeichnen
 
-- **Dach-Assistent:** Satteldach und Pultdach mit Fußpfetten, Firstpfette, optionalen Mittelpfetten und Sparren.
-  - Alles ist parametrisch: Neigung, Maße, Überstände oder Querschnitte ändern, und alle Bauteile passen sich sofort an.
-- **3D-Ansicht:** drehen mit der rechten Maustaste, zoomen mit dem Mausrad. Ein Klick auf ein Bauteil zeigt Position, Querschnitt und Zuschnittlänge.
-- **Holzliste:** gleiche Teile werden automatisch zusammengefasst und mit Positionsnummern versehen. Angezeigt werden Länge (auf volle cm aufgerundet), Anzahl, laufende Meter und m³.
-  - Export als CSV für Excel.
-- **Projektdatei `.holzwerk`:** offenes, lesbares JSON. Die Daten gehören dem Betrieb.
-  - Gespeichert wird sicher: erst in eine temporäre Datei, dann umbenennen.
+Der Schwerpunkt liegt jetzt auf **2D-Detailzeichnungen und Eingabeplänen**. Der Dach-Assistent ruht, 3D kommt später.
+
+- **Zeichnungen:** Ein Projekt kann mehrere Zeichnungen enthalten, z. B. Details im Maßstab 1:10 und Pläne im Maßstab 1:100 mit Baumaß.
+- **Werkzeuge:** Linie, Polylinie, Rechteck, Kreis, Bogen, Bemaßung (mit Maßkette), Text, Schraffur und Kantholz.
+  - Verschieben, Kopieren, Drehen und Spiegeln.
+  - Parallele, Stutzen, Dehnen und Messen.
+- **Fang:** Endpunkt, Mitte, Schnittpunkt, Lot, auf Linie und Raster, dazu Ortho (F8).
+- **Zahleneingabe:** einfach lostippen.
+  - `1250` ist eine Länge in Mausrichtung.
+  - `600;-300` ist relativ, `1200<30` ist Länge und Winkel, `#0;0` ist ein absoluter Punkt.
+  - Rechnen ist erlaubt, z. B. `2*625+80`.
+- **Ebenen:** Farbe, Strichstärke nach DIN, Linientyp, sichtbar und gesperrt. Neue Elemente landen automatisch auf der passenden Ebene.
+- **Schraffuren:** Hirnholz, Längsholz, Dämmung, Beton, Erdreich, diagonal, Kreuz und voll.
+- **Bemaßung:** in mm, cm, m oder Baumaß (1,25⁵ / 11⁵). Kleine Maßzahlen werden automatisch nach außen gesetzt.
+- **Bearbeiten:**
+  - Rückgängig und Wiederholen (Strg+Z / Strg+Y) mit bis zu 200 Schritten.
+  - Automatische Sicherung jede Minute; nach einem Absturz wird die Wiederherstellung angeboten.
+  - `.bak`-Kopie beim Speichern.
+- **Ausgabe:**
+  - **PDF** mit Rahmen und Plankopf, DIN A4 bis A0, als Vektorgrafik.
+  - **DXF** (R12) für Architekt und Statiker.
+- **Beispiele:** im Menü Zeichnung gibt es einen Wandaufbau in Holzrahmenbau (Detail) und einen Grundriss (Plan).
+- **Aus v0.1 (ruht):** Dach-Assistent, 3D-Ansicht und Holzliste im Reiter „3D“.
 
 ## Starten
 
@@ -28,7 +44,7 @@ Holzwerk ist ein Arbeitstitel. Das Programm hat einen eigenen Namen und ein eige
 
 | Projekt | Inhalt |
 |---|---|
-| `src/Holzwerk.Core` | Modell, Geometrie, Dach-Assistent, Holzliste, Dateiformat. Ohne Oberfläche, voll testbar. |
+| `src/Holzwerk.Core` | Modell, Geometrie, 2D-Zeichnen (`Zeichnen/`), Werkzeuge und Editor (`Bearbeitung/`), PDF/DXF (`Export/`), Holzliste, Dateiformat. Ohne Oberfläche, voll testbar. |
 | `src/Holzwerk.App` | WPF-Oberfläche (.NET 10), 3D mit HelixToolkit |
 | `tests/Holzwerk.Core.Tests` | xUnit-Tests, z. B. Sparrenlängen nachgerechnet |
 

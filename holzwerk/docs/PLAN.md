@@ -35,24 +35,21 @@ Bewusst weggelassen werden Bewehrung, Fertigteile, Brücken- und Straßenbau, Ge
   - Velopack als Installer mit Auto-Update
 - **CI:** Bei jedem Push baut GitHub Actions Tests und Windows-Programm und legt ein Release `holzwerk-v0.1.N` an.
 
-## Meilensteine (Reihenfolge angepasst)
+## Meilensteine (Stand Dezember 2026)
 
-Der Plan in 04 beginnt mit einem 2D-Port. Wir ziehen den Dach-Assistenten und die Holzliste vor, weil dort der Unterschied zu einem reinen Zeichenprogramm sofort sichtbar wird.
+Auf Wunsch des Betriebs liegt der Fokus jetzt auf 2D-Zeichnungen, also Detailzeichnungen und Eingabeplänen. Der Dach-Assistent ruht. 3D folgt später, dann mit einer sauberen Wahl des Dachsystems (Pfettendach, Sparrendach, Kehlbalkendach).
 
 | # | Inhalt | Status |
 |---|---|---|
 | M0 | Gerüst, CI, Projektdatei | ✅ v0.1 |
-| M1 | Dach-Assistent Sattel- und Pultdach, 3D-Ansicht, Holzliste mit CSV | ✅ v0.1, ungetestet unter Windows |
-| M2 | Bedienung: Undo/Redo, Autosave, Eigenschaften je Bauteil, Bauteile frei setzen (Balken, Stütze), Kniestock, Kehlbalken, Zangen | als Nächstes |
-| M3 | Holzliste → Materialliste (Zwischenablage und `.materialliste.json`), Excel-Export (xlsx) | |
-| M4 | 2D-Grundriss und Zeichnen mit Fang und Zahleneingabe, Import des Handy-Aufmaßes aus Holz-CAD | |
-| M5 | Sparrenkopf-Profile, Klaue (Kerve), Schifter, Walmdach mit Grat und Kehle, Wechsel, Gauben | |
-| M6 | Pläne: Schnitte und Ansichten aus dem Modell, Bemaßung, Plankopf, Vektor-PDF, Druck, DXF | |
-| M7 | IFC-Export für Architekt und Statiker | |
-| M8 | BTLx-Export für die Abbundmaschine, mit einem echten Abbundzentrum testen | |
-| M9 | Holzrahmenwand als Bauteil, Elementierung | |
-
-Grobe Schätzung bis M7: 45 bis 60 Arbeitstage.
+| M1 | Dach-Assistent (Satteldach und Pultdach als Pfettendach), 3D, Holzliste mit CSV | ✅ v0.1, ruht |
+| M2 | 2D-Kern: Zeichnungen, Ebenen, Werkzeuge, Fang, Zahleneingabe, Bemaßung, Schraffur, Text, Undo, Autosave | ✅ v0.2, Oberfläche unter Windows zu prüfen |
+| M3 | Pläne: PDF mit Plankopf, DXF | ✅ v0.2 (DXF-Import fehlt noch) |
+| M4 | 2D-Ausbau: Griffe ziehen, Abrunden und Fase, Maßtext verschieben, Symbolbibliothek (Türen, Fenster, Treppen, Schrauben, Verbinder), Wände im Grundriss, Flächenberechnung (Wohnfläche) | als Nächstes |
+| M5 | DXF/DWG-Import (Architektenpläne als Unterlage), Druck, Planlayout mit mehreren Zeichnungen auf einem Blatt | |
+| M6 | Holzliste → Materialliste (Zwischenablage und `.materialliste.json`), xlsx | |
+| M7 | 3D: Dachsysteme, Schnitte und Ansichten aus dem Modell | |
+| M8 | IFC-Export, BTLx-Export für die Abbundmaschine | |
 
 ## Offene Fragen an den Betrieb
 
