@@ -1,4 +1,5 @@
 using Holzwerk.Core.Assistenten;
+using Holzwerk.Core.Zeichnen;
 
 namespace Holzwerk.Core.Modell;
 
@@ -9,6 +10,12 @@ public sealed class Projekt
     public string Bauherr { get; set; } = "";
     public string Adresse { get; set; } = "";
     public DateTime Erstellt { get; set; } = DateTime.Now;
+
+    /// <summary>2D-Zeichnungen: Details, Grundrisse, Schnitte, Ansichten.</summary>
+    public List<Zeichnung> Zeichnungen { get; set; } = [];
+
+    /// <summary>Angaben für den Plankopf.</summary>
+    public Plankopf Plankopf { get; set; } = new();
 
     /// <summary>Frei gesetzte Einzelbauteile.</summary>
     public List<Stab> Staebe { get; set; } = [];
@@ -48,4 +55,16 @@ public sealed class ListenEinstellungen
 
     /// <summary>Getrennte Positionen je Bauteilgruppe (Dach, Balkenlage …).</summary>
     public bool NachGruppen { get; set; } = true;
+}
+
+/// <summary>Angaben, die auf jedem Plan im Schriftfeld stehen.</summary>
+public sealed class Plankopf
+{
+    public string Bauvorhaben { get; set; } = "";
+    public string Bauort { get; set; } = "";
+    public string Entwurfsverfasser { get; set; } = "";
+    public string Firma { get; set; } = "";
+    public string Gezeichnet { get; set; } = "";
+    public string PlanNummer { get; set; } = "";
+    public string Index { get; set; } = "";
 }
