@@ -368,7 +368,8 @@ public class ArbeitsanweisungTest {
         // Kachel „Werkzeug“ öffnet die eigene Werkzeug-Seite
         android.view.ViewGroup scroll = (android.view.ViewGroup) ((android.view.ViewGroup) b.findViewById(android.R.id.content)).getChildAt(0);
         android.view.ViewGroup inhalt = (android.view.ViewGroup) scroll.getChildAt(0);
-        ((android.view.ViewGroup) inhalt.getChildAt(2)).getChildAt(1).performClick();
+        // Reihenfolge: Kopf, Arbeitsanweisung, Notiz (ganze Breite), Werkzeug | Aufgaben, Material …
+        ((android.view.ViewGroup) inhalt.getChildAt(3)).getChildAt(0).performClick();
         Intent naechste = org.robolectric.Shadows.shadowOf(b).getNextStartedActivity();
         assertEquals(EditorActivity.class.getName(), naechste.getComponent().getClassName());
         assertEquals(EditorActivity.R_WERKZEUG, naechste.getIntExtra(EditorActivity.EXTRA_REITER, -1));
@@ -377,6 +378,51 @@ public class ArbeitsanweisungTest {
         android.app.Activity main = Robolectric.buildActivity(MainActivity.class).setup().get();
         ShadowLooper.idleMainLooper();
         ScreenshotTest.png(main.getWindow().getDecorView(), "16_start");
+    }
+
+    /** Arbeitsanweisung antippen zeigt die PDF in der App: Seiten untereinander zum Scrollen, oben die Aktionen. */
+    @Test
+    public void pdfInDerApp() throws Exception {
+        android.content.Context c = RuntimeEnvironment.getApplication();
+        PDFBoxResourceLoader.init(c);
+        Holzliste h = new Holzliste();
+        h.projekt = "26-00001 BV Mustermann Balkon";
+        h.awDatei = "26-00001-AW BV Mustermann Balkon.pdf";
+        h.awDatum = "24.11.2026";
+        h.vorschlagMaterial.add(new Position());
+        Storage.speichern(c, h);
+        try (PDDocument doc = new PDDocument()) {
+            for (int s = 1; s <= 2; s++) {
+                PDPage page = new PDPage();
+                doc.addPage(page);
+                try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                    cs.setFont(PDType1Font.HELVETICA_BOLD, 16);
+                    cs.beginText(); cs.newLineAtOffset(40, 740); cs.showText("Arbeitsanweisung - Seite " + s); cs.endText();
+                    cs.setFont(PDType1Font.HELVETICA, 10);
+                    float y = 710;
+                    for (String z : LV.replace("\uF0B7 ", "- ").split("\n")) {
+                        cs.beginText(); cs.newLineAtOffset(40, y); cs.showText(z); cs.endText();
+                        y -= 14;
+                    }
+                }
+            }
+            doc.save(AwImport.pdfDatei(c, h));
+        }
+        BaustelleActivity b = Robolectric.buildActivity(BaustelleActivity.class,
+                new Intent(c, BaustelleActivity.class).putExtra(BaustelleActivity.EXTRA_ID, h.id)).setup().get();
+        ShadowLooper.idleMainLooper();
+        android.app.Dialog d = b.awAnsicht();
+        ShadowLooper.idleMainLooper();
+        android.view.View w = d.getWindow().getDecorView();
+        assertTrue(d.isShowing());
+        assertNotNull(GlockeTest.textMit(w, "💡 Material (1)"));
+        assertNotNull(GlockeTest.textMit(w, "↗ In PDF-App"));
+        boolean seiten = GlockeTest.textMit(w, "SEITE 1 VON 2") != null;
+        assertTrue(seiten || GlockeTest.textMit(w, "lässt sich hier nicht anzeigen") != null);
+        System.out.println("PDF-Ansicht mit Seiten: " + seiten);
+        ScreenshotTest.png(w, "14_aw_pdf");
+        GlockeTest.textMit(w, "✕").performClick();
+        assertTrue(!d.isShowing());
     }
 
     /** Schlichte Bestellliste: Holz und Material getrennt, ohne Überschriften und Kundendaten. */

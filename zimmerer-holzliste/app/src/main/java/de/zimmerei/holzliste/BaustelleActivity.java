@@ -106,14 +106,15 @@ public class BaustelleActivity extends Activity {
                         : "PDF einlesen – füllt Material, Werkzeug und Aufgaben",
                 hatAw ? Ui.PRIMAER : Ui.AKZENT, !hatAw, true, hatAw, v -> arbeitsanweisung()));
 
+        // Notiz oben über die ganze Breite – der Anfang soll ohne Antippen lesbar sein
+        boolean notiz = liste.notiz != null && !liste.notiz.trim().isEmpty();
+        b.add(new Bereich("📝", "Notiz", notiz ? kurz(liste.notiz) : "leer", Ui.LILA, false, true, notiz, v -> notiz()).lesbar());
+
         int nPos = liste.anzahlPositionen();
         int nW = liste.werkzeug.size(), eW = liste.anzahlEingepackt();
         int nA = liste.aufgaben.size(), eA = liste.anzahlErledigt();
         String neuM = Stempel.neuText(this, liste, Stempel.MATERIAL), neuW = Stempel.neuText(this, liste, Stempel.WERKZEUG),
                 neuA = Stempel.neuText(this, liste, Stempel.AUFGABEN);
-        b.add(new Bereich("📦", "Material",
-                mitNeu(neuM, nPos == 0 ? "noch leer" : nPos + (nPos == 1 ? " Position" : " Positionen")),
-                Ui.HOLZ, !neuM.isEmpty(), false, nPos > 0 || !neuM.isEmpty(), v -> ast(EditorActivity.R_MATERIAL)));
         b.add(new Bereich("🔧", "Werkzeug",
                 mitNeu(neuW, nW == 0 ? "noch leer" : eW == nW ? "✓ alles dabei (" + nW + ")" : eW + " von " + nW + " dabei"),
                 Ui.BLAU, !neuW.isEmpty(), false, nW > 0 || !neuW.isEmpty(), v -> ast(EditorActivity.R_WERKZEUG)));
@@ -122,8 +123,9 @@ public class BaustelleActivity extends Activity {
                         + (AufgabenAnsicht.anzahlHeute(liste, false) == 0 ? "" : "\n☀️ heute " + AufgabenAnsicht.anzahlHeute(liste, true)
                         + "/" + AufgabenAnsicht.anzahlHeute(liste, false))),
                 Ui.GRUEN, !neuA.isEmpty(), false, nA > 0 || !neuA.isEmpty(), v -> ast(EditorActivity.R_AUFGABEN)));
-        boolean notiz = liste.notiz != null && !liste.notiz.trim().isEmpty();
-        b.add(new Bereich("📝", "Notiz", notiz ? kurz(liste.notiz) : "leer", Ui.LILA, false, false, notiz, v -> notiz()));
+        b.add(new Bereich("📦", "Material",
+                mitNeu(neuM, nPos == 0 ? "noch leer" : nPos + (nPos == 1 ? " Position" : " Positionen")),
+                Ui.HOLZ, !neuM.isEmpty(), false, nPos > 0 || !neuM.isEmpty(), v -> ast(EditorActivity.R_MATERIAL)));
 
         // Stunden: Zeiterfassung für diese Baustelle
         java.util.List<Zeiteintrag> zeiten = Zeiten.alle(this);
@@ -199,6 +201,9 @@ public class BaustelleActivity extends Activity {
     /** Ein Bereich der Baustelle (Kachel). „voll“ = ganze Breite, „genutzt“ = schon etwas drin. */
     private static final class Bereich {
         final String symbol, titel, stand; final int farbe; final boolean betont, voll, genutzt; final View.OnClickListener klick;
+        /** Stand in dunkler, größerer Schrift und mehr Zeilen (Notiz). */
+        boolean lesbar;
+        Bereich lesbar() { lesbar = true; return this; }
         Bereich(String symbol, String titel, String stand, int farbe, boolean betont, boolean voll, boolean genutzt, View.OnClickListener klick) {
             this.symbol = symbol; this.titel = titel; this.stand = stand; this.farbe = farbe;
             this.betont = betont; this.voll = voll; this.genutzt = genutzt; this.klick = klick;
@@ -216,7 +221,14 @@ public class BaustelleActivity extends Activity {
         LinearLayout offen = null;
         for (Bereich x : gross) {
             View k = kachel(x.symbol, x.titel, x.stand, x.farbe, x.betont, x.klick);
-            if (x.voll) { offen = null; inhalt.addView(k, zeile(Ui.dp(this, 10))); continue; }
+            if (x.lesbar) {
+                TextView st = (TextView) ((LinearLayout) ((LinearLayout) k).getChildAt(1)).getChildAt(1);
+                st.setTextColor(Ui.TEXT);
+                st.setTextSize(16);
+                st.setMaxLines(4);
+                st.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            }
+            if (x.voll) { allein(offen); offen = null; inhalt.addView(k, zeile(Ui.dp(this, 10))); continue; }
             if (offen == null) {
                 offen = reihe();
                 offen.addView(k, spalte(true));
@@ -226,6 +238,7 @@ public class BaustelleActivity extends Activity {
                 offen = null;
             }
         }
+        allein(offen);
         if (klein.isEmpty()) { inhalt.addView(abstand(8)); return; }
         TextView t = Ui.text(this, gross.isEmpty() ? "LOSLEGEN – WAS BRAUCHST DU?" : "WEITERE BEREICHE", 13, Ui.GRAU, true);
         t.setLetterSpacing(0.05f);
@@ -251,6 +264,15 @@ public class BaustelleActivity extends Activity {
             r.addView(new View(this), lp);
         }
         inhalt.addView(abstand(10));
+    }
+
+    /** Halbe Kachel ohne Partner: rechten Abstand weg, damit sie bündig über die ganze Breite geht. */
+    private static void allein(LinearLayout reihe) {
+        if (reihe == null || reihe.getChildCount() != 1) return;
+        View k = reihe.getChildAt(0);
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) k.getLayoutParams();
+        lp.setMarginEnd(0);
+        k.setLayoutParams(lp);
     }
 
     /** Fester Abstand (eine leere View mit WRAP_CONTENT wäre je nach Messung riesig). */
@@ -356,9 +378,10 @@ public class BaustelleActivity extends Activity {
         sb.append(s.trim());
     }
 
+    /** Anfang der Notiz – Zeilenumbrüche bleiben, abgeschnitten wird erst nach 4 Zeilen (TextView). */
     private static String kurz(String s) {
-        String t = s.trim().replace('\n', ' ');
-        return t.length() > 60 ? t.substring(0, 57) + " …" : t;
+        String t = s.trim().replaceAll("\n{2,}", "\n");
+        return t.length() > 300 ? t.substring(0, 297) + " …" : t;
     }
 
     // ================================================================ Aktionen
@@ -474,6 +497,7 @@ public class BaustelleActivity extends Activity {
             return;
         }
         boolean pdf = AwImport.hatPdf(this, liste);
+        if (pdf) { awAnsicht(); return; }
         java.util.List<String> punkte = new java.util.ArrayList<>();
         java.util.List<Runnable> tun = new java.util.ArrayList<>();
         if (pdf) { punkte.add("📄 PDF ansehen"); tun.add(() -> AwImport.pdfOeffnen(this, liste)); }
@@ -485,6 +509,16 @@ public class BaustelleActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(liste.awDatei)
                 .setItems(punkte.toArray(new String[0]), (d, w) -> tun.get(w).run())
                 .setNegativeButton("Schließen", null).show();
+    }
+
+    /** PDF direkt in der App zeigen, oben die Aktionen. */
+    android.app.Dialog awAnsicht() {
+        java.util.List<AwAnsicht.Aktion> a = new java.util.ArrayList<>();
+        int vm = Vorschlaege.anzahlMaterial(liste), va = Vorschlaege.anzahlAufgaben(liste);
+        if (vm > 0) a.add(new AwAnsicht.Aktion("💡 Material (" + vm + ")", () -> Vorschlaege.zeigen(this, liste, true, this::speichern)));
+        if (va > 0) a.add(new AwAnsicht.Aktion("💡 Aufgaben (" + va + ")", () -> Vorschlaege.zeigen(this, liste, false, this::speichern)));
+        a.add(new AwAnsicht.Aktion("➕ Weitere PDF", () -> AwImport.starten(this, liste.positionen.size(), liste, this::speichern)));
+        return AwAnsicht.zeigen(this, liste, a);
     }
 
     private void notiz() {

@@ -174,6 +174,11 @@ Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
 - **🧹 Baustelle: nur Genutztes groß** (Vorschau): Leere Bereiche (Material, Werkzeug, Rapport …) stehen klein unter
   „Weitere Bereiche“ und werden zur großen Kachel, sobald etwas drin ist. Auf einer frischen Baustelle: „Loslegen – was
   brauchst du?“. Abschaltbar in den Einstellungen (Startseite → „Baustelle: nur Genutztes groß“).
+- **📄 Arbeitsanweisung in der App** (Vorschau): Antippen der Kachel zeigt die PDF direkt in der App, Seite für Seite auf
+  Bildschirmbreite zum Scrollen; „🔍 Größer“ verdoppelt die Größe (dann auch seitlich schieben). Oben die Knöpfe für die
+  💡 Vorschläge, „Weitere PDF“ und „In PDF-App“.
+- **📝 Notiz oben** (Vorschau): Die Notiz steht direkt unter der Arbeitsanweisung über die ganze Breite, gut lesbar bis zu
+  4 Zeilen; Material rückt dafür nach unten.
 - **📍 Objektadresse → Google Maps:** oben links auf der Baustellen-Seite. Die Adresse liest die App aus dem Teamnamen
   („25-00661 - BV Ahornstr. 11 Eichenau …“ → „Ahornstr. 11 Eichenau“); in den Kopfdaten kann man sie von Hand eintragen
   (geht vor und wird ans Team mitgegeben). Ohne erkennbare Adresse kein Knopf.
