@@ -253,6 +253,8 @@ public class EinstellungenActivity extends Activity {
         k = karte("⏱  Stunden");
         zeile(k, "Soll-Stunden pro Woche", Fmt.num(Zeiten.sollWoche(this)) + " h (0 = keine Soll-Anzeige)", v -> zahlDialog("Soll-Stunden pro Woche",
                 Zeiten.sollWoche(this), "h", x -> { Zeiten.setSollWoche(this, x); aufbauen(); }));
+        schalter(k, "▶ Stoppuhr (Kommen / Gehen live)", "Ein: beim Kommen und Gehen stempeln. Aus: nach Feierabend die Stunden in einem Rutsch eintragen",
+                Einstellungen.STOPPUHR, false);
         schalter(k, "⏱ „Stunden geschrieben?“", "Mo–Fr nach Feierabend erinnern – nur wenn noch eingestempelt oder nichts eingetragen",
                 Einstellungen.STUNDEN_ERINNERUNG, true);
         int sz = Einstellungen.stundenErinnerungZeit(this);

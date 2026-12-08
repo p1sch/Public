@@ -179,6 +179,10 @@ Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
   💡 Vorschläge, „Weitere PDF“ und „In PDF-App“.
 - **📝 Notiz oben** (Vorschau): Die Notiz steht direkt unter der Arbeitsanweisung über die ganze Breite, gut lesbar bis zu
   4 Zeilen; Material rückt dafür nach unten. Ist sie leer, steht dort ein schmales Feld „📝 Notiz – antippen zum Schreiben“.
+- **✍ Stunden nach Feierabend** (Vorschau): Statt live Kommen/Gehen zu stempeln, trägt man abends die Stunden in einem
+  Rutsch ein (Tag, Kommen, Gehen, Pause, Baustelle, Tätigkeit) – vorgeschlagen werden die Zeiten vom letzten Arbeitstag.
+  Die Stunden-Kachel auf der Baustelle öffnet gleich das Eintragen und bleibt klein unter „Weitere Bereiche“. Die
+  Feierabend-Erinnerung öffnet ebenfalls direkt das Eintragen. Wer die Stoppuhr will: Einstellungen → Stunden → „▶ Stoppuhr“.
 - **📍 Objektadresse → Google Maps:** oben links auf der Baustellen-Seite. Die Adresse liest die App aus dem Teamnamen
   („25-00661 - BV Ahornstr. 11 Eichenau …“ → „Ahornstr. 11 Eichenau“); in den Kopfdaten kann man sie von Hand eintragen
   (geht vor und wird ans Team mitgegeben). Ohne erkennbare Adresse kein Knopf.

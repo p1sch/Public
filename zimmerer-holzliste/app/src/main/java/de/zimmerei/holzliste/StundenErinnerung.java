@@ -86,7 +86,7 @@ public class StundenErinnerung extends BroadcastReceiver {
             nm.createNotificationChannel(k);
         }
         PendingIntent oeffnen = PendingIntent.getActivity(c, 31,
-                new Intent(c, ZeitActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                new Intent(c, ZeitActivity.class).putExtra(ZeitActivity.EXTRA_EINTRAGEN, Zeiten.laufend(Zeiten.alle(c)) == null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(c, KANAL)
                 .setSmallIcon(R.drawable.ic_launcher_foreground)

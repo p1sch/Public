@@ -40,6 +40,8 @@ import java.util.Map;
 public class ZeitActivity extends Activity {
 
     public static final String EXTRA_BAUSTELLE = "baustelle_id";
+    /** Gleich „Stunden eintragen“ öffnen (Feierabend-Erinnerung, Stunden-Kachel der Baustelle). */
+    public static final String EXTRA_EINTRAGEN = "eintragen";
     static final int ROT = Color.parseColor("#C62828");
 
     /** Nur für Tests: feste Uhrzeit statt der echten. */
@@ -81,13 +83,17 @@ public class ZeitActivity extends Activity {
         sv.addView(inhalt);
         setContentView(sv);
         setTitle(baustelleId == null ? "⏱ Stunden" : "⏱ Stunden – Baustelle");
+        eintragenOeffnen = state == null && getIntent().getBooleanExtra(EXTRA_EINTRAGEN, false);
     }
+
+    private boolean eintragenOeffnen;
 
     @Override
     protected void onResume() {
         super.onResume();
         alle = Zeiten.alle(this);
         render();
+        if (eintragenOeffnen) { eintragenOeffnen = false; bearbeiten(null); }
         takt.removeCallbacks(tick);
         takt.postDelayed(tick, 20_000);
     }
@@ -118,7 +124,7 @@ public class ZeitActivity extends Activity {
         if (baustelleId == null) inhalt.addView(tagesLeiste(), zeile(12));
         if (baustelleId != null) inhalt.addView(baustellenKarte(), zeile(12));
         wocheAufbauen();
-        Button nach = knopf("＋  Nachtragen", Ui.WEISS, Ui.PRIMAER, true);
+        Button nach = knopf(Einstellungen.stoppuhr(this) ? "＋  Nachtragen" : "＋  Anderer Tag", Ui.WEISS, Ui.PRIMAER, true);
         nach.setOnClickListener(v -> bearbeiten(null));
         LinearLayout unten = new LinearLayout(this);
         LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, Ui.dp(this, 52), 1);
@@ -147,7 +153,8 @@ public class ZeitActivity extends Activity {
         status.setPadding(p, p, p, p);
         status.setBackground(Ui.rounded(Ui.WEISS, farbe, Ui.dp(this, 14), Ui.dp(this, z == null ? 1 : 3)));
 
-        String zeile1 = z == null ? "Nicht eingestempelt"
+        boolean stoppuhr = Einstellungen.stoppuhr(this);
+        String zeile1 = z == null ? (stoppuhr ? "Nicht eingestempelt" : "Nach Feierabend eintragen")
                 : z.inPause() ? "☕ Pause seit " + Zeiten.uhr(z.pauseSeit)
                 : "● Läuft seit " + Zeiten.uhr(z.start);
         TextView t1 = Ui.text(this, zeile1, 16, z == null ? Ui.GRAU : farbe, true);
@@ -170,7 +177,12 @@ public class ZeitActivity extends Activity {
         LinearLayout knoepfe = new LinearLayout(this);
         knoepfe.setOrientation(LinearLayout.VERTICAL);
         knoepfe.setPadding(0, Ui.dp(this, 14), 0, 0);
-        if (z == null) {
+        if (z == null && !stoppuhr) {
+            // ohne Stoppuhr: ein Knopf, alles auf einmal (Tag, Kommen, Gehen, Pause, Baustelle, Tätigkeit)
+            Button k = knopf("✍  Stunden eintragen", Ui.GRUEN, Ui.WEISS, false);
+            k.setOnClickListener(v -> bearbeiten(null));
+            knoepfe.addView(k, hoch(60, 0));
+        } else if (z == null) {
             Button k = knopf(baustelleId == null ? "▶  Kommen" : "▶  Kommen – auf dieser Baustelle", Ui.GRUEN, Ui.WEISS, false);
             k.setOnClickListener(v -> kommen(false));
             knoepfe.addView(k, hoch(60, 0));
@@ -468,11 +480,23 @@ public class ZeitActivity extends Activity {
             z = new Zeiteintrag();
             Calendar c = Calendar.getInstance(Locale.GERMANY);
             c.setTimeInMillis(jetzt());
-            c.set(Calendar.HOUR_OF_DAY, 7); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
+            // Vorschlag: Zeiten wie beim letzten Arbeitstag (sonst 7–16 Uhr, 30 min Pause) – meist nur noch bestätigen
+            Zeiteintrag letzter = null;
+            for (Zeiteintrag x : alle) if (!x.istAbwesenheit() && !x.laeuft() && (letzter == null || x.start > letzter.start)) letzter = x;
+            int vonMin = 7 * 60, bisMin = 16 * 60, pauseMin = 30;
+            if (letzter != null) {
+                Calendar a = Calendar.getInstance(Locale.GERMANY); a.setTimeInMillis(letzter.start);
+                Calendar b = Calendar.getInstance(Locale.GERMANY); b.setTimeInMillis(letzter.ende);
+                vonMin = a.get(Calendar.HOUR_OF_DAY) * 60 + a.get(Calendar.MINUTE);
+                bisMin = b.get(Calendar.HOUR_OF_DAY) * 60 + b.get(Calendar.MINUTE);
+                pauseMin = letzter.pauseMin;
+            }
+            c.set(Calendar.HOUR_OF_DAY, vonMin / 60); c.set(Calendar.MINUTE, vonMin % 60); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
             z.start = c.getTimeInMillis();
-            c.set(Calendar.HOUR_OF_DAY, 16);
+            c.set(Calendar.HOUR_OF_DAY, bisMin / 60); c.set(Calendar.MINUTE, bisMin % 60);
             z.ende = c.getTimeInMillis();
-            z.pauseMin = 30;
+            if (z.ende <= z.start) z.ende = z.start + 60_000L * ((bisMin - vonMin + 1440) % 1440);
+            z.pauseMin = pauseMin;
             z.mitarbeiter = Zeiten.mitarbeiter(this);
             if (baustelleId != null) { z.baustelleId = baustelleId; z.baustelle = baustelleName; }
         } else {
@@ -569,7 +593,7 @@ public class ZeitActivity extends Activity {
         ScrollView sv = new ScrollView(this);
         sv.addView(rahmen(box));
 
-        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle(neu ? "Zeit nachtragen" : z.istAbwesenheit() ? z.abwesenheit + " ändern" : "Eintrag ändern").setView(sv)
+        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle(neu ? (Einstellungen.stoppuhr(this) ? "Zeit nachtragen" : "✍ Stunden eintragen") : z.istAbwesenheit() ? z.abwesenheit + " ändern" : "Eintrag ändern").setView(sv)
                 .setPositiveButton("Speichern", (d, w) -> {
                     Calendar s = (Calendar) tag.clone();
                     s.set(Calendar.HOUR_OF_DAY, von[0] / 60); s.set(Calendar.MINUTE, von[0] % 60);

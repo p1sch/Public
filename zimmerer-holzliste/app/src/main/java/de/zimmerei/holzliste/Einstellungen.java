@@ -56,6 +56,9 @@ public final class Einstellungen {
     /** Arbeitsanweisung: Vorschläge getrennt sammeln (💡 Vorschläge) statt Auswahl-Dialog beim Einlesen. */
     public static final String VORSCHLAEGE_GETRENNT = "vorschlaege_getrennt";
     public static boolean vorschlaegeGetrennt(Context c) { return b(c, VORSCHLAEGE_GETRENNT, true); }
+    /** Stoppuhr (Kommen/Pause/Gehen live). Aus (Standard): Stunden nach Feierabend in einem Rutsch eintragen. */
+    public static final String STOPPUHR = "zeit_stoppuhr";
+    public static boolean stoppuhr(Context c) { return b(c, STOPPUHR, false); }
     public static final String KOMPAKT = "baustelle_kompakt";
     public static boolean kompakt(Context c) { return b(c, KOMPAKT, true); }
     public static final String START_CHAT = "start_chat";

@@ -140,8 +140,9 @@ public class BaustelleActivity extends Activity {
         b.add(new Bereich("⏱", "Stunden",
                 (min == 0 ? "noch keine Zeiten" : Zeiten.hMin(min) + " auf dieser Baustelle")
                         + (hier ? "\n● läuft gerade" + (lauf.taetigkeit.isEmpty() ? "" : " – " + lauf.taetigkeit)
-                        : "\nAntippen: Kommen / Gehen stempeln"),
-                Ui.PRIMAER, hier, true, min > 0 || hier, v -> stunden()));
+                        : Einstellungen.stoppuhr(this) ? "\nAntippen: Kommen / Gehen stempeln" : "\nAntippen: Stunden eintragen"),
+                // Stunden rücken nicht nach oben, wenn Zeiten eingetragen sind – nur solange die Stoppuhr hier läuft
+                Ui.PRIMAER, hier, true, hier, v -> stunden()));
 
         // Rapport: Tagesbericht mit Stunden, Material, Fotos und Unterschrift des Kunden
         int nR = 0, uR = 0, nD = 0, nAb = 0, offeneMaengel = 0;
@@ -421,6 +422,7 @@ public class BaustelleActivity extends Activity {
     private void stunden() {
         Intent i = new Intent(this, ZeitActivity.class);
         i.putExtra(ZeitActivity.EXTRA_BAUSTELLE, liste.id);
+        if (!Einstellungen.stoppuhr(this)) i.putExtra(ZeitActivity.EXTRA_EINTRAGEN, true); // gleich eintragen
         astOffen = true;
         startActivity(i);
     }
