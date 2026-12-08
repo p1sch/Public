@@ -28,6 +28,8 @@ final class WischKarte extends FrameLayout {
     private float startX, startY;
     private long startZeit;
     private boolean wischt;
+    /** Schon weggewischt (Animation läuft) – weitere Berührungen zählen nicht, sonst doppelt umgeschaltet. */
+    private boolean fertig;
 
     WischKarte(Context c, View karte, String rechtsText, String linksText, Aktion aktion) {
         super(c);
@@ -50,6 +52,7 @@ final class WischKarte extends FrameLayout {
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
+        if (fertig) return true;
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 startX = ev.getRawX(); startY = ev.getRawY(); startZeit = ev.getEventTime(); wischt = false;
@@ -68,6 +71,7 @@ final class WischKarte extends FrameLayout {
 
     @Override
     public boolean onTouchEvent(MotionEvent ev) {
+        if (fertig) return true;
         float dx = ev.getRawX() - startX;
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -109,6 +113,8 @@ final class WischKarte extends FrameLayout {
 
     /** Wischen zu Ende führen (auch für Tests ohne Fingerbewegung). */
     void ausfuehren(boolean nachRechts) {
+        if (fertig) return;
+        fertig = true;
         verschieben(nachRechts ? 1 : -1);
         float ziel = (nachRechts ? 1 : -1) * Math.max(getWidth(), 1);
         karte.animate().translationX(ziel).setDuration(160).withEndAction(() -> aktion.gewischt(nachRechts)).start();

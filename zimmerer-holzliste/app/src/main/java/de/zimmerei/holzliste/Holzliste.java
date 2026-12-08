@@ -149,6 +149,11 @@ public class Holzliste {
         return "Liste ohne Namen";
     }
 
+    /** Felder, die diese Version nicht kennt – werden beim Speichern zurückgeschrieben. */
+    JSONObject unbekannt;
+    static final java.util.Set<String> BEKANNT = Unbekannt.keys("version", "id", "projekt", "kunde", "adresse", "bauteil",
+            "datum", "bearbeiter", "notiz", "awDatei", "awDatum", "geaendert", "team", "positionen", "werkzeug", "aufgaben", "rapporte", "vorschlaege");
+
     public JSONObject toJson() throws JSONException {
         JSONObject o = new JSONObject();
         o.put("version", 1);
@@ -173,16 +178,16 @@ public class Holzliste {
             o.put("team", t);
         }
         JSONArray a = new JSONArray();
-        for (Position p : positionen) { JSONObject j = p.toJson(); Stempel.schreiben(j, p.von, p.am); a.put(j); }
+        for (Position p : positionen) { JSONObject j = p.toJson(); Stempel.schreiben(j, p.von, p.am); Unbekannt.zurueck(j, p.unbekannt); a.put(j); }
         o.put("positionen", a);
         JSONArray w = new JSONArray();
-        for (Werkzeug x : werkzeug) { JSONObject j = x.toJson(); Stempel.schreiben(j, x.von, x.am); w.put(j); }
+        for (Werkzeug x : werkzeug) { JSONObject j = x.toJson(); Stempel.schreiben(j, x.von, x.am); Unbekannt.zurueck(j, x.unbekannt); w.put(j); }
         o.put("werkzeug", w);
         JSONArray au = new JSONArray();
-        for (Aufgabe x : aufgaben) { JSONObject j = x.toJson(); Stempel.schreiben(j, x.von, x.am); au.put(j); }
+        for (Aufgabe x : aufgaben) { JSONObject j = x.toJson(); Stempel.schreiben(j, x.von, x.am); Unbekannt.zurueck(j, x.unbekannt); au.put(j); }
         o.put("aufgaben", au);
         JSONArray ra = new JSONArray();
-        for (Rapport x : rapporte) { JSONObject j = x.toJson(); Stempel.schreiben(j, x.von, x.am); ra.put(j); }
+        for (Rapport x : rapporte) { JSONObject j = x.toJson(); Stempel.schreiben(j, x.von, x.am); Unbekannt.zurueck(j, x.unbekannt); ra.put(j); }
         o.put("rapporte", ra);
         if (!vorschlagMaterial.isEmpty() || !vorschlagAufgaben.isEmpty()) {
             JSONObject v = new JSONObject();
@@ -194,11 +199,13 @@ public class Holzliste {
             v.put("aufgaben", va);
             o.put("vorschlaege", v);
         }
+        Unbekannt.zurueck(o, unbekannt);
         return o;
     }
 
     public static Holzliste fromJson(JSONObject o) {
         Holzliste h = new Holzliste();
+        h.unbekannt = Unbekannt.merken(o, BEKANNT);
         h.id = o.optString("id", null);
         h.projekt = o.optString("projekt", "");
         h.kunde = o.optString("kunde", "");
@@ -222,28 +229,28 @@ public class Holzliste {
         if (a != null) {
             for (int i = 0; i < a.length(); i++) {
                 JSONObject p = a.optJSONObject(i);
-                if (p != null) { Position x = Position.fromJson(p); x.von = p.optString("von", ""); x.am = p.optLong("am", 0); h.positionen.add(x); }
+                if (p != null) { Position x = Position.fromJson(p); x.unbekannt = Unbekannt.merken(p, Position.BEKANNT); x.von = p.optString("von", ""); x.am = p.optLong("am", 0); h.positionen.add(x); }
             }
         }
         JSONArray w = o.optJSONArray("werkzeug");
         if (w != null) {
             for (int i = 0; i < w.length(); i++) {
                 JSONObject x = w.optJSONObject(i);
-                if (x != null) { Werkzeug y = Werkzeug.fromJson(x); y.von = x.optString("von", ""); y.am = x.optLong("am", 0); h.werkzeug.add(y); }
+                if (x != null) { Werkzeug y = Werkzeug.fromJson(x); y.unbekannt = Unbekannt.merken(x, Werkzeug.BEKANNT); y.von = x.optString("von", ""); y.am = x.optLong("am", 0); h.werkzeug.add(y); }
             }
         }
         JSONArray au = o.optJSONArray("aufgaben");
         if (au != null) {
             for (int i = 0; i < au.length(); i++) {
                 JSONObject x = au.optJSONObject(i);
-                if (x != null) { Aufgabe y = Aufgabe.fromJson(x); y.von = x.optString("von", ""); y.am = x.optLong("am", 0); h.aufgaben.add(y); }
+                if (x != null) { Aufgabe y = Aufgabe.fromJson(x); y.unbekannt = Unbekannt.merken(x, Aufgabe.BEKANNT); y.von = x.optString("von", ""); y.am = x.optLong("am", 0); h.aufgaben.add(y); }
             }
         }
         JSONArray ra = o.optJSONArray("rapporte");
         if (ra != null) {
             for (int i = 0; i < ra.length(); i++) {
                 JSONObject x = ra.optJSONObject(i);
-                if (x != null) { Rapport y = Rapport.fromJson(x); y.von = x.optString("von", ""); y.am = x.optLong("am", 0); h.rapporte.add(y); }
+                if (x != null) { Rapport y = Rapport.fromJson(x); y.unbekannt = Unbekannt.merken(x, Rapport.BEKANNT); y.von = x.optString("von", ""); y.am = x.optLong("am", 0); h.rapporte.add(y); }
             }
         }
         JSONObject vo = o.optJSONObject("vorschlaege");

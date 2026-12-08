@@ -55,8 +55,11 @@ public final class Chat {
         for (int i = 0; i < a.length(); i++) {
             JSONObject r = a.optJSONObject(i);
             if (r == null) continue;
-            String typ = r.optString("displayName", "");
-            if (typ.isEmpty() || "null".equals(typ) || typ.matches("[A-Za-z]+")) typ = r.optString("reactionType", "like");
+            // reactionType ist das Emoji (oder like/heart …); displayName nur bei eigenen Reaktionen („custom“),
+            // sonst stünde z. B. „Hundred points“ statt 💯 unter der Blase
+            String typ = r.optString("reactionType", "");
+            if (typ.isEmpty() || "null".equals(typ) || "custom".equalsIgnoreCase(typ)) typ = r.optString("displayName", "");
+            if (typ.isEmpty() || "null".equals(typ)) typ = "like";
             JSONObject u = r.optJSONObject("user");
             JSONObject uu = u == null ? null : u.optJSONObject("user");
             String id = uu == null ? "" : uu.optString("id", "");

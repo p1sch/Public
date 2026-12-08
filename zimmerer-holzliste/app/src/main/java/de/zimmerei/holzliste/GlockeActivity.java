@@ -116,7 +116,7 @@ public class GlockeActivity extends Activity {
         boolean wischbar = false;
         for (Glocke.Eintrag e : s.eintraege) {
             String st = Glocke.status(this, e);
-            if (Glocke.FREIGABE.equals(e.art)) continue;
+            if (Glocke.FREIGABE.equals(e.art) || Glocke.konflikt(e)) continue;
             if (Glocke.GESEHEN.equals(st)) gesehene.add(e);
             else if (st.isEmpty()) wischbar = true;
         }
@@ -135,7 +135,8 @@ public class GlockeActivity extends Activity {
         boolean leer = true;
         for (Glocke.Eintrag e : s.eintraege) if (Glocke.status(this, e).isEmpty()) leer = false;
         if (leer) {
-            TextView t = Ui.text(this, s.abgerufen == 0 ? "Wird geladen …" : "Keine Neuigkeiten 🎉", 17, Ui.GRAU, false);
+            TextView t = Ui.text(this, s.abgerufen == 0 ? "Wird geladen …"
+                    : gesehene.isEmpty() ? "Keine Neuigkeiten 🎉" : "Nichts Neues – nur Gesehenes (oben)", 17, Ui.GRAU, false);
             t.setGravity(Gravity.CENTER);
             t.setPadding(0, Ui.dp(this, 48), 0, 0);
             inhalt.addView(t);
@@ -213,6 +214,7 @@ public class GlockeActivity extends Activity {
         lp.bottomMargin = Ui.dp(this, 8);
         k.setLayoutParams(lp);
         if (Glocke.FREIGABE.equals(e.art)) return k; // Freigaben verschwinden von selbst, wenn sie entschieden sind
+        if (Glocke.konflikt(e)) return k; // „zwei Stände“ verschwindet erst, wenn der Konflikt geklärt ist
         return new WischKarte(this, k, "✓  Erledigt", inArbeit ? "↺  Wieder neu" : "👁  Gesehen",
                 rechts -> statusSetzen(e, rechts ? Glocke.ERLEDIGT : inArbeit ? "" : Glocke.GESEHEN));
     }
@@ -245,7 +247,7 @@ public class GlockeActivity extends Activity {
         if (e.link.startsWith(Glocke.FREIGABE_LINK)) {
             String id = e.link.substring(Glocke.FREIGABE_LINK.length());
             if (e.id.startsWith("fa:")) { // Antwort auf meine Anfrage angesehen → Ablauf abgeschlossen, raus aus der Glocke
-                Glocke.setzeStatus(this, Glocke.schluessel(e), Glocke.ERLEDIGT);
+                Glocke.freigabeFertig(this, e);
                 Glocke.statusSpaeterAbgleichen(this);
                 MaterialWidget.datenGeaendert(this);
                 zeigen(zuletzt != null ? zuletzt : Glocke.gespeichert(this));

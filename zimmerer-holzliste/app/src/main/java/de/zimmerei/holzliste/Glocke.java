@@ -108,7 +108,11 @@ public final class Glocke {
     }
 
     /** "", {@link #GESEHEN} oder {@link #ERLEDIGT}. */
+    /** „⚠ zwei Stände“: bleibt stehen, bis der Konflikt geklärt ist – nicht wegwischbar, kein gemerkter Status. */
+    static boolean konflikt(Eintrag e) { return AENDERUNG.equals(e.art) && e.titel != null && e.titel.startsWith("⚠"); }
+
     public static String status(Context c, Eintrag e) {
+        if (konflikt(e)) return "";
         String k = schluessel(e);
         String v = status(c).getString(k, "");
         if (v.isEmpty() && e.id != null && !e.id.isEmpty()) { // alter Schlüssel? übernehmen
@@ -191,14 +195,31 @@ public final class Glocke {
         new Thread(() -> { try { statusAbgleichen(app, TeamSync.graph(app)); } catch (Throwable ignored) {} }).start();
     }
 
-    /** Alle erledigten wieder anzeigen. Gibt die Anzahl zurück. */
+    /**
+     * Antwort auf meine Freigabe-Anfrage angesehen: Ablauf abgeschlossen → erledigt, und zwar endgültig
+     * („Erledigte wieder anzeigen“ holt sie nicht zurück).
+     */
+    static void freigabeFertig(Context c, Eintrag e) {
+        String k = schluessel(e);
+        setzeStatus(c, k, ERLEDIGT);
+        java.util.Set<String> s = new java.util.HashSet<>(fertigeFreigaben(c));
+        s.add(k);
+        c.getSharedPreferences("glocke_fertig", Context.MODE_PRIVATE).edit().putStringSet("keys", s).apply();
+    }
+
+    private static java.util.Set<String> fertigeFreigaben(Context c) {
+        return c.getSharedPreferences("glocke_fertig", Context.MODE_PRIVATE).getStringSet("keys", java.util.Collections.emptySet());
+    }
+
+    /** Alle erledigten wieder anzeigen (außer abgeschlossene Freigaben). Gibt die Anzahl zurück. */
     public static int erledigteZurueck(Context c) {
         SharedPreferences p = status(c);
         SharedPreferences.Editor ed = p.edit();
         int n = 0;
         long jetzt = System.currentTimeMillis();
+        java.util.Set<String> fertig = fertigeFreigaben(c);
         for (Map.Entry<String, ?> x : p.getAll().entrySet())
-            if (String.valueOf(x.getValue()).startsWith(ERLEDIGT)) { ed.putString(x.getKey(), OFFEN + ":" + jetzt); n++; }
+            if (String.valueOf(x.getValue()).startsWith(ERLEDIGT) && !fertig.contains(x.getKey())) { ed.putString(x.getKey(), OFFEN + ":" + jetzt); n++; }
         ed.commit();
         return n;
     }

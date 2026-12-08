@@ -35,6 +35,10 @@ public class ObjektadresseTest {
         assertEquals("EFH Huber", Objektadresse.aus("BV EFH Huber"));
         assertEquals("", Objektadresse.aus("Werkstatt"));
         assertEquals("", Objektadresse.aus(null));
+        // ohne „BV“ nur echte Straßen – keine Projektnamen mit Zahl
+        for (String n : new String[]{"Dachstuhl 2", "Haus 3", "Halle 12 Umbau", "KW 49 Montage", "Dachsanierung Huber 2. BA", "Carport 3x5"})
+            assertEquals(n, "", Objektadresse.aus(n));
+        assertEquals("Hauptstraße 5 Dachau", Objektadresse.aus("Hauptstraße 5 Dachau"));
     }
 
     @Test

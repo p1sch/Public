@@ -44,6 +44,10 @@ public class Werkzeug {
         return w;
     }
 
+    /** Felder, die diese Version nicht kennt (siehe {@link Unbekannt}). */
+    JSONObject unbekannt;
+    static final java.util.Set<String> BEKANNT = Unbekannt.keys("name", "anzahl", "bemerkung", "eingepackt", "prio", "von", "am");
+
     public JSONObject toJson() throws JSONException {
         JSONObject o = new JSONObject();
         o.put("name", name);
@@ -187,7 +191,10 @@ public class Werkzeug {
         for (Werkzeug w : h.werkzeug) vorhanden.add(schluessel(w.name));
         if (standard != null) for (String st : standard) vorhanden.add(schluessel(st));
 
-        for (Position p : h.positionen) {
+        // auch die 💡 Vorschläge aus der Arbeitsanweisung zählen – sonst sieht der Werkzeug-Vorschlag nichts aus der PDF
+        List<Position> alle = new ArrayList<>(h.positionen);
+        alle.addAll(h.vorschlagMaterial);
+        for (Position p : alle) {
             if (p.isTitel()) continue;
             String text = (p.bezeichnung + " " + p.holzart + " " + p.typ).toLowerCase(Locale.GERMANY);
             if (p.isHolz() || p.isLfm()) text += " balken"; // jedes Holz → Säge
@@ -196,9 +203,10 @@ public class Werkzeug {
         }
 
         List<String> texte = new ArrayList<>();
-        for (Position p : h.positionen) if (p.isTitel()) texte.add(p.bezeichnung);
+        for (Position p : alle) if (p.isTitel()) texte.add(p.bezeichnung);
         if (h.notiz != null) for (String z : h.notiz.split("\n")) texte.add(z);
         for (Aufgabe x : h.aufgaben) texte.add(x.text);
+        for (Aufgabe x : h.vorschlagAufgaben) texte.add(x.text);
         if (h.bauteil != null) texte.add(h.bauteil);
         if (zusatzText != null) texte.addAll(zusatzText);
         for (String z : texte) {

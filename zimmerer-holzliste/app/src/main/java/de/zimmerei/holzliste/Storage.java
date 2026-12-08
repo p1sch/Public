@@ -120,6 +120,8 @@ public final class Storage {
         for (Aufgabe x : copy.aufgaben) { x.erledigt = false; x.heute = false; }
         copy.awDatei = ""; // die PDF gehört zur Original-Baustelle
         copy.awDatum = "";
+        copy.vorschlagMaterial.clear(); // Vorschläge gehören zur PDF der Original-Baustelle
+        copy.vorschlagAufgaben.clear();
         copy.rapporte.clear(); // Rapporte (mit Fotos und Unterschrift) gehören zur Original-Baustelle
         copy.teamId = copy.teamName = copy.teamKanal = copy.teamDrive = copy.teamOrdner = ""; // die Kopie gehört keinem Team
         speichern(c, copy);

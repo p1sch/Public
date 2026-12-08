@@ -132,7 +132,9 @@ public final class AwImport {
     }
 
     static void vorschau(Activity act, Arbeitsanweisung.Ergebnis erg, Holzliste liste, String dateiname, Fertig fertig) {
-        if (Einstellungen.vorschlaegeGetrennt(act)) { getrenntSammeln(act, erg, liste, dateiname, fertig); return; }
+        // „Aus PDF hier einfügen“ mitten im Material: bewusst an diese Stelle → wie bisher mit Auswahl
+        boolean hierEinfuegen = einfuegenBei >= 0 && einfuegenBei < liste.positionen.size();
+        if (Einstellungen.vorschlaegeGetrennt(act) && !hierEinfuegen) { getrenntSammeln(act, erg, liste, dateiname, fertig); return; }
         ScrollView sv = new ScrollView(act);
         LinearLayout box = new LinearLayout(act);
         box.setOrientation(LinearLayout.VERTICAL);

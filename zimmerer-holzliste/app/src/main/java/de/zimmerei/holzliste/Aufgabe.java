@@ -73,6 +73,10 @@ public class Aufgabe {
         return a;
     }
 
+    /** Felder, die diese Version nicht kennt (siehe {@link Unbekannt}). */
+    JSONObject unbekannt;
+    static final java.util.Set<String> BEKANNT = Unbekannt.keys("abschnitt", "erledigt", "gemeldet", "id", "info", "name", "prio", "quelle", "text", "zugewiesen", "zugewiesenVon", "von", "am");
+
     public JSONObject toJson() throws JSONException {
         JSONObject o = new JSONObject();
         o.put("id", id);

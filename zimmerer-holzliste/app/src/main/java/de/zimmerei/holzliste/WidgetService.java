@@ -95,15 +95,17 @@ public class WidgetService extends RemoteViewsService {
             fill.putExtra(WidgetOeffnenActivity.EXTRA_LINK, e.link);
             fill.putExtra(WidgetOeffnenActivity.EXTRA_BAUSTELLE, e.baustelle);
             fill.putExtra(WidgetOeffnenActivity.EXTRA_ART, e.art);
+            if (Glocke.FREIGABE.equals(e.art) && e.id != null && e.id.startsWith("fa:"))
+                fill.putExtra(WidgetOeffnenActivity.EXTRA_FERTIG, e.id); // Antwort angesehen → Ablauf fertig
             v.setOnClickFillInIntent(R.id.eintrag, fill);
             // 👁 gesehen (= in Bearbeitung, orange) und ✓ erledigt (verschwindet)
             boolean knoepfe = Glocke.abhakbar(e);
-            boolean inArbeit = knoepfe && Glocke.GESEHEN.equals(Glocke.status(c, e));
+            boolean inArbeit = Glocke.GESEHEN.equals(Glocke.status(c, e)); // wie in der Glocke: auch weggewischte Team-Änderungen/Termine
             v.setViewVisibility(R.id.eintrag_gesehen, knoepfe ? android.view.View.VISIBLE : android.view.View.GONE);
             v.setViewVisibility(R.id.eintrag_erledigt, knoepfe ? android.view.View.VISIBLE : android.view.View.GONE);
             v.setInt(R.id.eintrag, "setBackgroundResource", inArbeit ? R.drawable.widget_eintrag_gesehen : R.drawable.widget_eintrag);
             v.setTextViewText(R.id.eintrag_gesehen, inArbeit ? "↺" : "👁");
-            if (inArbeit) v.setTextViewText(R.id.eintrag_zeit, "◐ in Bearbeitung" + (zeit.isEmpty() ? "" : " · " + zeit));
+            if (inArbeit) v.setTextViewText(R.id.eintrag_zeit, "👁 gesehen" + (zeit.isEmpty() ? "" : " · " + zeit));
             if (inArbeit) v.setViewVisibility(R.id.eintrag_zeit, android.view.View.VISIBLE);
             if (knoepfe) {
                 String k = Glocke.schluessel(e);

@@ -10,7 +10,7 @@ import android.widget.Toast;
 public class WidgetOeffnenActivity extends Activity {
 
     static final String EXTRA_LINK = "link", EXTRA_BAUSTELLE = "baustelle", EXTRA_ART = "art",
-            EXTRA_AKTION = "aktion", EXTRA_SCHLUESSEL = "schluessel";
+            EXTRA_AKTION = "aktion", EXTRA_SCHLUESSEL = "schluessel", EXTRA_FERTIG = "fertig";
 
     @Override
     protected void onCreate(Bundle state) {
@@ -19,13 +19,21 @@ public class WidgetOeffnenActivity extends Activity {
         String baustelle = getIntent().getStringExtra(EXTRA_BAUSTELLE);
         String art = getIntent().getStringExtra(EXTRA_ART);
         String schluessel = getIntent().getStringExtra(EXTRA_SCHLUESSEL);
+        String fertig = getIntent().getStringExtra(EXTRA_FERTIG);
+        if (fertig != null && !fertig.isEmpty()) { // Antwort auf meine Freigabe angesehen → raus aus Glocke und Widget
+            Glocke.Eintrag e = new Glocke.Eintrag();
+            e.art = Glocke.FREIGABE; e.id = fertig;
+            Glocke.freigabeFertig(this, e);
+            Glocke.statusSpaeterAbgleichen(this);
+            MaterialWidget.datenGeaendert(this);
+        }
         if (schluessel != null && !schluessel.isEmpty()) { // 👁 / ✓ im Widget: nur Status setzen, nichts öffnen
             String aktion = getIntent().getStringExtra(EXTRA_AKTION);
             Glocke.setzeStatus(this, schluessel, aktion);
             Glocke.statusSpaeterAbgleichen(this);
             MaterialWidget.datenGeaendert(this);
             Erinnerung.aktualisieren(this);
-            Toast.makeText(this, Glocke.ERLEDIGT.equals(aktion) ? "✓ Erledigt" : Glocke.GESEHEN.equals(aktion) ? "👁 In Bearbeitung" : "Wieder offen",
+            Toast.makeText(this, Glocke.ERLEDIGT.equals(aktion) ? "✓ Erledigt" : Glocke.GESEHEN.equals(aktion) ? "👁 Gesehen" : "Wieder offen",
                     Toast.LENGTH_SHORT).show();
             finish();
             return;

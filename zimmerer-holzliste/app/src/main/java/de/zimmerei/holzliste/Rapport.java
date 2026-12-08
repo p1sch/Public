@@ -407,6 +407,10 @@ public class Rapport {
 
     // ================================================================ JSON
 
+    /** Felder, die diese Version nicht kennt (siehe {@link Unbekannt}). */
+    JSONObject unbekannt;
+    static final java.util.Set<String> BEKANNT = Unbekannt.keys("abnahmeArt", "angelegt", "anwesend", "art", "behinderungen", "bemerkung", "bezeichnung", "bis", "details", "einheit", "eintrag", "entwurf", "ergebnis", "erledigt", "fotos", "frist", "id", "leistung", "leistungBis", "leistungVon", "lfdNr", "maengel", "material", "menge", "mitarbeiter", "nummer", "pause", "taetigkeit", "tag", "temperatur", "text", "titel", "unterNr", "unterschriebenAm", "unterschrift", "unterzeichner", "von", "wetter", "zeiten", "am");
+
     public JSONObject toJson() throws JSONException {
         JSONObject o = new JSONObject();
         o.put("id", id);

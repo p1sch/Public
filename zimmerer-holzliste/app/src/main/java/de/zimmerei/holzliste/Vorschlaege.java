@@ -39,9 +39,39 @@ final class Vorschlaege {
             a.gewaehlt = !a.vorschlaege.isEmpty();
             for (Arbeitsanweisung.Vorschlag v : a.vorschlaege) v.gewaehlt = true;
         }
-        liste.vorschlagMaterial.addAll(Arbeitsanweisung.positionen(erg));
-        if (!erg.aufgaben.isEmpty()) for (Aufgabe a : erg.aufgaben) liste.vorschlagAufgaben.add(a.copy());
-        else for (String s : erg.arbeitsschritte) liste.vorschlagAufgaben.add(new Aufgabe("Arbeitsschritte", s, ""));
+        // Material: nichts doppelt (gleiche PDF zweimal eingelesen oder schon übernommen)
+        java.util.Set<String> da = new java.util.HashSet<>();
+        for (Position p : liste.vorschlagMaterial) if (!p.isTitel()) da.add(schluessel(p));
+        for (Position p : liste.positionen) if (!p.isTitel()) da.add(schluessel(p));
+        for (Position p : Arbeitsanweisung.positionen(erg)) {
+            if (p.isTitel() || da.add(schluessel(p))) liste.vorschlagMaterial.add(p);
+        }
+        ohneLeereUeberschriften(liste);
+        // Aufgaben, dazu alle Arbeitsschritte, die keine eigene Aufgabe geworden sind – auch nichts doppelt
+        java.util.Set<String> auf = new java.util.HashSet<>();
+        for (Aufgabe a : liste.vorschlagAufgaben) auf.add(text(a.text));
+        for (Aufgabe a : liste.aufgaben) auf.add(text(a.text));
+        for (Aufgabe a : erg.aufgaben) if (auf.add(text(a.text))) liste.vorschlagAufgaben.add(a.copy());
+        for (String s : erg.arbeitsschritte) if (auf.add(text(s))) liste.vorschlagAufgaben.add(new Aufgabe("Arbeitsschritte", s, ""));
+    }
+
+    private static String schluessel(Position p) {
+        return (p.typ + "|" + p.bezeichnung + "|" + p.bestellText()).toLowerCase(java.util.Locale.GERMANY).trim();
+    }
+
+    private static String text(String s) {
+        return s == null ? "" : s.replaceAll("[\\s.;:]+", " ").trim().toLowerCase(java.util.Locale.GERMANY);
+    }
+
+    /** Überschriften ohne Vorschläge darunter fallen weg. */
+    private static void ohneLeereUeberschriften(Holzliste liste) {
+        List<Position> rest = new ArrayList<>(liste.vorschlagMaterial);
+        liste.vorschlagMaterial.clear();
+        for (int i = 0; i < rest.size(); i++) {
+            Position p = rest.get(i);
+            if (p.isTitel() && (i + 1 >= rest.size() || rest.get(i + 1).isTitel())) continue;
+            liste.vorschlagMaterial.add(p);
+        }
     }
 
     /** Schmale Leiste über der Liste: „💡 12 Vorschläge aus der Arbeitsanweisung ›“ – nur wenn es welche gibt. */
@@ -162,7 +192,9 @@ final class Vorschlaege {
             if (p.isTitel()) { titel = p; rest.add(p); continue; }
             if (!set.contains(p)) { rest.add(p); continue; }
             int bei = liste.positionen.size();
-            if (titel != null) {
+            if (titel == null) { // ohne Überschrift: vor die erste Überschrift, nicht unter die letzte
+                for (int i = 0; i < liste.positionen.size(); i++) if (liste.positionen.get(i).isTitel()) { bei = i; break; }
+            } else {
                 int t = titelIndex(liste.positionen, titel.bezeichnung);
                 if (t < 0) { Position neu = new Position(); neu.typ = Position.TITEL; neu.bezeichnung = titel.bezeichnung; liste.positionen.add(neu); bei = liste.positionen.size(); }
                 else { bei = t + 1; while (bei < liste.positionen.size() && !liste.positionen.get(bei).isTitel()) bei++; }
@@ -170,13 +202,9 @@ final class Vorschlaege {
             liste.positionen.add(bei, p);
             n++;
         }
-        // Überschriften ohne Vorschläge darunter fallen weg
         liste.vorschlagMaterial.clear();
-        for (int i = 0; i < rest.size(); i++) {
-            Position p = rest.get(i);
-            if (p.isTitel() && (i + 1 >= rest.size() || rest.get(i + 1).isTitel())) continue;
-            liste.vorschlagMaterial.add(p);
-        }
+        liste.vorschlagMaterial.addAll(rest);
+        ohneLeereUeberschriften(liste);
         return n;
     }
 

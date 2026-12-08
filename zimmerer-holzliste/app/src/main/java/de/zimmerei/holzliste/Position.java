@@ -232,6 +232,10 @@ public class Position {
         return p;
     }
 
+    /** Felder, die diese Version nicht kennt (siehe {@link Unbekannt}). */
+    JSONObject unbekannt;
+    static final java.util.Set<String> BEKANNT = Unbekannt.keys("typ", "bez", "stk", "b", "h", "l", "lfm", "fl", "flL", "flB", "vs", "fb", "fh", "holzart", "bem", "menge", "einh", "pack", "packName", "preis", "preisEinh", "artNr", "von", "am");
+
     public JSONObject toJson() throws JSONException {
         JSONObject o = new JSONObject();
         o.put("typ", typ);

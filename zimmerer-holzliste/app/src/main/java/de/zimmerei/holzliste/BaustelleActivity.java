@@ -58,10 +58,13 @@ public class BaustelleActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        // Nach der Rückkehr aus einem Ast neu laden – dort wurde ggf. geändert.
-        if (!astOffen) return;
+        // Nach der Rückkehr aus einem Ast neu laden – dort wurde ggf. geändert. Sonst nur, wenn die Baustelle
+        // inzwischen woanders gespeichert wurde (z. B. Aufgabe aus dem Team-Chat), damit der alte Stand hier
+        // beim nächsten Speichern nichts überschreibt.
+        Holzliste neu = liste == null ? null : Storage.laden(this, liste.id);
+        boolean anders = neu != null && neu.geaendert != liste.geaendert;
+        if (!astOffen && !anders) return;
         astOffen = false;
-        Holzliste neu = Storage.laden(this, liste.id);
         if (neu != null) liste = neu;
         render();
     }
@@ -103,6 +106,7 @@ public class BaustelleActivity extends Activity {
         b.add(new Bereich("📄", "Arbeitsanweisung",
                 hatAw ? liste.awDatei + (liste.awDatum.isEmpty() ? "" : "\neingelesen am " + liste.awDatum)
                         + (Vorschlaege.anzahl(liste) == 0 ? "" : "\n💡 " + Vorschlaege.anzahl(liste) + " Vorschläge bereit")
+                        : Einstellungen.vorschlaegeGetrennt(this) ? "PDF einlesen – Vorschläge für Material und Aufgaben"
                         : "PDF einlesen – füllt Material, Werkzeug und Aufgaben",
                 hatAw ? Ui.PRIMAER : Ui.AKZENT, !hatAw, true, hatAw, v -> arbeitsanweisung()));
 
@@ -532,13 +536,24 @@ public class BaustelleActivity extends Activity {
     }
 
     /** PDF direkt in der App zeigen, oben die Aktionen. */
+    /** Offene PDF-Ansicht – wird beim Beenden (auch Drehen) geschlossen, damit die PDF nicht offen bleibt. */
+    private android.app.Dialog awDialog;
+
+    @Override
+    protected void onDestroy() {
+        if (awDialog != null && awDialog.isShowing()) awDialog.dismiss();
+        awDialog = null;
+        super.onDestroy();
+    }
+
     android.app.Dialog awAnsicht() {
         java.util.List<AwAnsicht.Aktion> a = new java.util.ArrayList<>();
         int vm = Vorschlaege.anzahlMaterial(liste), va = Vorschlaege.anzahlAufgaben(liste);
         if (vm > 0) a.add(new AwAnsicht.Aktion("💡 Material (" + vm + ")", () -> Vorschlaege.zeigen(this, liste, true, this::speichern)));
         if (va > 0) a.add(new AwAnsicht.Aktion("💡 Aufgaben (" + va + ")", () -> Vorschlaege.zeigen(this, liste, false, this::speichern)));
         a.add(new AwAnsicht.Aktion("➕ Weitere PDF", () -> AwImport.starten(this, liste.positionen.size(), liste, this::speichern)));
-        return AwAnsicht.zeigen(this, liste, a);
+        awDialog = AwAnsicht.zeigen(this, liste, a);
+        return awDialog;
     }
 
     private void notiz() {

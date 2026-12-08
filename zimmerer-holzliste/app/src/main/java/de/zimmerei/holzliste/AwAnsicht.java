@@ -108,8 +108,7 @@ final class AwAnsicht {
             zoom.setOnClickListener(v -> {
                 ad.gross = !ad.gross;
                 zoom.setText(ad.gross ? "🔍 Kleiner" : "🔍 Größer");
-                ad.cache.evictAll();
-                lv.requestLayout();
+                lv.requestLayout(); // alte Bilder bleiben gestreckt stehen, bis die neue Größe gezeichnet ist
                 ad.notifyDataSetChanged();
                 if (!ad.gross) breit.scrollTo(0, 0);
             });
@@ -144,7 +143,20 @@ final class AwAnsicht {
     /** Geöffnete PDF – null, wenn sie fehlt oder das Gerät sie nicht zeichnen kann. */
     private static final class Seiten {
         final ParcelFileDescriptor fd; final PdfRenderer r; final int anzahl;
-        private Seiten(ParcelFileDescriptor fd, PdfRenderer r) { this.fd = fd; this.r = r; this.anzahl = r.getPageCount(); }
+        /** Höhe/Breite je Seite – damit der Platz schon vor dem Zeichnen stimmt (kein Springen beim Scrollen). */
+        final float[] verhaeltnis;
+        /** Gezeichnet wird nacheinander in einem eigenen Faden – PdfRenderer kann immer nur eine Seite. */
+        final java.util.concurrent.ExecutorService faden = java.util.concurrent.Executors.newSingleThreadExecutor();
+        volatile boolean zu;
+
+        private Seiten(ParcelFileDescriptor fd, PdfRenderer r) {
+            this.fd = fd; this.r = r; this.anzahl = r.getPageCount();
+            verhaeltnis = new float[anzahl];
+            for (int i = 0; i < anzahl; i++) {
+                try (PdfRenderer.Page p = r.openPage(i)) { verhaeltnis[i] = (float) p.getHeight() / Math.max(1, p.getWidth()); }
+                catch (Throwable e) { verhaeltnis[i] = 1.414f; }
+            }
+        }
 
         static Seiten oeffnen(File f) {
             if (f == null || !f.exists()) return null;
@@ -162,21 +174,26 @@ final class AwAnsicht {
 
         /** Seite in der gewünschten Breite zeichnen (weißer Grund – PDF-Seiten sind sonst durchsichtig). */
         synchronized Bitmap zeichnen(int i, int breite) {
+            if (zu) return null;
             try (PdfRenderer.Page p = r.openPage(i)) {
-                int hoehe = Math.max(1, Math.round(breite * (float) p.getHeight() / p.getWidth()));
+                int hoehe = Math.max(1, Math.round(breite * verhaeltnis[i]));
                 Bitmap b = Bitmap.createBitmap(breite, hoehe, Bitmap.Config.ARGB_8888);
                 b.eraseColor(Color.WHITE);
                 p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
                 return b;
-            } catch (Throwable e) {
+            } catch (Throwable e) { // auch zu wenig Speicher: Seite bleibt dann weiß
                 return null;
             }
         }
 
         void schliessen(SeitenAdapter ad) {
-            ad.cache.evictAll();
-            try { r.close(); } catch (Throwable ignored) {}
-            try { fd.close(); } catch (Throwable ignored) {}
+            faden.shutdownNow();
+            synchronized (this) {
+                zu = true;
+                ad.cache.evictAll();
+                try { r.close(); } catch (Throwable ignored) {}
+                try { fd.close(); } catch (Throwable ignored) {}
+            }
         }
     }
 
@@ -185,9 +202,11 @@ final class AwAnsicht {
         boolean gross;
         /** Nur ein paar gezeichnete Seiten im Speicher halten. */
         final LruCache<Integer, Bitmap> cache = new LruCache<Integer, Bitmap>(
-                (int) Math.min(48L * 1024, Runtime.getRuntime().maxMemory() / 1024 / 5)) {
+                (int) Math.min(64L * 1024, Runtime.getRuntime().maxMemory() / 1024 / 4)) {
             @Override protected int sizeOf(Integer k, Bitmap b) { return b.getByteCount() / 1024; }
         };
+        /** Seiten, die gerade gezeichnet werden (Nummer → Breite). */
+        final java.util.Map<Integer, Integer> inArbeit = new java.util.HashMap<>();
 
         SeitenAdapter(Activity act, Seiten s) { this.act = act; this.s = s; }
 
@@ -212,25 +231,42 @@ final class AwAnsicht {
                 nr.setPadding(Ui.dp(act, 4), 0, 0, Ui.dp(act, 4));
                 box.addView(nr);
                 bild = new ImageView(act);
-                bild.setAdjustViewBounds(true);
-                bild.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                bild.setScaleType(ImageView.ScaleType.FIT_XY);
                 int rand = Ui.dp(act, 1);
                 bild.setPadding(rand, rand, rand, rand);
                 bild.setBackground(Ui.rounded(Ui.WEISS, Ui.LINIE, Ui.dp(act, 4), rand));
                 bild.setElevation(Ui.dp(act, 2));
-                box.addView(bild, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                box.addView(bild, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
             }
             nr.setText("SEITE " + (i + 1) + " VON " + s.anzahl);
-            int breite = parent.getWidth() - Ui.dp(act, 22);
-            if (breite <= 0) breite = act.getResources().getDisplayMetrics().widthPixels - Ui.dp(act, 22);
-            breite = Math.min(breite, 2400); // scharf genug, ohne riesige Bilder
-            Bitmap b = cache.get(i);
-            if (b == null || b.getWidth() != breite) {
-                b = s.zeichnen(i, breite);
-                if (b != null) cache.put(i, b);
-            }
-            bild.setImageBitmap(b);
+            int platz = parent.getWidth() - Ui.dp(act, 20);
+            if (platz <= 0) platz = act.getResources().getDisplayMetrics().widthPixels * (gross ? 2 : 1) - Ui.dp(act, 20);
+            // Platz für die Seite gleich richtig reservieren
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) bild.getLayoutParams();
+            lp.height = Math.round(platz * s.verhaeltnis[i]);
+            bild.setLayoutParams(lp);
+            int breite = Math.min(platz, 1800); // scharf genug, ohne riesige Bilder (wird auf den Platz gestreckt)
+            bild.setTag(i);
             bild.setContentDescription("Seite " + (i + 1) + " von " + s.anzahl);
+            Bitmap b = cache.get(i);
+            if (b != null && b.getWidth() == breite) { bild.setImageBitmap(b); return box; }
+            bild.setImageBitmap(b); // alte Größe vorübergehend, sonst weiß
+            Integer laeuft = inArbeit.get(i);
+            if (laeuft == null || laeuft != breite) {
+                inArbeit.put(i, breite);
+                final int seite = i, w = breite;
+                try {
+                    s.faden.execute(() -> {
+                        Bitmap neu = s.zeichnen(seite, w);
+                        act.runOnUiThread(() -> {
+                            inArbeit.remove(seite);
+                            if (neu == null || s.zu) return;
+                            cache.put(seite, neu);
+                            notifyDataSetChanged();
+                        });
+                    });
+                } catch (java.util.concurrent.RejectedExecutionException ignored) {}
+            }
             return box;
         }
     }

@@ -18,6 +18,10 @@ final class Objektadresse {
             "(\\p{L}[\\p{L}.\\- ]*?\\s*\\d{1,4}\\s*[a-zA-Z]?\\b(?:\\s*[-/]\\s*\\d{1,4}[a-zA-Z]?\\b)?)"
             + "\\s*,?\\s*(\\d{5}\\s+)?(\\p{Lu}[\\p{L}\\-]+(?:\\s+(?:a\\.|am|an der|bei|i\\.|im)\\s*\\p{Lu}[\\p{L}.\\-]+)?)?");
 
+    /** Typische Straßen-Endungen – ohne „BV“ im Namen muss eins davon dastehen (sonst wäre „Haus 3“ eine Adresse). */
+    private static final Pattern STRASSE = Pattern.compile(
+            "(?i)(?:str\\.?|straße|strasse|weg|platz|ring|gasse|allee|damm|ufer|steig|anger|leite|graben|markt|chaussee|siedlung)\\s*\\d");
+
     /** Die Adresse, die der Knopf öffnet – leer, wenn keine bekannt ist. */
     static String von(Holzliste h) {
         if (h.adresse != null && !h.adresse.trim().isEmpty()) return h.adresse.trim();
@@ -35,6 +39,8 @@ final class Objektadresse {
         else s = NUMMER.matcher(s).replaceFirst("");
         Matcher a = ADRESSE.matcher(s);
         if (a.find()) {
+            // ohne „BV“: nur mit Straßenwort oder Postleitzahl, und keine Zahl aus einem Maß („3x5“) oder „2. BA“
+            if (!marke && a.group(2) == null && !STRASSE.matcher(a.group(1)).find()) return "";
             StringBuilder b = new StringBuilder(a.group(1).trim().replaceAll("\\s+", " "));
             if (a.group(2) != null) b.append(", ").append(a.group(2).trim());
             if (a.group(3) != null) b.append(" ").append(a.group(3));
