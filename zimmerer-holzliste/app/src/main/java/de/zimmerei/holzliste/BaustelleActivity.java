@@ -217,9 +217,15 @@ public class BaustelleActivity extends Activity {
      */
     private void bereicheZeigen(java.util.List<Bereich> alle, boolean kompakt) {
         java.util.List<Bereich> gross = new java.util.ArrayList<>(), klein = new java.util.ArrayList<>();
-        for (Bereich x : alle) (kompakt && !x.genutzt ? klein : gross).add(x);
+        // leere Notiz bleibt oben – als schmales Feld statt kleinem Knopf unten
+        for (Bereich x : alle) (kompakt && !x.genutzt && !x.lesbar ? klein : gross).add(x);
         LinearLayout offen = null;
         for (Bereich x : gross) {
+            if (kompakt && x.lesbar && !x.genutzt) {
+                allein(offen); offen = null;
+                inhalt.addView(feld(x), zeile(Ui.dp(this, 10)));
+                continue;
+            }
             View k = kachel(x.symbol, x.titel, x.stand, x.farbe, x.betont, x.klick);
             if (x.lesbar) {
                 TextView st = (TextView) ((LinearLayout) ((LinearLayout) k).getChildAt(1)).getChildAt(1);
@@ -240,9 +246,11 @@ public class BaustelleActivity extends Activity {
         }
         allein(offen);
         if (klein.isEmpty()) { inhalt.addView(abstand(8)); return; }
-        TextView t = Ui.text(this, gross.isEmpty() ? "LOSLEGEN – WAS BRAUCHST DU?" : "WEITERE BEREICHE", 13, Ui.GRAU, true);
+        boolean nichtsGenutzt = true;
+        for (Bereich x : gross) if (x.genutzt) nichtsGenutzt = false;
+        TextView t = Ui.text(this, nichtsGenutzt ? "LOSLEGEN – WAS BRAUCHST DU?" : "WEITERE BEREICHE", 13, Ui.GRAU, true);
         t.setLetterSpacing(0.05f);
-        t.setPadding(Ui.dp(this, 4), Ui.dp(this, gross.isEmpty() ? 4 : 8), 0, Ui.dp(this, 6));
+        t.setPadding(Ui.dp(this, 4), Ui.dp(this, nichtsGenutzt ? 4 : 8), 0, Ui.dp(this, 6));
         inhalt.addView(t);
         LinearLayout r = null;
         for (int i = 0; i < klein.size(); i++) {
@@ -264,6 +272,18 @@ public class BaustelleActivity extends Activity {
             r.addView(new View(this), lp);
         }
         inhalt.addView(abstand(10));
+    }
+
+    /** Schmales Feld für einen leeren Bereich, der trotzdem oben stehen soll (Notiz). */
+    private View feld(Bereich x) {
+        TextView t = Ui.text(this, x.symbol + "  " + x.titel + " – antippen zum Schreiben", 15, Ui.GRAU, false);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setSingleLine(true);
+        t.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), 0);
+        t.setMinHeight(Ui.dp(this, 48));
+        t.setBackground(Ui.rounded(Ui.WEISS, x.farbe, Ui.dp(this, 12), Ui.dp(this, 1)));
+        t.setOnClickListener(x.klick);
+        return t;
     }
 
     /** Halbe Kachel ohne Partner: rechten Abstand weg, damit sie bündig über die ganze Breite geht. */

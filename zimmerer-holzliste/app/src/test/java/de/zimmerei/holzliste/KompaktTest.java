@@ -42,6 +42,8 @@ public class KompaktTest {
         assertNotNull(GlockeTest.textMit(w, "LOSLEGEN"));
         assertNull(GlockeTest.textMit(w, "noch leer"));
         assertNotNull(GlockeTest.textMit(w, "Material"));
+        assertNotNull(GlockeTest.textMit(w, "📝  Notiz – antippen zum Schreiben")); // leere Notiz: schmales Feld oben
+        assertNull(GlockeTest.textMit(w, "📝\nNotiz"));
         ScreenshotTest.png(w, "50_baustelle_kompakt_neu");
         GlockeTest.textMit(w, "✅\nAufgaben").performClick(); // Chip öffnet den Bereich
         assertNotNull(org.robolectric.Shadows.shadowOf(a).getNextStartedActivity());

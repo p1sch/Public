@@ -178,7 +178,7 @@ Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
   Bildschirmbreite zum Scrollen; „🔍 Größer“ verdoppelt die Größe (dann auch seitlich schieben). Oben die Knöpfe für die
   💡 Vorschläge, „Weitere PDF“ und „In PDF-App“.
 - **📝 Notiz oben** (Vorschau): Die Notiz steht direkt unter der Arbeitsanweisung über die ganze Breite, gut lesbar bis zu
-  4 Zeilen; Material rückt dafür nach unten.
+  4 Zeilen; Material rückt dafür nach unten. Ist sie leer, steht dort ein schmales Feld „📝 Notiz – antippen zum Schreiben“.
 - **📍 Objektadresse → Google Maps:** oben links auf der Baustellen-Seite. Die Adresse liest die App aus dem Teamnamen
   („25-00661 - BV Ahornstr. 11 Eichenau …“ → „Ahornstr. 11 Eichenau“); in den Kopfdaten kann man sie von Hand eintragen
   (geht vor und wird ans Team mitgegeben). Ohne erkennbare Adresse kein Knopf.
