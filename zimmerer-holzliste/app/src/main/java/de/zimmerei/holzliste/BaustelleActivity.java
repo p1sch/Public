@@ -172,7 +172,7 @@ public class BaustelleActivity extends Activity {
         b.add(new Bereich("📷", "Doku", mitNeu(neuD,
                 nD == 0 ? "Bautagebuch mit Fotos" : nD + (nD == 1 ? " Eintrag" : " Einträge") + "\nzuletzt " + Zeiten.datum(letzteDoku.tag)),
                 Ui.LILA, !neuD.isEmpty(), false, nD > 0 || !neuD.isEmpty(), v -> dokumente(Rapport.DOKU)));
-        b.add(new Bereich("✅", "Abnahme", mitNeu(neuAb,
+        b.add(new Bereich("🤝", "Abnahme", mitNeu(neuAb,
                 nAb == 0 ? "Protokoll mit Mängeln" : offeneMaengel > 0 ? "⚠ " + offeneMaengel + " offene Mängel"
                         : nAb + (nAb == 1 ? " Abnahme" : " Abnahmen")),
                 Ui.GRUEN, offeneMaengel > 0 || !neuAb.isEmpty(), false, nAb > 0 || !neuAb.isEmpty(), v -> dokumente(Rapport.ABNAHME)));

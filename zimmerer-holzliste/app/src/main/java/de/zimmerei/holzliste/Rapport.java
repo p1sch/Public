@@ -135,7 +135,7 @@ public class Rapport {
     public static String symbol(String art) {
         switch (art) {
             case DOKU: return "📷";
-            case ABNAHME: return "✅";
+            case ABNAHME: return "🤝";
             default: return "📋";
         }
     }

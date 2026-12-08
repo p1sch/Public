@@ -1061,7 +1061,7 @@ function feld(label, wert) {
 function berichte(el, b) {
   const alle = (b.daten.rapporte || []).slice().sort((x, y) => (y.tag || 0) - (x.tag || 0));
   const l = alle.filter(r => Z.filter === "alle" || ML.art(r) === Z.filter);
-  const chips = [["alle", "Alle"], ["rapport", "📋 Rapporte"], ["doku", "📷 Bautagebuch"], ["abnahme", "✅ Abnahmen"]];
+  const chips = [["alle", "Alle"], ["rapport", "📋 Rapporte"], ["doku", "📷 Bautagebuch"], ["abnahme", "🤝 Abnahmen"]];
   el.innerHTML = `
     <div class="chips nicht-drucken">${chips.map(([k, n]) => `<button class="chip ${Z.filter === k ? "an" : ""}" data-f="${k}">${n}</button>`).join("")}</div>
     ${l.length ? l.map(r => `

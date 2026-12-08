@@ -162,7 +162,7 @@ public class RapportActivity extends Activity {
 
     private void renderListe() {
         boolean abn = Rapport.ABNAHME.equals(art), doku = Rapport.DOKU.equals(art);
-        setTitle(abn ? "✅ Abnahmen" : doku ? "📷 Dokumentation" : "📋 Rapporte");
+        setTitle(abn ? "🤝 Abnahmen" : doku ? "📷 Dokumentation" : "📋 Rapporte");
         TextView kopf = Ui.text(this, baustelle.titel(), 20, Ui.DUNKEL, true);
         kopf.setPadding(Ui.dp(this, 4), 0, 0, Ui.dp(this, 10));
         inhalt.addView(kopf);
@@ -401,7 +401,7 @@ public class RapportActivity extends Activity {
     private View abnahmeKarte() {
         Rapport r = rapport;
         LinearLayout k = box();
-        k.addView(titelZeile("✅  Abnahme", Ui.GRUEN));
+        k.addView(titelZeile("🤝  Abnahme", Ui.GRUEN));
         k.addView(beschriftung("Art der Abnahme"));
         LinearLayout artZeile = new LinearLayout(this);
         for (String a : new String[]{Rapport.TEILABNAHME, Rapport.GESAMTABNAHME}) {

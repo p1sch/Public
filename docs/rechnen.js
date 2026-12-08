@@ -248,7 +248,7 @@ const ML = (() => {
   const dauer = min => Math.floor(min / 60) + ":" + String(min % 60).padStart(2, "0");
   const uhr = min => String(Math.floor(min / 60)).padStart(2, "0") + ":" + String(min % 60).padStart(2, "0");
   const art = r => r.art || "rapport";
-  const symbol = a => a === "doku" ? "📷" : a === "abnahme" ? "✅" : "📋";
+  const symbol = a => a === "doku" ? "📷" : a === "abnahme" ? "🤝" : "📋";
   const mitMaengeln = r => art(r) === "abnahme" && (r.ergebnis || "Erfolgt ohne Mängel") !== "Erfolgt ohne Mängel";
 
   function anwesende(r) {

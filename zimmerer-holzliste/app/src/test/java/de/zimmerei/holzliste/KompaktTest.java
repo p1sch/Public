@@ -60,7 +60,7 @@ public class KompaktTest {
         assertNotNull(GlockeTest.textMit(w, "WEITERE BEREICHE"));
         assertNotNull(GlockeTest.textMit(w, "🔧\nWerkzeug"));
         assertNull(GlockeTest.textMit(w, "✅\nAufgaben"));
-        View abn = GlockeTest.textMit(w, "✅\nAbnahme"); // 7. Knopf allein in der letzten Reihe – muss sichtbar sein
+        View abn = GlockeTest.textMit(w, "🤝\nAbnahme"); // 7. Knopf allein in der letzten Reihe – muss sichtbar sein
         assertNotNull(abn);
         org.junit.Assert.assertTrue(abn.getHeight() > 100);
         ScreenshotTest.png(w, "51_baustelle_kompakt_genutzt");
