@@ -461,13 +461,20 @@ public class MainActivity extends Activity {
                 tm.setPadding(0, Ui.dp(MainActivity.this, 3), 0, 0);
                 left.addView(tm);
             }
+            // offene Aufgaben als eigene Zeile links – rechts nimmt sonst dem Text Platz weg und alles bricht anders um
+            int offen = h.aufgaben.size() - h.anzahlErledigt();
+            if (!h.aufgaben.isEmpty()) {
+                TextView t2 = Ui.text(MainActivity.this, offen == 0 ? "✓ alles erledigt" : "✅ " + offen + " offen", 13, offen == 0 ? Ui.GRUEN : Ui.PRIMAER, true);
+                t2.setPadding(0, Ui.dp(MainActivity.this, 3), 0, 0);
+                left.addView(t2);
+            }
             left.addView(g);
             card.addView(left, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
             LinearLayout right = new LinearLayout(MainActivity.this);
             right.setOrientation(LinearLayout.VERTICAL);
             right.setGravity(Gravity.END);
-            // Rechts nur das Wichtige: ● neu (Änderungen anderer) und offene Aufgaben – keine m³/€ mehr
+            // Rechts nur ● neu (Änderungen anderer) – offene Aufgaben stehen links in einer eigenen Zeile
             int neu = Stempel.anzahlNeu(MainActivity.this, h);
             if (neu > 0) {
                 TextView a = Ui.text(MainActivity.this, "● " + neu + " neu", 13, Ui.WEISS, true);
@@ -475,14 +482,7 @@ public class MainActivity extends Activity {
                 a.setBackground(Ui.rounded(Ui.AKZENT, 0, Ui.dp(MainActivity.this, 10), 0));
                 right.addView(a);
             }
-            int offen = h.aufgaben.size() - h.anzahlErledigt();
-            if (!h.aufgaben.isEmpty()) {
-                TextView t2 = Ui.text(MainActivity.this, offen == 0 ? "✓ alles erledigt" : "✅ " + offen + " offen", 13, offen == 0 ? Ui.GRUEN : Ui.PRIMAER, true);
-                t2.setGravity(Gravity.END);
-                t2.setPadding(0, Ui.dp(MainActivity.this, neu > 0 ? 4 : 0), 0, 0);
-                right.addView(t2);
-            }
-            card.addView(right);
+            if (right.getChildCount() > 0) card.addView(right);
             boolean fav = Suchleiste.istFavorit(MainActivity.this, Suchleiste.BAUSTELLEN, h.id);
             card.addView(Suchleiste.stern(MainActivity.this, fav, () -> { Suchleiste.umschalten(MainActivity.this, Suchleiste.BAUSTELLEN, h.id); listeNeu(); }));
 
