@@ -172,7 +172,8 @@ Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
   den Aufgaben, und in der Arbeitsanweisungs-Kachel). Wer mag, hakt an und übernimmt; wer nicht, muss nichts aufräumen.
   Abschaltbar in den Einstellungen („Arbeitsanweisung: Vorschläge getrennt“).
 - **🧹 Baustelle: nur Genutztes groß** (Vorschau): Leere Bereiche (Material, Werkzeug, Rapport …) stehen klein unter
-  „Weitere Bereiche“ und werden zur großen Kachel, sobald etwas drin ist. Auf einer frischen Baustelle: „Loslegen – was
+  „Weitere Bereiche“ und werden zur großen Kachel, sobald etwas drin ist. Sind alle Aufgaben erledigt, wandern sie mit
+  ☑️ „alle erledigt“ wieder klein nach unten. Auf einer frischen Baustelle: „Loslegen – was
   brauchst du?“. Abschaltbar in den Einstellungen (Startseite → „Baustelle: nur Genutztes groß“).
 - **📄 Arbeitsanweisung in der App** (Vorschau): Antippen der Kachel zeigt die PDF direkt in der App, Seite für Seite auf
   Bildschirmbreite zum Scrollen; „🔍 Größer“ verdoppelt die Größe (dann auch seitlich schieben). Oben die Knöpfe für die

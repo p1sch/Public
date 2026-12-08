@@ -71,4 +71,24 @@ public class KompaktTest {
         assertNull(GlockeTest.textMit(w, "WEITERE BEREICHE"));
         assertNotNull(GlockeTest.textMit(w, "noch leer"));
     }
+
+    @Test
+    public void erledigteAufgabenWiederKlein() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        Holzliste h = new Holzliste();
+        h.projekt = "BV Carport Maier";
+        Aufgabe a1 = new Aufgabe("", "Pfosten setzen", ""), a2 = new Aufgabe("", "Dach decken", "");
+        h.aufgaben.add(a1); h.aufgaben.add(a2);
+        a1.erledigt = true;
+        Storage.speichern(c, h);
+        View w = oeffnen(c, h).getWindow().getDecorView();
+        assertNotNull("offene Aufgaben: groß", GlockeTest.textMit(w, "1 von 2 erledigt"));
+
+        a2.erledigt = true;
+        Storage.speichern(c, h);
+        w = oeffnen(c, h).getWindow().getDecorView();
+        assertNull("alles erledigt: keine große Kachel", GlockeTest.textMit(w, "erledigt (2)"));
+        assertNotNull("klein unten mit Haken", GlockeTest.textMit(w, "☑️\nAufgaben\nalle erledigt"));
+        ScreenshotTest.png(w, "52_aufgaben_alle_erledigt");
+    }
 }

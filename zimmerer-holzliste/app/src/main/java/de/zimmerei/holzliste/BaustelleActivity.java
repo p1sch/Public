@@ -123,11 +123,14 @@ public class BaustelleActivity extends Activity {
         b.add(new Bereich("🔧", "Werkzeug",
                 mitNeu(neuW, nW == 0 ? "noch leer" : eW == nW ? "✓ alles dabei (" + nW + ")" : eW + " von " + nW + " dabei"),
                 Ui.BLAU, !neuW.isEmpty(), false, nW > 0 || !neuW.isEmpty(), v -> ast(EditorActivity.R_WERKZEUG)));
-        b.add(new Bereich("✅", "Aufgaben", mitNeu(neuA,
+        // Alles erledigt: Aufgaben wandern wieder klein nach unten, mit ☑️ und „alle erledigt“
+        boolean aFertig = nA > 0 && eA == nA && neuA.isEmpty();
+        b.add(new Bereich(aFertig ? "☑️" : "✅", "Aufgaben", mitNeu(neuA,
                 (nA == 0 ? "noch leer" : eA == nA ? "✓ alles erledigt (" + nA + ")" : eA + " von " + nA + " erledigt")
                         + (AufgabenAnsicht.anzahlHeute(liste, false) == 0 ? "" : "\n☀️ heute " + AufgabenAnsicht.anzahlHeute(liste, true)
                         + "/" + AufgabenAnsicht.anzahlHeute(liste, false))),
-                Ui.GRUEN, !neuA.isEmpty(), false, nA > 0 || !neuA.isEmpty(), v -> ast(EditorActivity.R_AUFGABEN)));
+                Ui.GRUEN, !neuA.isEmpty(), false, (nA > 0 && !aFertig) || !neuA.isEmpty(), v -> ast(EditorActivity.R_AUFGABEN))
+                .zusatz(aFertig ? "alle erledigt" : null));
         b.add(new Bereich("📦", "Material",
                 mitNeu(neuM, nPos == 0 ? "noch leer" : nPos + (nPos == 1 ? " Position" : " Positionen")),
                 Ui.HOLZ, !neuM.isEmpty(), false, nPos > 0 || !neuM.isEmpty(), v -> ast(EditorActivity.R_MATERIAL)));
@@ -210,6 +213,9 @@ public class BaustelleActivity extends Activity {
         /** Stand in dunkler, größerer Schrift und mehr Zeilen (Notiz). */
         boolean lesbar;
         Bereich lesbar() { lesbar = true; return this; }
+        /** Zweite Zeile auf dem kleinen Knopf unter „Weitere Bereiche“ (z. B. „alle erledigt“). */
+        String zusatz;
+        Bereich zusatz(String z) { zusatz = z; return this; }
         Bereich(String symbol, String titel, String stand, int farbe, boolean betont, boolean voll, boolean genutzt, View.OnClickListener klick) {
             this.symbol = symbol; this.titel = titel; this.stand = stand; this.farbe = farbe;
             this.betont = betont; this.voll = voll; this.genutzt = genutzt; this.klick = klick;
@@ -262,7 +268,8 @@ public class BaustelleActivity extends Activity {
         for (int i = 0; i < klein.size(); i++) {
             if (i % 3 == 0) { r = reihe(); r.setBaselineAligned(false); inhalt.addView(r, zeile(Ui.dp(this, 8))); }
             Bereich x = klein.get(i);
-            TextView c = Ui.text(this, x.symbol + "\n" + x.titel.replace("Arbeitsanweisung", "Arbeits-\nanweisung"), 14, Ui.DUNKEL, true);
+            TextView c = Ui.text(this, x.symbol + "\n" + x.titel.replace("Arbeitsanweisung", "Arbeits-\nanweisung")
+                    + (x.zusatz == null ? "" : "\n" + x.zusatz), 14, Ui.DUNKEL, true);
             c.setGravity(Gravity.CENTER);
             c.setPadding(Ui.dp(this, 4), Ui.dp(this, 10), Ui.dp(this, 4), Ui.dp(this, 10));
             c.setBackground(Ui.rounded(Ui.WEISS, x.farbe, Ui.dp(this, 12), Ui.dp(this, 1)));
