@@ -147,7 +147,7 @@ public final class RapportDateien {
         return BitmapFactory.decodeFile(f.getPath(), o);
     }
 
-    private static Bitmap laden(Context c, Uri uri, int max) throws IOException {
+    static Bitmap laden(Context c, Uri uri, int max) throws IOException {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true;
         try (InputStream in = c.getContentResolver().openInputStream(uri)) {

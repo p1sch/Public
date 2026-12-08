@@ -183,6 +183,9 @@ Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
   Rutsch ein (Tag, Kommen, Gehen, Pause, Baustelle, Tätigkeit) – vorgeschlagen werden die Zeiten vom letzten Arbeitstag.
   Die Stunden-Kachel auf der Baustelle öffnet gleich das Eintragen und bleibt klein unter „Weitere Bereiche“. Die
   Feierabend-Erinnerung öffnet ebenfalls direkt das Eintragen. Wer die Stoppuhr will: Einstellungen → Stunden → „▶ Stoppuhr“.
+- **📷 Fotoknopf** (Vorschau): Oben rechts auf der Baustellen-Seite. Öffnet direkt die Kamera; jedes Foto geht verkleinert
+  (1600 px) ins Team der Baustelle nach `Materialliste/Fotos/JJJJ-MM-TT/`. Nach dem Foto geht die Kamera gleich wieder
+  auf, „Zurück“ beendet. Ohne Netz warten die Fotos auf dem Handy und gehen später automatisch hoch.
 - **📍 Objektadresse → Google Maps:** oben links auf der Baustellen-Seite. Die Adresse liest die App aus dem Teamnamen
   („25-00661 - BV Ahornstr. 11 Eichenau …“ → „Ahornstr. 11 Eichenau“); in den Kopfdaten kann man sie von Hand eintragen
   (geht vor und wird ans Team mitgegeben). Ohne erkennbare Adresse kein Knopf.

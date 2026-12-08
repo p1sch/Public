@@ -61,6 +61,7 @@ public class BaustelleActivity extends Activity {
         // Nach der Rückkehr aus einem Ast neu laden – dort wurde ggf. geändert. Sonst nur, wenn die Baustelle
         // inzwischen woanders gespeichert wurde (z. B. Aufgabe aus dem Team-Chat), damit der alte Stand hier
         // beim nächsten Speichern nichts überschreibt.
+        Fotos.hochladenImHintergrund(this, () -> { if (!isFinishing()) render(); });
         Holzliste neu = liste == null ? null : Storage.laden(this, liste.id);
         boolean anders = neu != null && neu.geaendert != liste.geaendert;
         if (!astOffen && !anders) return;
@@ -314,11 +315,11 @@ public class BaustelleActivity extends Activity {
         k.setPadding(p, Ui.dp(this, 14), p, Ui.dp(this, 14));
         k.setBackground(Ui.rounded(Ui.WEISS, Ui.LINIE, Ui.dp(this, 14), Ui.dp(this, 1)));
         String adresse = Objektadresse.von(liste);
-        if (adresse.isEmpty()) k.addView(Ui.text(this, liste.titel(), 22, Ui.DUNKEL, true));
-        else {
+        LinearLayout zeile = new LinearLayout(this);
+        zeile.setGravity(Gravity.CENTER_VERTICAL);
+        int g = Ui.dp(this, 48);
+        if (!adresse.isEmpty()) {
             // 📍 oben links: Objektadresse direkt in Google Maps öffnen
-            LinearLayout zeile = new LinearLayout(this);
-            zeile.setGravity(Gravity.CENTER_VERTICAL);
             TextView karte = Ui.text(this, "📍", 24, Ui.TEXT, false);
             karte.setGravity(Gravity.CENTER);
             karte.setBackground(Ui.rounded(Ui.SUMME, Ui.LINIE, Ui.dp(this, 12), Ui.dp(this, 1)));
@@ -330,14 +331,22 @@ public class BaustelleActivity extends Activity {
                     android.widget.Toast.makeText(this, "Keine Karten-App gefunden", android.widget.Toast.LENGTH_LONG).show();
                 }
             });
-            int g = Ui.dp(this, 48);
             LinearLayout.LayoutParams lk = new LinearLayout.LayoutParams(g, g);
             lk.setMarginEnd(Ui.dp(this, 12));
             zeile.addView(karte, lk);
-            zeile.addView(Ui.text(this, liste.titel(), 22, Ui.DUNKEL, true),
-                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            k.addView(zeile);
         }
+        zeile.addView(Ui.text(this, liste.titel(), 22, Ui.DUNKEL, true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        // 📷 oben rechts: Kamera auf, Fotos gehen ins Team nach „Materialliste/Fotos“
+        TextView foto = Ui.text(this, "📷", 24, Ui.TEXT, false);
+        foto.setGravity(Gravity.CENTER);
+        foto.setBackground(Ui.rounded(Ui.SUMME, Ui.LINIE, Ui.dp(this, 12), Ui.dp(this, 1)));
+        foto.setContentDescription("Foto aufnehmen – geht ins Team nach Materialliste/Fotos");
+        foto.setOnClickListener(v -> Fotos.aufnehmen(this, liste));
+        LinearLayout.LayoutParams lf = new LinearLayout.LayoutParams(g, g);
+        lf.setMarginStart(Ui.dp(this, 12));
+        zeile.addView(foto, lf);
+        k.addView(zeile);
         StringBuilder info = new StringBuilder();
         anhang(info, liste.kunde);
         anhang(info, liste.bauteil);
@@ -345,6 +354,13 @@ public class BaustelleActivity extends Activity {
         TextView t = Ui.text(this, info.length() == 0 ? "✎ Antippen: Projekt, Kunde, Datum eintragen" : info + "   ✎", 15, Ui.GRAU, false);
         t.setPadding(0, Ui.dp(this, 4), 0, 0);
         k.addView(t);
+        int warten = Fotos.wartend(this, liste.id);
+        if (warten > 0) {
+            TextView w = Ui.text(this, "📷 " + warten + (warten == 1 ? " Foto wartet" : " Fotos warten")
+                    + " aufs Hochladen (sobald Netz da ist)", 14, Ui.GRAU, false);
+            w.setPadding(0, Ui.dp(this, 4), 0, 0);
+            k.addView(w);
+        }
         k.setOnClickListener(v -> EditorActivity.kopfdatenDialog(this, liste, this::speichern));
         LinearLayout.LayoutParams lp = zeile(Ui.dp(this, 12));
         k.setLayoutParams(lp);
@@ -598,6 +614,7 @@ public class BaustelleActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (Fotos.onActivityResult(this, req, res, liste, () -> { if (!isFinishing()) render(); })) return;
         AwImport.onActivityResult(this, req, res, data, liste, this::speichern);
     }
 }

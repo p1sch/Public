@@ -145,6 +145,7 @@ public class MainActivity extends Activity {
         listeNeu();
         knoepfeAnzeigen();
         glockeAbrufen();
+        Fotos.hochladenImHintergrund(this, null);
         erinnerungEinrichten();
         if (Einstellungen.teamsAutomatisch(this)) TeamSync.anstossen(this); // offene Änderungen und Postausgang ins Team
     }
