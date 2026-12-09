@@ -446,18 +446,8 @@ public class ZeitActivity extends Activity {
     }
 
     void taetigkeitWaehlen(String titel, TextGewaehlt ok) {
-        List<String> t = Zeiten.taetigkeiten(alle);
-        String[] items = new String[t.size() + 2];
-        for (int i = 0; i < t.size(); i++) items[i] = t.get(i);
-        items[t.size()] = "✎  Andere …";
-        items[t.size() + 1] = "—  keine Angabe";
-        new AlertDialog.Builder(this).setTitle(titel)
-                .setItems(items, (d, w) -> {
-                    if (w < t.size()) ok.gewaehlt(t.get(w));
-                    else if (w == t.size()) textEingabe("Tätigkeit", "", ok);
-                    else ok.gewaehlt("");
-                })
-                .setNegativeButton("Abbrechen", null).show();
+        // Suche, die 4 zuletzt benutzten oben, alle A–Z, Neues hinzufügen
+        TaetigkeitWahl.zeigen(this, titel, alle, ok::gewaehlt);
     }
 
     private void textEingabe(String titel, String vorgabe, TextGewaehlt ok) {
@@ -535,12 +525,11 @@ public class ZeitActivity extends Activity {
             z.baustelleId = id; z.baustelle = name; beschriften.run(); }));
         else bBau.setEnabled(false);
 
-        EditText taet = new EditText(this);
-        taet.setText(z.taetigkeit);
-        taet.setHint("z. B. Montage");
-        taet.setSingleLine(true);
-        Button bTaet = feld("🔨  Tätigkeit wählen …");
-        bTaet.setOnClickListener(v -> taetigkeitWaehlen("Tätigkeit", t -> taet.setText(t)));
+        String[] taet = {z.taetigkeit == null ? "" : z.taetigkeit};
+        Button bTaet = feld("");
+        Runnable taetZeigen = () -> bTaet.setText("🔨  " + (taet[0].isEmpty() ? "Tätigkeit wählen …" : taet[0]));
+        taetZeigen.run();
+        bTaet.setOnClickListener(v -> taetigkeitWaehlen("Tätigkeit", t -> { taet[0] = t; taetZeigen.run(); }));
         android.widget.CheckBox regie = new android.widget.CheckBox(this);
         regie.setText("Ⓡ Regiestunden (Stundenlohn, extra abrechnen)");
         regie.setChecked(z.regie);
@@ -571,8 +560,6 @@ public class ZeitActivity extends Activity {
             box.addView(bPause);
             box.addView(pflicht);
             box.addView(bBau);
-            box.addView(beschriftung("Tätigkeit"));
-            box.addView(taet);
             box.addView(bTaet);
             box.addView(regie);
         }
@@ -595,7 +582,7 @@ public class ZeitActivity extends Activity {
                     int pm = pause[0];
                     if (z.inPause()) z.pauseSeit = 0; // beim Ändern zählt die eingetragene Pause
                     z.pauseMin = Math.max(0, pm);
-                    z.taetigkeit = taet.getText().toString().trim();
+                    z.taetigkeit = taet[0].trim();
                     z.notiz = notiz.getText().toString().trim();
                     z.regie = regie.isChecked() && !z.istAbwesenheit();
                     if (laeuft && z.start > jetzt()) {

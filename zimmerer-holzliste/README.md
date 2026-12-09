@@ -183,6 +183,8 @@ Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
 - **✍ Stunden nach Feierabend** (Vorschau): Statt live Kommen/Gehen zu stempeln, trägt man abends die Stunden in einem
   Rutsch ein (Tag, Kommen, Gehen, Pause, Baustelle, Tätigkeit) – Beginn und Ende sind vorausgewählt (⚙️ Einstellungen →
   Stunden → „Vorauswahl Beginn/Ende/Pause“, Standard 7:00–16:00 und 0:30 h); die Pause wählt man wie die Zeiten mit der Uhr.
+  **🔨 Tätigkeit** aus einer Liste mit Suche: oben die 4 zuletzt benutzten, darunter alle (A–Z). Was fehlt, oben eintippen →
+  „＋ hinzufügen“; eigene bleiben in der Liste (lange drücken = entfernen).
   Die Stunden-Kachel auf der Baustelle öffnet gleich das Eintragen und bleibt klein unter „Weitere Bereiche“. Die
   Feierabend-Erinnerung öffnet ebenfalls direkt das Eintragen. Wer die Stoppuhr will: Einstellungen → Stunden → „▶ Stoppuhr“.
 - **📷 Fotoknopf** (Vorschau): Oben rechts auf der Baustellen-Seite. Öffnet direkt die Kamera; jedes Foto geht verkleinert
