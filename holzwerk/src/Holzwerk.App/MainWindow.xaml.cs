@@ -208,6 +208,7 @@ public partial class MainWindow : Window
         EckWerkzeug { Fase: true } => "Fase",
         EckWerkzeug => "Abrunden",
         RaumWerkzeug => "Raum",
+        WandWerkzeug => "Wand",
         MessenWerkzeug => "Messen",
         _ => "",
     };
@@ -233,6 +234,7 @@ public partial class MainWindow : Window
         "Abrunden" => new EckWerkzeug(false),
         "Fase" => new EckWerkzeug(true),
         "Raum" => new RaumWerkzeug(),
+        "Wand" => new WandWerkzeug(),
         "Messen" => new MessenWerkzeug(),
         _ => null,
     };
@@ -390,10 +392,23 @@ public partial class MainWindow : Window
         {
             Key.L => "Linie", Key.P => "Polylinie", Key.R => "Rechteck", Key.K => "Kreis", Key.B => "Bogen",
             Key.M => "Mass", Key.T => "Text", Key.H => "Schraffur", Key.Q => "Kantholz",
-            Key.V => "Verschieben", Key.C => "Kopieren", Key.O => "Parallele", Key.X => "Stutzen", Key.D => "Dehnen", Key.A => "Abrunden", Key.F => "Fase", Key.G => "Raum",
+            Key.V => "Verschieben", Key.C => "Kopieren", Key.O => "Parallele", Key.X => "Stutzen", Key.D => "Dehnen", Key.A => "Abrunden", Key.F => "Fase", Key.G => "Raum", Key.W => "Wand",
             _ => null,
         };
         if (e.Key == Key.S && _editor.Werkzeug is PolylinienWerkzeug) { _editor.Eingabe("s"); e.Handled = true; return; }
+        if (_editor.Werkzeug is WandWerkzeug)
+        {
+            // Beim Wandzeichnen sind l/m/r/s Einstellungen, „d“ beginnt die Dicke (z. B. d175)
+            if (e.Key is Key.L or Key.M or Key.R or Key.S) { _editor.Eingabe(e.Key.ToString().ToLowerInvariant()); Aktualisiere(); e.Handled = true; return; }
+            if (e.Key == Key.D)
+            {
+                Eingabe.Focus();
+                Eingabe.Text = "d";
+                Eingabe.CaretIndex = 1;
+                e.Handled = true;
+                return;
+            }
+        }
         if (tag is not null) { StarteWerkzeug(tag); e.Handled = true; }
     }
 
@@ -635,7 +650,8 @@ public partial class MainWindow : Window
         L Linie · P Polylinie · R Rechteck · K Kreis · B Bogen
         M Maß (mit Maßkette) · T Text · H Schraffur · Q Kantholz
         V Verschieben · C Kopieren · O Parallele · X Stutzen · D Dehnen · A Abrunden · F Fase
-        G Raum (Fläche, Raumstempel; Doppelklick auf den Stempel ändert Name und Anrechnung)
+        W Wand (d240 = Dicke, l/m/r = Lage, s = Füllung) · G Raum (auch in von Wänden umschlossene Flächen klicken)
+        Doppelklick auf einen Raumstempel ändert Name und Anrechnung
         Griffe: Element auswählen, blauen Griff ziehen (grüner Griff = Maßzahl)
         Esc: Schritt abbrechen, zweimal: Werkzeug beenden / Auswahl aufheben
         Enter oder rechte Maustaste: fertig (z. B. Polylinie)

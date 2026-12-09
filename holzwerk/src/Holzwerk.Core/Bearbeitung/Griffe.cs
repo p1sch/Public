@@ -67,6 +67,11 @@ public static class Griffe
             case Schraffur s:
                 for (var i = 0; i < s.Umriss.Count; i++) yield return new(s.Umriss[i], i, GriffArt.Punkt);
                 break;
+            case Wand w:
+                yield return new(w.A, 0, GriffArt.Punkt);
+                yield return new(w.B, 1, GriffArt.Punkt);
+                yield return new(Vec2.Mitte(w.A, w.B), 2, GriffArt.Verschieben);
+                break;
             case Raum r:
                 yield return new(r.StempelPosition, 0, GriffArt.Masstext);
                 for (var i = 0; i < r.Umriss.Count; i++) yield return new(r.Umriss[i], i + 1, GriffArt.Punkt);
@@ -159,6 +164,17 @@ public static class Griffe
                 var n = (Schraffur)s.Abgebildet(Abbildung.Identitaet);
                 n.Umriss = u;
                 return n;
+            }
+            case Wand w:
+            {
+                var n = (Wand)w.Abgebildet(Abbildung.Identitaet);
+                switch (index)
+                {
+                    case 0: n.A = neu; break;
+                    case 1: n.B = neu; break;
+                    default: return w.Abgebildet(Abbildung.Verschiebung(neu - Vec2.Mitte(w.A, w.B)));
+                }
+                return n.Laenge > 1e-6 ? n : null;
             }
             case Raum r:
             {

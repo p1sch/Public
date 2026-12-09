@@ -18,7 +18,8 @@ public sealed class Ebene
     public static List<Ebene> Standard() =>
     [
         new() { Name = "Konstruktion", Farbe = "#000000", Strichstaerke = 0.5 },
-        new() { Name = "Holz", Farbe = "#8B4513", Strichstaerke = 0.35 },
+        new() { Name = "Wände", Farbe = "#000000", Strichstaerke = 0.5 },
+        new() { Name = "Holz",Farbe = "#8B4513", Strichstaerke = 0.35 },
         new() { Name = "Dämmung", Farbe = "#B8860B", Strichstaerke = 0.18 },
         new() { Name = "Schraffur", Farbe = "#555555", Strichstaerke = 0.13 },
         new() { Name = "Verdeckt", Farbe = "#000000", Strichstaerke = 0.25, Linientyp = Linientyp.Gestrichelt },

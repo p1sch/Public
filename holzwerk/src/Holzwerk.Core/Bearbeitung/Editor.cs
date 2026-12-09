@@ -93,6 +93,7 @@ public sealed class Editor
                 Text => "Text",
                 Schraffur => "Schraffur",
                 Raum => "Räume",
+                Wand => "Wände",
                 _ => null,
             };
             // Ältere Zeichnungen kennen manche Standardebene noch nicht: dann anlegen
@@ -194,6 +195,7 @@ public sealed class Editor
         Bemassung => "Maß",
         Schraffur => "Schraffur",
         Raum r => $"Raum „{r.Name}“",
+        Wand => "Wand",
         _ => "Element",
     };
 

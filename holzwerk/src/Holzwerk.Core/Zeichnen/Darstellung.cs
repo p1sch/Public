@@ -69,6 +69,17 @@ public static class Darstellung
             case Schraffur s:
                 foreach (var p in SchraffurMuster.Erzeuge(z, s, st)) yield return p;
                 break;
+            case Wand wd:
+            {
+                var form = WandForm.Von(z, wd);
+                if (wd.Muster is Muster mu && form.Umriss.Count >= 3 && Math.Abs(Schnitt.Flaeche(form.Umriss)) > 1e-6)
+                {
+                    var fuell = new Schraffur { Umriss = form.Umriss, Muster = mu, Ebene = wd.Ebene };
+                    foreach (var p in SchraffurMuster.Erzeuge(z, fuell, st with { Breite = 0.13 })) yield return p with { Quelle = e };
+                }
+                foreach (var k in form.Kanten) yield return new StrichP(k.A, k.B, st, e);
+                break;
+            }
             case Raum r:
             {
                 foreach (var s in r.Rand()) yield return new StrichP(s.A, s.B, st, e);

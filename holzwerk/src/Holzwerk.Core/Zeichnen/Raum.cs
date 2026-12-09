@@ -153,7 +153,140 @@ public static class Konturen
                 }
             }
         }
-        return Kandidaten().Where(u => Schnitt.InPolygon(p, u))
-            .OrderBy(u => Math.Abs(Schnitt.Flaeche(u))).FirstOrDefault()?.ToList();
+        var kandidaten = Kandidaten().Where(u => Schnitt.InPolygon(p, u)).ToList();
+        if (UmschlosseneFlaeche(z, p) is { } frei) kandidaten.Add(frei);
+        return kandidaten.OrderBy(u => Math.Abs(Schnitt.Flaeche(u))).FirstOrDefault()?.ToList();
+    }
+
+    /// <summary>
+    /// Fläche um p, die von Wänden und Linien umschlossen ist (wie ein Farbeimer): Alle Kanten werden an ihren
+    /// Schnittpunkten geteilt, dann wird vom nächsten Kantenstück rechts von p aus die Begrenzung abgelaufen,
+    /// immer mit der Fläche zur Linken. Null, wenn p nicht umschlossen ist.
+    /// </summary>
+    public static List<Vec2>? UmschlosseneFlaeche(Zeichnung z, Vec2 p)
+    {
+        var strecken = new List<Strecke>();
+        foreach (var e in z.Elemente.Where(z.Sichtbar))
+        {
+            switch (e)
+            {
+                case Wand w: strecken.AddRange(WandForm.Von(z, w).Kanten); break;
+                case Linie l: strecken.Add(new Strecke(l.A, l.B)); break;
+                case Polylinie pl: strecken.AddRange(pl.Strecken()); break;
+            }
+        }
+        strecken.RemoveAll(s => s.Laenge < 1e-6);
+        if (strecken.Count < 3) return null;
+
+        // An allen Schnittpunkten teilen
+        const double tol = 0.01;
+        var teile = new List<(Vec2 a, Vec2 b)>();
+        for (var i = 0; i < strecken.Count; i++)
+        {
+            var s = strecken[i];
+            var d = s.B - s.A;
+            var len = d.Laenge;
+            var ts = new List<double> { 0, len };
+            for (var j = 0; j < strecken.Count; j++)
+            {
+                if (i == j) continue;
+                foreach (var q in Schnitt.StreckeStrecke(s, strecken[j])) ts.Add(Vec2.Skalar(q - s.A, d) / len);
+                // Endpunkte der anderen Strecke, die auf dieser liegen (T-Stöße ohne echten Schnitt)
+                foreach (var q in new[] { strecken[j].A, strecken[j].B })
+                    if (s.Abstand(q) < tol) ts.Add(Vec2.Skalar(q - s.A, d) / len);
+            }
+            ts = ts.Select(t => Math.Clamp(t, 0, len)).OrderBy(t => t).ToList();
+            for (var k = 0; k + 1 < ts.Count; k++)
+                if (ts[k + 1] - ts[k] > tol) teile.Add((s.A + d * (ts[k] / len), s.A + d * (ts[k + 1] / len)));
+        }
+
+        // Knoten zusammenfassen
+        var knoten = new List<Vec2>();
+        int Knoten(Vec2 v)
+        {
+            for (var i = 0; i < knoten.Count; i++) if (Vec2.Abstand(knoten[i], v) < tol * 5) return i;
+            knoten.Add(v);
+            return knoten.Count - 1;
+        }
+        var nachbarn = new Dictionary<int, HashSet<int>>();
+        foreach (var (a, b) in teile)
+        {
+            int ia = Knoten(a), ib = Knoten(b);
+            if (ia == ib) continue;
+            (nachbarn.TryGetValue(ia, out var na) ? na : nachbarn[ia] = []).Add(ib);
+            (nachbarn.TryGetValue(ib, out var nb) ? nb : nachbarn[ib] = []).Add(ia);
+        }
+
+        // Startkante: die erste, die ein Strahl von p nach rechts trifft
+        (int u, int v)? start = null;
+        var bestX = double.MaxValue;
+        foreach (var (u, ns) in nachbarn)
+        foreach (var v in ns)
+        {
+            if (u > v) continue;
+            var (a, b) = (knoten[u], knoten[v]);
+            if ((a.Y > p.Y) == (b.Y > p.Y)) continue;
+            var x = a.X + (p.Y - a.Y) / (b.Y - a.Y) * (b.X - a.X);
+            if (x > p.X && x < bestX) { bestX = x; start = (u, v); }
+        }
+        if (start is not (int su, int sv)) return null;
+        // so ausrichten, dass p links der Kante liegt
+        if (Vec2.Kreuz(knoten[sv] - knoten[su], p - knoten[su]) < 0) (su, sv) = (sv, su);
+
+        // Ablaufen: am Knoten die Kante nehmen, die von der Rückrichtung aus im Uhrzeigersinn als erste kommt
+        var weg = new List<int> { su };
+        var (von, nach) = (su, sv);
+        for (var schritt = 0; ; schritt++)
+        {
+            if (schritt > 10000) return null;
+            weg.Add(nach);
+            var zurueck = (knoten[von] - knoten[nach]).Winkel;
+            int? naechster = null;
+            var besterWinkel = double.MaxValue;
+            foreach (var c in nachbarn[nach])
+            {
+                if (c == von && nachbarn[nach].Count > 1) continue;
+                var w = zurueck - (knoten[c] - knoten[nach]).Winkel; // im Uhrzeigersinn gemessen
+                while (w <= 1e-9) w += 2 * Math.PI;
+                if (w < besterWinkel) { besterWinkel = w; naechster = c; }
+            }
+            if (naechster is not int n) return null;
+            (von, nach) = (nach, n);
+            if (von == su && nach == sv) break;
+        }
+        weg.RemoveAt(weg.Count - 1); // Start doppelt
+        var umlauf = weg.Select(i => knoten[i]).ToList();
+        if (umlauf.Count < 3 || Schnitt.Flaeche(umlauf) <= 0 || !Schnitt.InPolygon(p, umlauf)) return null; // Außenseite
+
+        // Liegen Kanten im Inneren, die nicht zur Begrenzung gehören (Insel, z. B. Klick in eine Ringwand),
+        // ist die Fläche nicht einfach zusammenhängend: lieber nichts als eine falsche Fläche
+        var begangen = new HashSet<(int, int)>();
+        for (var i = 0; i < weg.Count; i++)
+        {
+            var (a, b) = (weg[i], weg[(i + 1) % weg.Count]);
+            begangen.Add((Math.Min(a, b), Math.Max(a, b)));
+        }
+        foreach (var (u, ns) in nachbarn)
+        foreach (var v in ns)
+        {
+            if (u > v || begangen.Contains((u, v))) continue;
+            if (Schnitt.InPolygon(Vec2.Mitte(knoten[u], knoten[v]), umlauf)) return null;
+        }
+        return Vereinfacht(umlauf);
+    }
+
+    /// <summary>Punkte entfernen, die auf einer Geraden zwischen ihren Nachbarn liegen.</summary>
+    private static List<Vec2> Vereinfacht(List<Vec2> p)
+    {
+        var erg = new List<Vec2>(p);
+        for (var i = 0; i < erg.Count && erg.Count > 3;)
+        {
+            var a = erg[(i - 1 + erg.Count) % erg.Count];
+            var b = erg[i];
+            var c = erg[(i + 1) % erg.Count];
+            if (Math.Abs(Vec2.Kreuz(b - a, c - b)) < 1e-6 * Math.Max(1, (b - a).Laenge * (c - b).Laenge)) erg.RemoveAt(i);
+            else i++;
+        }
+        return erg;
     }
 }

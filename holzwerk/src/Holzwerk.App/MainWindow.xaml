@@ -112,6 +112,7 @@
                         <ToggleButton Style="{StaticResource Wz}" Tag="Abrunden" Content="◜ Abrunden" ToolTip="Zwei Linien mit Radius verbinden (A) – Radius eintippen, 0 = Ecke schließen" />
                         <ToggleButton Style="{StaticResource Wz}" Tag="Fase" Content="◸ Fase" ToolTip="Zwei Linien mit Fase verbinden (F) – Abstand eintippen" />
                         <ToggleButton Style="{StaticResource Wz}" Tag="Messen" Content="📏 Messen" ToolTip="Abstand messen" />
+                        <ToggleButton Style="{StaticResource Wz}" Tag="Wand" Content="▬ Wand" ToolTip="Wände zeichnen (W) – d240 = Dicke, l/m/r = Lage zur Linie, s = Füllung; Ecken und T-Stöße werden sauber verschnitten" />
                         <ToggleButton Style="{StaticResource Wz}" Tag="Raum" Content="▭ Raum" ToolTip="Raum mit Fläche und Raumstempel (G) – in eine geschlossene Fläche klicken oder Umriss setzen; Anrechnung z. B. 50% eintippen" />
                         <Separator Margin="4,0" />
                         <Button Style="{StaticResource Bef}" Content="🗑 Löschen" ToolTip="Auswahl löschen (Entf)" Click="Loeschen_Click" />
