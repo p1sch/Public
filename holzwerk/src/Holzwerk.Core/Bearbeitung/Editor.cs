@@ -107,6 +107,27 @@ public sealed class Editor
         if (merken) Fertig(Beschreibung(e) + " gezeichnet");
     }
 
+    /// <summary>Fremde Elemente (z. B. aus DXF) mit ihren eigenen Ebenen übernehmen, ein Rückgängig-Schritt.</summary>
+    public void Importieren(IEnumerable<Ebene> ebenen, IEnumerable<Element> elemente, string beschreibung)
+    {
+        foreach (var eb in ebenen)
+            if (Zeichnung.Ebenen.All(x => x.Name != eb.Name)) Zeichnung.Ebenen.Add(eb);
+        Zeichnung.Elemente.AddRange(elemente);
+        Fertig(beschreibung);
+    }
+
+    /// <summary>Alle importierten DXF-Ebenen samt Inhalt entfernen.</summary>
+    public int UnterlageEntfernen()
+    {
+        static bool Dxf(string name) => name.StartsWith("DXF: ", StringComparison.Ordinal);
+        var n = Zeichnung.Elemente.RemoveAll(e => Dxf(e.Ebene));
+        var ebenen = Zeichnung.Ebenen.RemoveAll(e => Dxf(e.Name));
+        if (Zeichnung.Ebenen.All(e => e.Name != AktiveEbene)) AktiveEbene = Zeichnung.Ebenen.FirstOrDefault()?.Name ?? "Konstruktion";
+        Auswahl.Clear();
+        if (n > 0 || ebenen > 0) Fertig($"Unterlage entfernt ({n} Elemente)");
+        return n;
+    }
+
     /// <summary>Mehrere Elemente als ein Rückgängig-Schritt, mit fester Ebene (oder automatisch, wenn null).</summary>
     public void HinzufuegenMehrere(IEnumerable<(Element e, string? ebene)> elemente, string beschreibung)
     {

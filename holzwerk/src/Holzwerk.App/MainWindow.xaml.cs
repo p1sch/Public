@@ -379,6 +379,7 @@ public partial class MainWindow : Window
                 case Key.O: Oeffnen_Click(this, e); e.Handled = true; return;
                 case Key.N: Neu_Click(this, e); e.Handled = true; return;
                 case Key.P: PdfExport_Click(this, e); e.Handled = true; return;
+                case Key.I: DxfImport_Click(this, e); e.Handled = true; return;
                 case Key.A when !FokusInTextfeld && ZeichnenAktiv: _editor.AllesAuswaehlen(); e.Handled = true; return;
             }
         }
@@ -794,6 +795,49 @@ public partial class MainWindow : Window
         }
     }
 
+
+    private void DxfImport_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog { Filter = "DXF-Zeichnung (*.dxf)|*.dxf|Alle Dateien|*.*", Title = "Architektenplan als Unterlage" };
+        if (dlg.ShowDialog(this) != true) return;
+        var z = _editor.Zeichnung;
+        Holzwerk.Core.Import.DxfInhalt inhalt;
+        try
+        {
+            Mouse.OverrideCursor = Cursors.Wait;
+            inhalt = Holzwerk.Core.Import.DxfImport.Lese(File.ReadAllBytes(dlg.FileName));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex is Holzwerk.Core.Import.DxfImport.DxfFehler ? ex.Message : "Die Datei konnte nicht gelesen werden:\n" + ex.Message,
+                "DXF einlesen", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        finally { Mouse.OverrideCursor = null; }
+
+        if (Dialoge.DxfImport(this, dlg.FileName, inhalt, z) is not { } wahl) return;
+        var r = inhalt.Ausdehnung(z);
+        var verschiebung = wahl.ZumNullpunkt && !r.IstLeer ? new Holzwerk.Core.Geometrie.Vec2(-r.MinX * wahl.Einheit, -r.MinY * wahl.Einheit) : Holzwerk.Core.Geometrie.Vec2.Null;
+        var (ebenen, elemente) = Holzwerk.Core.Import.DxfImport.Uebernehmen(z, inhalt, wahl.Einheit, wahl.AlsUnterlage, verschiebung);
+        _editor.Importieren(ebenen, elemente, $"DXF „{Path.GetFileName(dlg.FileName)}“ eingelesen");
+        _editor.Meldung = $"{elemente.Count} Elemente aus „{Path.GetFileName(dlg.FileName)}“ eingelesen" +
+            (wahl.AlsUnterlage ? " – als graue, gesperrte Unterlage (Ebenen „DXF: …“). Entfernen: Datei → Unterlage entfernen." : ".");
+        Flaeche.AllesZeigen();
+        Aktualisiere();
+    }
+
+    private void UnterlageEntfernen_Click(object sender, RoutedEventArgs e)
+    {
+        if (_editor.Zeichnung.Ebenen.All(x => !x.Name.StartsWith("DXF: ")))
+        {
+            _editor.Meldung = "In dieser Zeichnung gibt es keine DXF-Unterlage.";
+            Aktualisiere();
+            return;
+        }
+        var n = _editor.UnterlageEntfernen();
+        _editor.Meldung = $"Unterlage entfernt ({n} Elemente). Rückgängig mit Strg+Z.";
+        Aktualisiere();
+    }
     private void DxfExport_Click(object sender, RoutedEventArgs e)
     {
         var z = _editor.Zeichnung;

@@ -26,6 +26,8 @@
                 <MenuItem Header="Speichern _unter …" Click="SpeichernUnter_Click" />
                 <Separator />
                 <MenuItem Header="Plan als _PDF …" InputGestureText="Strg+P" Click="PdfExport_Click" />
+                <MenuItem Header="DXF-Plan als _Unterlage einlesen …" InputGestureText="Strg+I" Click="DxfImport_Click" />
+                <MenuItem Header="Unterlage entfernen" Click="UnterlageEntfernen_Click" />
                 <MenuItem Header="Zeichnung als _DXF …" Click="DxfExport_Click" />
                 <MenuItem Header="Holzliste als _CSV (Excel) …" Click="CsvExport_Click" />
                 <Separator />
