@@ -107,6 +107,8 @@
                         <ToggleButton Style="{StaticResource Wz}" Tag="Parallele" Content="∥ Parallele" ToolTip="Parallele / Versatz (O)" />
                         <ToggleButton Style="{StaticResource Wz}" Tag="Stutzen" Content="✂ Stutzen" ToolTip="Linie bis zum Schnittpunkt stutzen (X)" />
                         <ToggleButton Style="{StaticResource Wz}" Tag="Dehnen" Content="⇥ Dehnen" ToolTip="Linie bis zum nächsten Element dehnen (D)" />
+                        <ToggleButton Style="{StaticResource Wz}" Tag="Abrunden" Content="◜ Abrunden" ToolTip="Zwei Linien mit Radius verbinden (A) – Radius eintippen, 0 = Ecke schließen" />
+                        <ToggleButton Style="{StaticResource Wz}" Tag="Fase" Content="◸ Fase" ToolTip="Zwei Linien mit Fase verbinden (F) – Abstand eintippen" />
                         <ToggleButton Style="{StaticResource Wz}" Tag="Messen" Content="📏 Messen" ToolTip="Abstand messen" />
                         <Separator Margin="4,0" />
                         <Button Style="{StaticResource Bef}" Content="🗑 Löschen" ToolTip="Auswahl löschen (Entf)" Click="Loeschen_Click" />

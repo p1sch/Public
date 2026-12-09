@@ -204,6 +204,8 @@ public partial class MainWindow : Window
         ParalleleWerkzeug => "Parallele",
         StutzenWerkzeug => "Stutzen",
         DehnenWerkzeug => "Dehnen",
+        EckWerkzeug { Fase: true } => "Fase",
+        EckWerkzeug => "Abrunden",
         MessenWerkzeug => "Messen",
         _ => "",
     };
@@ -226,6 +228,8 @@ public partial class MainWindow : Window
         "Parallele" => Optionen(new ParalleleWerkzeug()),
         "Stutzen" => new StutzenWerkzeug(),
         "Dehnen" => new DehnenWerkzeug(),
+        "Abrunden" => new EckWerkzeug(false),
+        "Fase" => new EckWerkzeug(true),
         "Messen" => new MessenWerkzeug(),
         _ => null,
     };
@@ -349,7 +353,7 @@ public partial class MainWindow : Window
         {
             Key.L => "Linie", Key.P => "Polylinie", Key.R => "Rechteck", Key.K => "Kreis", Key.B => "Bogen",
             Key.M => "Mass", Key.T => "Text", Key.H => "Schraffur", Key.Q => "Kantholz",
-            Key.V => "Verschieben", Key.C => "Kopieren", Key.O => "Parallele", Key.X => "Stutzen", Key.D => "Dehnen",
+            Key.V => "Verschieben", Key.C => "Kopieren", Key.O => "Parallele", Key.X => "Stutzen", Key.D => "Dehnen", Key.A => "Abrunden", Key.F => "Fase",
             _ => null,
         };
         if (e.Key == Key.S && _editor.Werkzeug is PolylinienWerkzeug) { _editor.Eingabe("s"); e.Handled = true; return; }
@@ -593,7 +597,8 @@ public partial class MainWindow : Window
         WERKZEUGE (Taste)
         L Linie · P Polylinie · R Rechteck · K Kreis · B Bogen
         M Maß (mit Maßkette) · T Text · H Schraffur · Q Kantholz
-        V Verschieben · C Kopieren · O Parallele · X Stutzen · D Dehnen
+        V Verschieben · C Kopieren · O Parallele · X Stutzen · D Dehnen · A Abrunden · F Fase
+        Griffe: Element auswählen, blauen Griff ziehen (grüner Griff = Maßzahl)
         Esc: Schritt abbrechen, zweimal: Werkzeug beenden / Auswahl aufheben
         Enter oder rechte Maustaste: fertig (z. B. Polylinie)
 
