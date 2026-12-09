@@ -255,6 +255,12 @@ public class EinstellungenActivity extends Activity {
                 Zeiten.sollWoche(this), "h", x -> { Zeiten.setSollWoche(this, x); aufbauen(); }));
         uhrzeit(k, "Vorauswahl Beginn", "beim Stunden-Eintragen", Einstellungen.ZEIT_VON, Einstellungen.zeitVon(this));
         uhrzeit(k, "Vorauswahl Ende", "beim Stunden-Eintragen", Einstellungen.ZEIT_BIS, Einstellungen.zeitBis(this));
+        int pz = Einstellungen.zeitPause(this);
+        zeile(k, "Vorauswahl Pause", Zeiten.hMin(pz) + " – beim Stunden-Eintragen", v ->
+                new android.app.TimePickerDialog(this, (tp, h, m) -> {
+                    Einstellungen.setzeZeit(this, Einstellungen.ZEIT_PAUSE, h * 60 + m);
+                    aufbauen();
+                }, pz / 60, pz % 60, true).show());
         schalter(k, "▶ Stoppuhr (Kommen / Gehen live)", "Ein: beim Kommen und Gehen stempeln. Aus: nach Feierabend die Stunden in einem Rutsch eintragen",
                 Einstellungen.STOPPUHR, false);
         schalter(k, "⏱ „Stunden geschrieben?“", "Mo–Fr nach Feierabend erinnern – nur wenn noch eingestempelt oder nichts eingetragen",

@@ -79,6 +79,7 @@ public class FeierabendTest {
         Context c = RuntimeEnvironment.getApplication();
         Einstellungen.setzeZeit(c, Einstellungen.ZEIT_VON, 6 * 60 + 30);
         Einstellungen.setzeZeit(c, Einstellungen.ZEIT_BIS, 15 * 60 + 15);
+        Einstellungen.setzeZeit(c, Einstellungen.ZEIT_PAUSE, 45);
         ZeitActivity a = Robolectric.buildActivity(ZeitActivity.class,
                 new Intent(c, ZeitActivity.class).putExtra(ZeitActivity.EXTRA_EINTRAGEN, true)).setup().get();
         ShadowLooper.idleMainLooper();
@@ -87,5 +88,7 @@ public class FeierabendTest {
         View w = d.getWindow().getDecorView();
         assertNotNull("Beginn vorausgewählt", GlockeTest.textMit(w, "06:30"));
         assertNotNull("Ende vorausgewählt", GlockeTest.textMit(w, "15:15"));
+        assertNotNull("Pause vorausgewählt", GlockeTest.textMit(w, "☕  Pause:  0:45 h"));
+        ScreenshotTest.png(w, "53_stunden_vorauswahl");
     }
 }

@@ -142,6 +142,8 @@ public final class Einstellungen {
     public static final String ZEIT_VON = "zeit_vorauswahl_von", ZEIT_BIS = "zeit_vorauswahl_bis";
     public static int zeitVon(Context c) { return prefs(c).getInt(ZEIT_VON, 7 * 60); }
     public static int zeitBis(Context c) { return prefs(c).getInt(ZEIT_BIS, 16 * 60); }
+    public static final String ZEIT_PAUSE = "zeit_vorauswahl_pause";
+    public static int zeitPause(Context c) { return prefs(c).getInt(ZEIT_PAUSE, 30); }
     static void setzeZeit(Context c, String key, int min) { prefs(c).edit().putInt(key, min).apply(); }
 
     // ---------------------------------------------------------------- Excel

@@ -480,12 +480,9 @@ public class ZeitActivity extends Activity {
             z = new Zeiteintrag();
             Calendar c = Calendar.getInstance(Locale.GERMANY);
             c.setTimeInMillis(jetzt());
-            // Vorschlag: Beginn und Ende aus den Einstellungen (Vorauswahl, Standard 7–16 Uhr), Pause wie beim
-            // letzten Arbeitstag (sonst 30 min) – meist nur noch bestätigen
-            Zeiteintrag letzter = null;
-            for (Zeiteintrag x : alle) if (!x.istAbwesenheit() && !x.laeuft() && (letzter == null || x.start > letzter.start)) letzter = x;
+            // Vorschlag: Beginn, Ende und Pause aus den Einstellungen (Vorauswahl, Standard 7–16 Uhr, 30 min) – meist nur noch bestätigen
             int vonMin = Einstellungen.zeitVon(this), bisMin = Einstellungen.zeitBis(this);
-            int pauseMin = letzter != null ? letzter.pauseMin : 30;
+            int pauseMin = Einstellungen.zeitPause(this);
             c.set(Calendar.HOUR_OF_DAY, vonMin / 60); c.set(Calendar.MINUTE, vonMin % 60); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
             z.start = c.getTimeInMillis();
             c.set(Calendar.HOUR_OF_DAY, bisMin / 60); c.set(Calendar.MINUTE, bisMin % 60);
@@ -513,11 +510,15 @@ public class ZeitActivity extends Activity {
         Button bVon = feld("");
         Button bBis = feld("");
         Button bBau = feld("");
+        // Pause wie Kommen/Gehen mit der Uhr wählen (Stunden:Minuten)
+        int[] pause = {Math.max(0, z.pauseMin(jetzt()))};
+        Button bPause = feld("");
         Runnable beschriften = () -> {
             bTag.setText("📅  " + Zeiten.datumLang(tag.getTimeInMillis()) + tag.get(Calendar.YEAR));
             bVon.setText("Kommen:  " + hhmm(von[0]));
             bBis.setText(laeuft ? "Gehen:  läuft noch" : "Gehen:  " + hhmm(bis[0]) + (bis[0] <= von[0] ? "  (nächster Tag)" : ""));
             bBau.setText("🏠  " + (z.baustelle.isEmpty() ? "ohne Baustelle" : z.baustelle));
+            bPause.setText("☕  Pause:  " + Zeiten.hMin(pause[0]));
             if (pruefer[0] != null) pruefer[0].run();
         };
         beschriften.run();
@@ -528,14 +529,12 @@ public class ZeitActivity extends Activity {
         bBis.setEnabled(!laeuft);
         bBis.setOnClickListener(v -> new TimePickerDialog(this, (tp, h, m) -> { bis[0] = h * 60 + m; beschriften.run(); },
                 bis[0] / 60, bis[0] % 60, true).show());
+        bPause.setOnClickListener(v -> new TimePickerDialog(this, (tp, h, m) -> { pause[0] = h * 60 + m; beschriften.run(); },
+                pause[0] / 60, pause[0] % 60, true).show());
         if (baustelleId == null) bBau.setOnClickListener(v -> baustelleWaehlen("Baustelle", (id, name) -> {
             z.baustelleId = id; z.baustelle = name; beschriften.run(); }));
         else bBau.setEnabled(false);
 
-        EditText pause = new EditText(this);
-        pause.setText(String.valueOf(z.pauseMin(jetzt())));
-        pause.setInputType(InputType.TYPE_CLASS_NUMBER);
-        pause.setSelectAllOnFocus(true);
         EditText taet = new EditText(this);
         taet.setText(z.taetigkeit);
         taet.setHint("z. B. Montage");
@@ -548,18 +547,12 @@ public class ZeitActivity extends Activity {
         TextView pflicht = Ui.text(this, "", 13, Ui.AKZENT, false);
         Runnable pruefen = () -> {
             int dauer = laeuft ? (int) ((jetzt() - z.start) / 60000L) : ((bis[0] - von[0] + 1440) % 1440 == 0 ? 1440 : (bis[0] - von[0] + 1440) % 1440);
-            int pm;
-            try { pm = Integer.parseInt(pause.getText().toString().trim()); } catch (NumberFormatException ex) { pm = 0; }
+            int pm = pause[0];
             int fehlt = Zeiten.fehlendePauseMin(Math.max(0, dauer - pm), pm);
             pflicht.setText("Arbeitszeit " + Zeiten.hMin(Math.max(0, dauer - pm))
                     + (fehlt > 0 ? "\n⚠ Gesetzlich fehlen noch " + fehlt + " min Pause (ab 6 h: 30 min, ab 9 h: 45 min)" : ""));
             pflicht.setTextColor(fehlt > 0 ? Ui.AKZENT : Ui.GRAU);
         };
-        pause.addTextChangedListener(new android.text.TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
-            @Override public void onTextChanged(CharSequence c, int a, int b, int d) {}
-            @Override public void afterTextChanged(android.text.Editable e) { pruefen.run(); }
-        });
         EditText notiz = new EditText(this);
         notiz.setText(z.notiz);
         notiz.setHint("Notiz (optional)");
@@ -575,8 +568,7 @@ public class ZeitActivity extends Activity {
         if (z.istAbwesenheit()) {
             box.addView(beschriftung("🌴 " + z.abwesenheit + " – Kommen/Gehen bestimmen nur die Stundenzahl"));
         } else {
-            box.addView(beschriftung("Pause in Minuten"));
-            box.addView(pause);
+            box.addView(bPause);
             box.addView(pflicht);
             box.addView(bBau);
             box.addView(beschriftung("Tätigkeit"));
@@ -600,8 +592,7 @@ public class ZeitActivity extends Activity {
                         if (bis[0] <= von[0]) e.add(Calendar.DAY_OF_MONTH, 1); // über Mitternacht
                         z.ende = e.getTimeInMillis();
                     }
-                    int pm;
-                    try { pm = Integer.parseInt(pause.getText().toString().trim()); } catch (NumberFormatException ex) { pm = 0; }
+                    int pm = pause[0];
                     if (z.inPause()) z.pauseSeit = 0; // beim Ändern zählt die eingetragene Pause
                     z.pauseMin = Math.max(0, pm);
                     z.taetigkeit = taet.getText().toString().trim();
