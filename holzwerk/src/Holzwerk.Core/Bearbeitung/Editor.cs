@@ -94,6 +94,7 @@ public sealed class Editor
                 Schraffur => "Schraffur",
                 Raum => "Räume",
                 Wand => "Wände",
+                Symbol s => s.Ebene,
                 _ => null,
             };
             // Ältere Zeichnungen kennen manche Standardebene noch nicht: dann anlegen
@@ -196,6 +197,7 @@ public sealed class Editor
         Schraffur => "Schraffur",
         Raum r => $"Raum „{r.Name}“",
         Wand => "Wand",
+        Symbol s => Symbol.Name(s.Art),
         _ => "Element",
     };
 

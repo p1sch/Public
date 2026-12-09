@@ -45,8 +45,8 @@ Auf Wunsch des Betriebs liegt der Fokus jetzt auf 2D-Zeichnungen, also Detailzei
 | M1 | Dach-Assistent (Satteldach und Pultdach als Pfettendach), 3D, Holzliste mit CSV | ✅ v0.1, ruht |
 | M2 | 2D-Kern: Zeichnungen, Ebenen, Werkzeuge, Fang, Zahleneingabe, Bemaßung, Schraffur, Text, Undo, Autosave | ✅ v0.2, Oberfläche unter Windows zu prüfen |
 | M3 | Pläne: PDF mit Plankopf, DXF | ✅ v0.2 (DXF-Import fehlt noch) |
-| M4 | 2D-Ausbau: Griffe ziehen, Abrunden und Fase, Maßtext verschieben, Symbolbibliothek (Türen, Fenster, Treppen, Schrauben, Verbinder), Wände im Grundriss, Flächenberechnung (Wohnfläche) | als Nächstes |
-| M5 | DXF/DWG-Import (Architektenpläne als Unterlage), Druck, Planlayout mit mehreren Zeichnungen auf einem Blatt | |
+| M4 | 2D-Ausbau: Griffe ziehen, Abrunden und Fase, Maßtext verschieben, Symbolbibliothek (Türen, Fenster, Treppen, Schrauben, Verbinder), Wände im Grundriss, Flächenberechnung (Wohnfläche) | ✅ fertig, Oberfläche unter Windows zu prüfen |
+| M5 | DXF/DWG-Import (Architektenpläne als Unterlage), Druck, Planlayout mit mehreren Zeichnungen auf einem Blatt, Schichtaufbau-Werkzeug (Empfehlung aus der Recherche, docs/recherche/08) | als Nächstes |
 | M6 | Holzliste → Materialliste (Zwischenablage und `.materialliste.json`), xlsx | |
 | M7 | 3D: Dachsysteme, Schnitte und Ansichten aus dem Modell | |
 | M8 | IFC-Export, BTLx-Export für die Abbundmaschine | |

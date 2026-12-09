@@ -114,6 +114,27 @@
                         <ToggleButton Style="{StaticResource Wz}" Tag="Messen" Content="📏 Messen" ToolTip="Abstand messen" />
                         <ToggleButton Style="{StaticResource Wz}" Tag="Wand" Content="▬ Wand" ToolTip="Wände zeichnen (W) – d240 = Dicke, l/m/r = Lage zur Linie, s = Füllung; Ecken und T-Stöße werden sauber verschnitten" />
                         <ToggleButton Style="{StaticResource Wz}" Tag="Raum" Content="▭ Raum" ToolTip="Raum mit Fläche und Raumstempel (G) – in eine geschlossene Fläche klicken oder Umriss setzen; Anrechnung z. B. 50% eintippen" />
+                        <ToggleButton x:Name="WzSymbol" Style="{StaticResource Wz}" Tag="Symbol" Content="⚑ Symbol ▾" ToolTip="Symbol aus der Bibliothek einsetzen (Y): Tür, Fenster, Treppe, Verbindungsmittel, Höhenmarke …">
+                            <ToggleButton.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Tür (in Wand klicken)" Tag="Symbol:Tuer" Click="SymbolWahl_Click" />
+                                    <MenuItem Header="Fenster (in Wand klicken)" Tag="Symbol:Fenster" Click="SymbolWahl_Click" />
+                                    <MenuItem Header="Treppe mit Steigungsrechner" Tag="Symbol:Treppe" Click="SymbolWahl_Click" />
+                                    <Separator />
+                                    <MenuItem Header="Schraube" Tag="Symbol:Schraube" Click="SymbolWahl_Click" />
+                                    <MenuItem Header="Bolzen mit Scheibe und Mutter" Tag="Symbol:Bolzen" Click="SymbolWahl_Click" />
+                                    <MenuItem Header="Stabdübel" Tag="Symbol:Stabduebel" Click="SymbolWahl_Click" />
+                                    <MenuItem Header="Nagel" Tag="Symbol:Nagel" Click="SymbolWahl_Click" />
+                                    <MenuItem Header="Stift im Querschnitt" Tag="Symbol:Querschnitt" Click="SymbolWahl_Click" />
+                                    <MenuItem Header="Winkelverbinder" Tag="Symbol:Winkelverbinder" Click="SymbolWahl_Click" />
+                                    <MenuItem Header="Balkenschuh" Tag="Symbol:Balkenschuh" Click="SymbolWahl_Click" />
+                                    <Separator />
+                                    <MenuItem Header="Höhenmarke" Tag="Symbol:Hoehenmarke" Click="SymbolWahl_Click" />
+                                    <MenuItem Header="Nordpfeil" Tag="Symbol:Nordpfeil" Click="SymbolWahl_Click" />
+                                    <MenuItem Header="Schnittpfeil" Tag="Symbol:Schnittpfeil" Click="SymbolWahl_Click" />
+                                </ContextMenu>
+                            </ToggleButton.ContextMenu>
+                        </ToggleButton>
                         <Separator Margin="4,0" />
                         <Button Style="{StaticResource Bef}" Content="🗑 Löschen" ToolTip="Auswahl löschen (Entf)" Click="Loeschen_Click" />
                         <Button Style="{StaticResource Bef}" Content="⤢ Alles zeigen" ToolTip="Zoom auf alles (Pos1)" Click="AllesZeigen_Click" />

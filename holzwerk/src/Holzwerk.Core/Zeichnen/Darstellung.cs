@@ -80,6 +80,11 @@ public static class Darstellung
                 foreach (var k in form.Kanten) yield return new StrichP(k.A, k.B, st, e);
                 break;
             }
+            case Symbol sy:
+                foreach (var teil in sy.Teile(z))
+                foreach (var p in Von(z, teil))
+                    yield return p with { Quelle = e };
+                break;
             case Raum r:
             {
                 foreach (var s in r.Rand()) yield return new StrichP(s.A, s.B, st, e);

@@ -209,6 +209,7 @@ public partial class MainWindow : Window
         EckWerkzeug => "Abrunden",
         RaumWerkzeug => "Raum",
         WandWerkzeug => "Wand",
+        SymbolWerkzeug => "Symbol",
         MessenWerkzeug => "Messen",
         _ => "",
     };
@@ -235,6 +236,7 @@ public partial class MainWindow : Window
         "Fase" => new EckWerkzeug(true),
         "Raum" => new RaumWerkzeug(),
         "Wand" => new WandWerkzeug(),
+        _ when tag.StartsWith("Symbol:") && Enum.TryParse<SymbolArt>(tag[7..], out var art) => new SymbolWerkzeug(art),
         "Messen" => new MessenWerkzeug(),
         _ => null,
     };
@@ -270,6 +272,15 @@ public partial class MainWindow : Window
     private void StarteWerkzeug(string tag)
     {
         if (tag == "Auswahl") { while (_editor.Werkzeug is not null) _editor.Abbrechen(); Aktualisiere(); return; }
+        if (tag == "Symbol")
+        {
+            // Bibliothek als Menü am Knopf aufklappen; das Werkzeug startet erst mit der Auswahl
+            WzSymbol.ContextMenu.PlacementTarget = WzSymbol;
+            WzSymbol.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            WzSymbol.ContextMenu.IsOpen = true;
+            Aktualisiere();
+            return;
+        }
         if (NeuesWerkzeug(tag) is { } w) _editor.Starte(w);
         Aktualisiere();
         Flaeche.Focus();
@@ -278,6 +289,11 @@ public partial class MainWindow : Window
     private void Werkzeug_Click(object sender, RoutedEventArgs e)
     {
         if (sender is ToggleButton { Tag: string tag }) StarteWerkzeug(tag);
+    }
+
+    private void SymbolWahl_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string tag }) StarteWerkzeug(tag);
     }
 
     private void Option_Changed(object sender, RoutedEventArgs e)
@@ -392,10 +408,23 @@ public partial class MainWindow : Window
         {
             Key.L => "Linie", Key.P => "Polylinie", Key.R => "Rechteck", Key.K => "Kreis", Key.B => "Bogen",
             Key.M => "Mass", Key.T => "Text", Key.H => "Schraffur", Key.Q => "Kantholz",
-            Key.V => "Verschieben", Key.C => "Kopieren", Key.O => "Parallele", Key.X => "Stutzen", Key.D => "Dehnen", Key.A => "Abrunden", Key.F => "Fase", Key.G => "Raum", Key.W => "Wand",
+            Key.V => "Verschieben", Key.C => "Kopieren", Key.O => "Parallele", Key.X => "Stutzen", Key.D => "Dehnen", Key.A => "Abrunden", Key.F => "Fase", Key.G => "Raum", Key.W => "Wand", Key.Y => "Symbol",
             _ => null,
         };
         if (e.Key == Key.S && _editor.Werkzeug is PolylinienWerkzeug) { _editor.Eingabe("s"); e.Handled = true; return; }
+        if (_editor.Werkzeug is SymbolWerkzeug)
+        {
+            // a = Anschlag, u = andere Seite; b/l/d/h/n/k beginnen eine Maßeingabe (z. B. b1010)
+            if (e.Key is Key.A or Key.U) { _editor.Eingabe(e.Key.ToString().ToLowerInvariant()); Aktualisiere(); e.Handled = true; return; }
+            if (e.Key is Key.B or Key.L or Key.D or Key.H or Key.N or Key.K)
+            {
+                Eingabe.Focus();
+                Eingabe.Text = e.Key.ToString().ToLowerInvariant();
+                Eingabe.CaretIndex = 1;
+                e.Handled = true;
+                return;
+            }
+        }
         if (_editor.Werkzeug is WandWerkzeug)
         {
             // Beim Wandzeichnen sind l/m/r/s Einstellungen, „d“ beginnt die Dicke (z. B. d175)
@@ -652,6 +681,8 @@ public partial class MainWindow : Window
         V Verschieben · C Kopieren · O Parallele · X Stutzen · D Dehnen · A Abrunden · F Fase
         W Wand (d240 = Dicke, l/m/r = Lage, s = Füllung) · G Raum (auch in von Wänden umschlossene Flächen klicken)
         Doppelklick auf einen Raumstempel ändert Name und Anrechnung
+        Y Symbol: Tür/Fenster in eine Wand klicken (a = Anschlag, u = Seite, b885 = Breite), sonst Punkt + Richtung;
+          Maße vorher eintippen: d8 l200 (Verbindungsmittel), h2750 n16 (Treppe), h2,75 (Höhenmarke)
         Griffe: Element auswählen, blauen Griff ziehen (grüner Griff = Maßzahl)
         Esc: Schritt abbrechen, zweimal: Werkzeug beenden / Auswahl aufheben
         Enter oder rechte Maustaste: fertig (z. B. Polylinie)

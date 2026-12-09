@@ -170,7 +170,13 @@ public static class Konturen
         {
             switch (e)
             {
-                case Wand w: strecken.AddRange(WandForm.Von(z, w).Kanten); break;
+                case Wand w:
+                {
+                    var form = WandForm.Von(z, w);
+                    strecken.AddRange(form.Kanten);
+                    strecken.AddRange(form.Verschluss ?? []); // Türen und Fenster schließen den Raum
+                    break;
+                }
                 case Linie l: strecken.Add(new Strecke(l.A, l.B)); break;
                 case Polylinie pl: strecken.AddRange(pl.Strecken()); break;
             }

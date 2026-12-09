@@ -71,7 +71,9 @@ public sealed class Wand : Element
 }
 
 /// <summary>Berechnete Form einer Wand mit verschnittenen Anschlüssen.</summary>
-public sealed record WandForm(List<Vec2> Umriss, List<Strecke> Kanten)
+/// <param name="Verschluss">Unsichtbare Strecken quer über Tür- und Fensteröffnungen (in den Wandflächen),
+/// damit Räume an der Öffnung enden statt in den Nachbarraum zu laufen.</param>
+public sealed record WandForm(List<Vec2> Umriss, List<Strecke> Kanten, List<Strecke>? Verschluss = null)
 {
     private const double Tol = 0.5; // mm: so nah müssen Endpunkte beieinander liegen, um als verbunden zu gelten
 
@@ -88,16 +90,18 @@ public sealed record WandForm(List<Vec2> Umriss, List<Strecke> Kanten)
     {
         var waende = z.Elemente.OfType<Wand>().Where(z.Sichtbar).ToList();
         if (!waende.Contains(w)) return Berechne(w, [w]); // Vorschau oder ausgeblendet: allein betrachten
-        var schluessel = string.Join("|", waende.Select(x => $"{x.Id}:{x.A}:{x.B}:{x.Dicke}:{x.Seite}"));
+        var oeffnungen = z.Elemente.OfType<Symbol>().Where(s => s.IstOeffnung && s.Wand is not null && z.Sichtbar(s)).ToList();
+        var schluessel = string.Join("|", waende.Select(x => $"{x.Id}:{x.A}:{x.B}:{x.Dicke}:{x.Seite}"))
+            + "#" + string.Join("|", oeffnungen.Select(s => $"{s.Wand}:{s.Position}:{s.Breite}"));
         var sp = Speicher.GetOrCreateValue(z);
         lock (sp)
         {
             if (sp.Schluessel != schluessel)
             {
-                sp.Formen = waende.ToDictionary(x => x.Id, x => Berechne(x, waende));
+                sp.Formen = waende.ToDictionary(x => x.Id, x => Berechne(x, waende, oeffnungen));
                 sp.Schluessel = schluessel;
             }
-            return sp.Formen.TryGetValue(w.Id, out var f) ? f : Berechne(w, waende);
+            return sp.Formen.TryGetValue(w.Id, out var f) ? f : Berechne(w, waende, oeffnungen);
         }
     }
 
@@ -120,7 +124,7 @@ public sealed record WandForm(List<Vec2> Umriss, List<Strecke> Kanten)
         return (new Gerade(w.A + n * l, d), new Gerade(w.A + n * r, d));
     }
 
-    public static WandForm Berechne(Wand w, IReadOnlyList<Wand> alle)
+    public static WandForm Berechne(Wand w, IReadOnlyList<Wand> alle, IReadOnlyList<Symbol>? oeffnungen = null)
     {
         var d = w.Richtung();
         var n = d.Senkrecht();
@@ -131,12 +135,33 @@ public sealed record WandForm(List<Vec2> Umriss, List<Strecke> Kanten)
         var (sl, sr, kappeA) = Ende(w, w.A, -d, fl, fr, alle) ?? (w.A + n * l, w.A + n * r, true);
         var (el, er, kappeB) = Ende(w, w.B, d, fl, fr, alle) ?? (w.B + n * l, w.B + n * r, true);
 
+        // Türen und Fenster dieser Wand: Bereich entlang der Wand (ab A gemessen)
+        var oeff = new List<(double von, double bis)>();
+        foreach (var s in oeffnungen ?? [])
+        {
+            if (s.Wand != w.Id) continue;
+            // Nur wenn das Symbol wirklich in der Wand sitzt (eine Kopie woanders öffnet die Wand nicht)
+            var quer = Vec2.Skalar(s.Position - w.A, n);
+            if (quer > Math.Max(l, r) + Tol || quer < Math.Min(l, r) - Tol) continue;
+            var t = Vec2.Skalar(s.Position - w.A, d);
+            var (von, bis) = (Math.Max(t - s.Breite / 2, 0), Math.Min(t + s.Breite / 2, w.Laenge));
+            if (bis - von > 1e-6) oeff.Add((von, bis));
+        }
+
         var kanten = new List<Strecke>();
-        kanten.AddRange(Luecken(w, new Strecke(sl, el), alle));
-        kanten.AddRange(Luecken(w, new Strecke(sr, er), alle));
+        kanten.AddRange(Luecken(w, new Strecke(sl, el), alle, oeff));
+        kanten.AddRange(Luecken(w, new Strecke(sr, er), alle, oeff));
         if (kappeA) kanten.Add(new Strecke(sl, sr));
         if (kappeB) kanten.Add(new Strecke(el, er));
-        return new WandForm([sl, el, er, sr], kanten);
+        var verschluss = new List<Strecke>();
+        foreach (var (von, bis) in oeff)
+        {
+            // Laibungen quer durch die Wand, Verschluss in beiden Wandflächen
+            foreach (var x in new[] { von, bis }) kanten.Add(new Strecke(w.A + d * x + n * l, w.A + d * x + n * r));
+            verschluss.Add(new Strecke(w.A + d * von + n * l, w.A + d * bis + n * l));
+            verschluss.Add(new Strecke(w.A + d * von + n * r, w.A + d * bis + n * r));
+        }
+        return new WandForm([sl, el, er, sr], kanten, verschluss);
     }
 
     /// <summary>
@@ -193,13 +218,14 @@ public sealed record WandForm(List<Vec2> Umriss, List<Strecke> Kanten)
     }
 
     /// <summary>Teilt eine Wandfläche dort auf, wo eine andere Wand stumpf anstößt (T-Stoß): dort keine Linie.</summary>
-    private static IEnumerable<Strecke> Luecken(Wand w, Strecke flaeche, IReadOnlyList<Wand> alle)
+    private static IEnumerable<Strecke> Luecken(Wand w, Strecke flaeche, IReadOnlyList<Wand> alle, IEnumerable<(double von, double bis)> oeffnungen)
     {
         var d = flaeche.B - flaeche.A;
         var len = d.Laenge;
         if (len < 1e-9) yield break;
         d *= 1 / len;
-        var luecken = new List<(double von, double bis)>();
+        var versatz = Vec2.Skalar(w.A - flaeche.A, d); // Öffnungen sind ab A gemessen, die Fläche beginnt evtl. woanders
+        var luecken = oeffnungen.Select(o => (von: o.von + versatz, bis: o.bis + versatz)).ToList();
         foreach (var o in alle)
         {
             if (o.Id == w.Id) continue;

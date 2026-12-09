@@ -72,6 +72,9 @@ public static class Griffe
                 yield return new(w.B, 1, GriffArt.Punkt);
                 yield return new(Vec2.Mitte(w.A, w.B), 2, GriffArt.Verschieben);
                 break;
+            case Symbol sy:
+                yield return new(sy.Position, 0, GriffArt.Verschieben);
+                break;
             case Raum r:
                 yield return new(r.StempelPosition, 0, GriffArt.Masstext);
                 for (var i = 0; i < r.Umriss.Count; i++) yield return new(r.Umriss[i], i + 1, GriffArt.Punkt);
@@ -175,6 +178,14 @@ public static class Griffe
                     default: return w.Abgebildet(Abbildung.Verschiebung(neu - Vec2.Mitte(w.A, w.B)));
                 }
                 return n.Laenge > 1e-6 ? n : null;
+            }
+            case Symbol sy:
+            {
+                if (index != 0) return null;
+                // Türen und Fenster bleiben in ihrer Wand und gleiten nur an ihr entlang
+                if (sy.IstOeffnung && z.Elemente.OfType<Wand>().FirstOrDefault(w => w.Id == sy.Wand) is { } wand)
+                    return SymbolWerkzeug.InWand(sy, wand, neu);
+                return sy.Abgebildet(Abbildung.Verschiebung(neu - sy.Position));
             }
             case Raum r:
             {
