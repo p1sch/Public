@@ -25,6 +25,7 @@ public sealed class Ebene
         new() { Name = "Achsen", Farbe = "#C00000", Strichstaerke = 0.18, Linientyp = Linientyp.Strichpunkt },
         new() { Name = "Bemaßung", Farbe = "#0000A0", Strichstaerke = 0.18 },
         new() { Name = "Text", Farbe = "#000000", Strichstaerke = 0.25 },
+        new() { Name = "Räume", Farbe = "#006666", Strichstaerke = 0.13, Linientyp = Linientyp.Punktiert },
         new() { Name = "Hilfslinien", Farbe = "#00A0A0", Strichstaerke = 0.13, Linientyp = Linientyp.Punktiert },
     ];
 }

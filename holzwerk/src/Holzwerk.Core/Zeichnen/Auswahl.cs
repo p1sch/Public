@@ -14,6 +14,7 @@ public static class Auswahl
             if (!e.Rahmen(z).Erweitert(toleranz).Enthaelt(p)) continue;
             double d;
             if (e is Text t && Schnitt.InPolygon(p, t.Umriss(z))) d = 0;
+            else if (e is Raum r && Schnitt.InPolygon(p, r.StempelUmriss(z))) d = 0;
             else if (e is Schraffur s && Schnitt.InPolygon(p, s.Umriss)) d = toleranz * 0.9; // Linien haben Vorrang
             else d = e.Kurven(z).Select(k => k.Abstand(p)).DefaultIfEmpty(double.MaxValue).Min();
             if (d <= bestD) { bestD = d; best = e; }

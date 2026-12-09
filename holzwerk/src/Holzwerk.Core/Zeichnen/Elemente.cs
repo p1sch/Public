@@ -12,6 +12,7 @@ namespace Holzwerk.Core.Zeichnen;
 [JsonDerivedType(typeof(Text), "text")]
 [JsonDerivedType(typeof(Bemassung), "bemassung")]
 [JsonDerivedType(typeof(Schraffur), "schraffur")]
+[JsonDerivedType(typeof(Raum), "raum")]
 public abstract class Element
 {
     public Guid Id { get; set; } = Guid.NewGuid();

@@ -36,6 +36,7 @@ public sealed class Zeichenflaeche : FrameworkElement
 
     public event Action<Vec2>? MausBewegt;
     public event Action<Text>? TextDoppelklick;
+    public event Action<Raum>? RaumDoppelklick;
 
     public Zeichenflaeche()
     {
@@ -138,6 +139,10 @@ public sealed class Zeichenflaeche : FrameworkElement
         else if (e.ClickCount == 2 && Auswahl.Treffer(_editor.Zeichnung, ZuWelt(p), Toleranz) is Text t)
         {
             TextDoppelklick?.Invoke(t);
+        }
+        else if (e.ClickCount == 2 && Auswahl.Treffer(_editor.Zeichnung, ZuWelt(p), Toleranz) is Raum r)
+        {
+            RaumDoppelklick?.Invoke(r);
         }
         else if (_editor.GriffAnfassen(ZuWelt(p), Toleranz))
         {

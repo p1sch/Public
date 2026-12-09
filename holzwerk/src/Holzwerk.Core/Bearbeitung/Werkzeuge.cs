@@ -373,22 +373,7 @@ public sealed class SchraffurWerkzeug : Werkzeug
     }
 
     /// <summary>Kleinste geschlossene Kontur (Polylinie, Kreis, Schraffurumriss), die p enthält.</summary>
-    public List<Vec2>? UmrissBei(Vec2 p)
-    {
-        IEnumerable<List<Vec2>> Kandidaten()
-        {
-            foreach (var e in Z.Elemente.Where(Z.Sichtbar))
-            {
-                switch (e)
-                {
-                    case Polylinie { Geschlossen: true } pl when pl.Punkte.Count >= 3: yield return pl.Punkte; break;
-                    case Kreis k: yield return Darstellung.KreisPolygon(k.Mitte, k.Radius, 72); break;
-                }
-            }
-        }
-        return Kandidaten().Where(u => Schnitt.InPolygon(p, u))
-            .OrderBy(u => Math.Abs(Schnitt.Flaeche(u))).FirstOrDefault()?.ToList();
-    }
+    public List<Vec2>? UmrissBei(Vec2 p) => Konturen.Bei(Z, p);
 
     private void Setze(List<Vec2> umriss)
     {

@@ -68,6 +68,7 @@ public partial class MainWindow : Window
         Flaeche.Editor = _editor;
         Flaeche.MausBewegt += p => Koordinaten.Text = $"x {p.X,9:0.#}  y {p.Y,9:0.#}";
         Flaeche.TextDoppelklick += TextBearbeiten;
+        Flaeche.RaumDoppelklick += RaumBearbeiten;
 
         _autosave.Tick += (_, _) => AutoSpeichern();
         _autosave.Start();
@@ -206,6 +207,7 @@ public partial class MainWindow : Window
         DehnenWerkzeug => "Dehnen",
         EckWerkzeug { Fase: true } => "Fase",
         EckWerkzeug => "Abrunden",
+        RaumWerkzeug => "Raum",
         MessenWerkzeug => "Messen",
         _ => "",
     };
@@ -230,6 +232,7 @@ public partial class MainWindow : Window
         "Dehnen" => new DehnenWerkzeug(),
         "Abrunden" => new EckWerkzeug(false),
         "Fase" => new EckWerkzeug(true),
+        "Raum" => new RaumWerkzeug(),
         "Messen" => new MessenWerkzeug(),
         _ => null,
     };
@@ -291,10 +294,44 @@ public partial class MainWindow : Window
 
     private void TextEingeben(Vec2 p)
     {
+        if (_editor.Werkzeug is RaumWerkzeug rw)
+        {
+            var name = Dialoge.Zeile(this, "Raum", "Name des Raums (z. B. Wohnen, Bad, Flur):", "");
+            if (name is not null) rw.Benenne(name);
+            Flaeche.Focus();
+            return;
+        }
         if (_editor.Werkzeug is not TextWerkzeug tw) return;
         var text = Dialoge.Text(this, "Text eingeben");
         if (text is not null) tw.Setze(p, text);
         Flaeche.Focus();
+    }
+
+    private void RaumBearbeiten(Raum r)
+    {
+        var name = Dialoge.Zeile(this, "Raum", "Name des Raums:", r.Name);
+        if (name is null) return;
+        var anteil = Dialoge.Zeile(this, "Raum", "Anrechnung zur Wohnfläche in % (100 = voll, 50 = Höhe 1–2 m, 25 = Balkon, 0 = unter 1 m):",
+            Editor.Zahl(r.Faktor * 100));
+        if (!string.IsNullOrWhiteSpace(name)) r.Name = name.Trim();
+        if (anteil is not null && Zahl(anteil.Replace("%", "")) is double pz && pz is >= 0 and <= 100) r.Faktor = pz / 100;
+        _editor.Fertig($"Raum „{r.Name}“ geändert");
+    }
+
+    private void Wohnflaeche_Click(object sender, RoutedEventArgs e)
+    {
+        var zeilen = Flaechen.Aufstellung(_editor.Zeichnung);
+        if (zeilen.Count == 0)
+        {
+            MessageBox.Show(this, "In dieser Zeichnung gibt es noch keine Räume.\nWerkzeug „Raum“ (Taste G): in eine geschlossene Fläche klicken.",
+                "Wohnfläche", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var text = Flaechen.AlsText(_editor.Zeichnung);
+        var lesbar = string.Join("\n", text.TrimEnd().Split('\n').Select(z => string.Join("   ", z.TrimEnd('\r').Split('\t'))));
+        var antwort = MessageBox.Show(this, lesbar + "\n\nIn die Zwischenablage kopieren (zum Einfügen in Excel)?",
+            "Wohnfläche – " + _editor.Zeichnung.Name, MessageBoxButton.YesNo, MessageBoxImage.Information);
+        if (antwort == MessageBoxResult.Yes) Clipboard.SetText(text);
     }
 
     private void TextBearbeiten(Text t)
@@ -353,7 +390,7 @@ public partial class MainWindow : Window
         {
             Key.L => "Linie", Key.P => "Polylinie", Key.R => "Rechteck", Key.K => "Kreis", Key.B => "Bogen",
             Key.M => "Mass", Key.T => "Text", Key.H => "Schraffur", Key.Q => "Kantholz",
-            Key.V => "Verschieben", Key.C => "Kopieren", Key.O => "Parallele", Key.X => "Stutzen", Key.D => "Dehnen", Key.A => "Abrunden", Key.F => "Fase",
+            Key.V => "Verschieben", Key.C => "Kopieren", Key.O => "Parallele", Key.X => "Stutzen", Key.D => "Dehnen", Key.A => "Abrunden", Key.F => "Fase", Key.G => "Raum",
             _ => null,
         };
         if (e.Key == Key.S && _editor.Werkzeug is PolylinienWerkzeug) { _editor.Eingabe("s"); e.Handled = true; return; }
@@ -598,6 +635,7 @@ public partial class MainWindow : Window
         L Linie · P Polylinie · R Rechteck · K Kreis · B Bogen
         M Maß (mit Maßkette) · T Text · H Schraffur · Q Kantholz
         V Verschieben · C Kopieren · O Parallele · X Stutzen · D Dehnen · A Abrunden · F Fase
+        G Raum (Fläche, Raumstempel; Doppelklick auf den Stempel ändert Name und Anrechnung)
         Griffe: Element auswählen, blauen Griff ziehen (grüner Griff = Maßzahl)
         Esc: Schritt abbrechen, zweimal: Werkzeug beenden / Auswahl aufheben
         Enter oder rechte Maustaste: fertig (z. B. Polylinie)

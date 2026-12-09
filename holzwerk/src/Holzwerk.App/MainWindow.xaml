@@ -46,6 +46,8 @@
                 <MenuItem Header="_Umbenennen …" Click="Umbenennen_Click" />
                 <MenuItem Header="Zeichnung _löschen" Click="ZeichnungLoeschen_Click" />
                 <Separator />
+                <MenuItem Header="_Wohnfläche berechnen …" Click="Wohnflaeche_Click" ToolTip="Alle Räume dieser Zeichnung mit Fläche und Anrechnung" />
+                <Separator />
                 <MenuItem Header="Beispiel: Detail Außenwand" Click="BeispielDetail_Click" />
                 <MenuItem Header="Beispiel: Grundriss" Click="BeispielGrundriss_Click" />
             </MenuItem>
@@ -110,6 +112,7 @@
                         <ToggleButton Style="{StaticResource Wz}" Tag="Abrunden" Content="◜ Abrunden" ToolTip="Zwei Linien mit Radius verbinden (A) – Radius eintippen, 0 = Ecke schließen" />
                         <ToggleButton Style="{StaticResource Wz}" Tag="Fase" Content="◸ Fase" ToolTip="Zwei Linien mit Fase verbinden (F) – Abstand eintippen" />
                         <ToggleButton Style="{StaticResource Wz}" Tag="Messen" Content="📏 Messen" ToolTip="Abstand messen" />
+                        <ToggleButton Style="{StaticResource Wz}" Tag="Raum" Content="▭ Raum" ToolTip="Raum mit Fläche und Raumstempel (G) – in eine geschlossene Fläche klicken oder Umriss setzen; Anrechnung z. B. 50% eintippen" />
                         <Separator Margin="4,0" />
                         <Button Style="{StaticResource Bef}" Content="🗑 Löschen" ToolTip="Auswahl löschen (Entf)" Click="Loeschen_Click" />
                         <Button Style="{StaticResource Bef}" Content="⤢ Alles zeigen" ToolTip="Zoom auf alles (Pos1)" Click="AllesZeigen_Click" />

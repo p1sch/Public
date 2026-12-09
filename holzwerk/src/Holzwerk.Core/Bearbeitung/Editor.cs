@@ -92,9 +92,13 @@ public sealed class Editor
                 Bemassung => "Bemaßung",
                 Text => "Text",
                 Schraffur => "Schraffur",
+                Raum => "Räume",
                 _ => null,
             };
-            e.Ebene = auto is not null && Zeichnung.Ebenen.Any(x => x.Name == auto) ? auto : AktiveEbene;
+            // Ältere Zeichnungen kennen manche Standardebene noch nicht: dann anlegen
+            if (auto is not null && Zeichnung.Ebenen.All(x => x.Name != auto) && Ebene.Standard().FirstOrDefault(x => x.Name == auto) is { } neueEbene)
+                Zeichnung.Ebenen.Add(neueEbene);
+            e.Ebene =auto is not null && Zeichnung.Ebenen.Any(x => x.Name == auto) ? auto : AktiveEbene;
         }
         else e.Ebene = AktiveEbene;
         Zeichnung.Elemente.Add(e);
@@ -189,6 +193,7 @@ public sealed class Editor
         Text => "Text",
         Bemassung => "Maß",
         Schraffur => "Schraffur",
+        Raum r => $"Raum „{r.Name}“",
         _ => "Element",
     };
 

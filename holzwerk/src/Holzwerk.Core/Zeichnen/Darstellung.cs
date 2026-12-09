@@ -69,6 +69,20 @@ public static class Darstellung
             case Schraffur s:
                 foreach (var p in SchraffurMuster.Erzeuge(z, s, st)) yield return p;
                 break;
+            case Raum r:
+            {
+                foreach (var s in r.Rand()) yield return new StrichP(s.A, s.B, st, e);
+                var hr = r.Texthoehe * z.Massstab;
+                var i = 0;
+                foreach (var zeile in r.Stempel())
+                {
+                    // Name etwas größer, wie auf einem Raumstempel üblich
+                    var pos = r.StempelPosition + new Vec2(0, -i * hr * Schrift.Zeilenabstand);
+                    yield return new TextP(pos, zeile, i == 0 ? hr * 1.2 : hr, 0, TextAusrichtung.Mitte, st with { Typ = Linientyp.Durchgezogen, Breite = 0.25 }, e);
+                    i++;
+                }
+                break;
+            }
         }
     }
 

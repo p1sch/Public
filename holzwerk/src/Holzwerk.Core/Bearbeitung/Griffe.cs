@@ -67,6 +67,10 @@ public static class Griffe
             case Schraffur s:
                 for (var i = 0; i < s.Umriss.Count; i++) yield return new(s.Umriss[i], i, GriffArt.Punkt);
                 break;
+            case Raum r:
+                yield return new(r.StempelPosition, 0, GriffArt.Masstext);
+                for (var i = 0; i < r.Umriss.Count; i++) yield return new(r.Umriss[i], i + 1, GriffArt.Punkt);
+                break;
         }
     }
 
@@ -156,6 +160,14 @@ public static class Griffe
                 n.Umriss = u;
                 return n;
             }
+            case Raum r:
+            {
+                var n = (Raum)r.Abgebildet(Abbildung.Identitaet);
+                if (index == 0) { n.StempelPosition = neu; return n; }
+                if (index < 1 || index > r.Umriss.Count) return null;
+                n.Umriss[index - 1] = neu;
+                return n.Flaeche > 1e-6 ? n : null;
+            }
         }
         return null;
     }
@@ -208,7 +220,7 @@ public sealed class GriffWerkzeug(Element element, Griff griff) : Werkzeug
         var i = Z.Elemente.FindIndex(e => e.Id == Element.Id);
         if (i < 0) { Beenden(); return; }
         Z.Elemente[i] = neu;
-        Editor.Fertig(Griff.Art == GriffArt.Masstext ? "Maßzahl verschoben" : $"{Editor.Beschreibung(Element)} geändert");
+        Editor.Fertig(Griff.Art == GriffArt.Masstext ? (Element is Raum ? "Raumstempel verschoben" : "Maßzahl verschoben") : $"{Editor.Beschreibung(Element)} geändert");
         Beenden();
     }
 }
