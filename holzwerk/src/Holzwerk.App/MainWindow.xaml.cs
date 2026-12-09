@@ -579,6 +579,7 @@ public partial class MainWindow : Window
     private void AllesAuswaehlen_Click(object sender, RoutedEventArgs e) => _editor.AllesAuswaehlen();
     private void Loeschen_Click(object sender, RoutedEventArgs e) => _editor.Loeschen();
     private void Zerlegen_Click(object sender, RoutedEventArgs e) => _editor.Zerlegen();
+    private void MasstextZurueck_Click(object sender, RoutedEventArgs e) => _editor.MasstextZuruecksetzen();
     private void AllesZeigen_Click(object sender, RoutedEventArgs e) => Flaeche.AllesZeigen();
 
     private void Staerken_Click(object sender, RoutedEventArgs e)

@@ -38,6 +38,7 @@
                 <MenuItem Header="_Alles auswählen" InputGestureText="Strg+A" Click="AllesAuswaehlen_Click" />
                 <MenuItem Header="Auswahl _löschen" InputGestureText="Entf" Click="Loeschen_Click" />
                 <MenuItem Header="Polylinie _zerlegen" Click="Zerlegen_Click" />
+                <MenuItem Header="_Maßzahl zurücksetzen" Click="MasstextZurueck_Click" ToolTip="Von Hand verschobene Maßzahlen wieder automatisch setzen" />
             </MenuItem>
             <MenuItem Header="_Zeichnung">
                 <MenuItem Header="Neues _Detail (1:10)" Click="NeuDetail_Click" />

@@ -135,6 +135,31 @@ public sealed class Editor
         Geaendert?.Invoke();
     }
 
+    /// <summary>
+    /// Ohne Werkzeug: liegt p auf einem Griff eines ausgewählten Elements, wird dieser angefasst
+    /// (Griff-Werkzeug startet). Rückgabe true = Griff gefunden.
+    /// </summary>
+    public bool GriffAnfassen(Vec2 p, double toleranz)
+    {
+        if (Werkzeug is not null || Auswahl.Count == 0) return false;
+        if (Griffe.Bei(Zeichnung, Ausgewaehlt(), p, toleranz) is not { } treffer) return false;
+        Starte(new GriffWerkzeug(treffer.Element, treffer.Griff));
+        return true;
+    }
+
+    /// <summary>Von Hand verschobene Maßzahlen der Auswahl wieder automatisch setzen.</summary>
+    public void MasstextZuruecksetzen()
+    {
+        var n = 0;
+        foreach (var m in Ausgewaehlt().OfType<Bemassung>().Where(m => m.TextPosition is not null))
+        {
+            m.TextPosition = null;
+            n++;
+        }
+        if (n > 0) Fertig($"{n} Maßzahl(en) zurückgesetzt");
+        else Meldung = "Keine verschobene Maßzahl ausgewählt.";
+    }
+
     /// <summary>Polylinien der Auswahl in einzelne Linien zerlegen.</summary>
     public void Zerlegen()
     {

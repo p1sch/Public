@@ -20,6 +20,7 @@ public sealed class Zeichenflaeche : FrameworkElement
     private Point? _panStart;
     private Vec2 _panMitte;
     private Point? _auswahlStart;
+    private Point? _griffPx;
     private Point _mausPx;
     private bool _mausDrin;
     private DrawingGroup? _cache;
@@ -138,6 +139,12 @@ public sealed class Zeichenflaeche : FrameworkElement
         {
             TextDoppelklick?.Invoke(t);
         }
+        else if (_editor.GriffAnfassen(ZuWelt(p), Toleranz))
+        {
+            // Griff angefasst: Ziehen und Loslassen setzt ihn, oder Klick – Bewegen – Klick
+            _griffPx = p;
+            CaptureMouse();
+        }
         else
         {
             _auswahlStart = p;
@@ -154,6 +161,17 @@ public sealed class Zeichenflaeche : FrameworkElement
             _panStart = null;
             ReleaseMouseCapture();
             Cursor = Cursors.Cross;
+            return;
+        }
+        if (_griffPx is Point g && e.ChangedButton == MouseButton.Left)
+        {
+            _griffPx = null;
+            ReleaseMouseCapture();
+            if ((p - g).Length > 4 && _editor?.Werkzeug is GriffWerkzeug)
+            {
+                _editor.Klick(ZuWelt(p), Toleranz);
+                InvalidateVisual();
+            }
             return;
         }
         if (_auswahlStart is Point s && e.ChangedButton == MouseButton.Left && _editor is not null)
@@ -222,14 +240,19 @@ public sealed class Zeichenflaeche : FrameworkElement
             var z = _editor!.Zeichnung;
             ZeichneRaster(dc);
             foreach (var p in Darstellung.Alle(z)) Zeichne(dc, p, null, 1);
-            // Auswahl hervorheben
+            // Auswahl hervorheben, mit Griffen zum Anfassen
+            var griffFuellung = new SolidColorBrush(Auswahlfarbe);
+            var griffRand = new Pen(Brushes.White, 1);
+            var textGriff = new SolidColorBrush(Color.FromRgb(0x00, 0x99, 0x55));
             foreach (var e in _editor.Ausgewaehlt())
             {
                 foreach (var p in Darstellung.Von(z, e)) Zeichne(dc, p, Auswahlfarbe, 1.6);
-                foreach (var (pt, _) in e.Fangpunkte())
+                if (!z.Bearbeitbar(e)) continue;
+                foreach (var gr in Griffe.Von(z, e))
                 {
-                    var b = ZuBild(pt);
-                    dc.DrawRectangle(new SolidColorBrush(Auswahlfarbe), null, new Rect(b.X - 3, b.Y - 3, 6, 6));
+                    var b = ZuBild(gr.Punkt);
+                    if (gr.Art == GriffArt.Masstext) dc.DrawEllipse(textGriff, griffRand, b, 5, 5);
+                    else dc.DrawRectangle(griffFuellung, griffRand, new Rect(b.X - 4, b.Y - 4, 8, 8));
                 }
             }
         }

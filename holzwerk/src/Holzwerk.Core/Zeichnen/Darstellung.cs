@@ -132,6 +132,14 @@ public static class Darstellung
         if (m.TextPosition is Vec2 tp)
         {
             mitte = tp;
+            // Weit weg gezogen: dünne Hinweislinie von der Maßlinie zur Zahl, damit klar bleibt, wozu sie gehört
+            var fuss = a + d * Math.Clamp(Vec2.Skalar(tp - a, d), Math.Min(0, Vec2.Skalar(b - a, d)), Math.Max(0, Vec2.Skalar(b - a, d)));
+            var weg = Vec2.Abstand(tp, fuss);
+            if (weg > stil.Texthoehe * f * 2.5)
+            {
+                var ziel = tp - (tp - fuss).Normiert() * (stil.Texthoehe * f * 0.6);
+                yield return new StrichP(fuss, ziel, dur with { Breite = 0.13 }, m);
+            }
         }
         else if (textBreite + 2 * stil.Endzeichengroesse * f > platz)
         {
@@ -153,6 +161,10 @@ public static class Darstellung
         }
         yield return new TextP(mitte, text, stil.Texthoehe * f, w, TextAusrichtung.Mitte, dur, m);
     }
+
+    /// <summary>Wo die Maßzahl gerade steht (Mitte ihrer Grundlinie), auch wenn sie automatisch ausgewichen ist.</summary>
+    public static Vec2 MasstextPosition(Zeichnung z, Bemassung m) =>
+        BemassungZeichnen(z, m, StilVon(z, m)).OfType<TextP>().Select(t => t.Position).DefaultIfEmpty(Vec2.Mitte(m.P1, m.P2)).Last();
 
     /// <summary>Gibt es in derselben Maßkette (gleiche Maßlinie) ein Maß, das bei vorn bzw. hinten anschließt?</summary>
     private static (bool vorn, bool hinten) Nachbarn(Zeichnung z, Bemassung m, Vec2 vorn, Vec2 hinten)
