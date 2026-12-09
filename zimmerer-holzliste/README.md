@@ -192,6 +192,8 @@ Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
 - **📷 Fotoknopf** (Vorschau): Oben rechts auf der Baustellen-Seite. Öffnet direkt die Kamera; jedes Foto geht verkleinert
   (1600 px) ins Team der Baustelle nach `Materialliste/Fotos/JJJJ-MM-TT/`. Nach dem Foto geht die Kamera gleich wieder
   auf, „Zurück“ beendet. Ohne Netz warten die Fotos auf dem Handy und gehen später automatisch hoch.
+  Im Rapport und in der Doku holt **„👥 Aus Baustellen-Fotos“** sie wieder: Vorschaubilder nach Tagen (neueste zuerst),
+  antippen = auswählen, lange drücken = groß ansehen, dann „✓ n Fotos übernehmen“. Noch wartende Fotos (⏳) sind auch dabei.
 - **📍 Objektadresse → Google Maps:** oben links auf der Baustellen-Seite. Die Adresse liest die App aus dem Teamnamen
   („25-00661 - BV Ahornstr. 11 Eichenau …“ → „Ahornstr. 11 Eichenau“); in den Kopfdaten kann man sie von Hand eintragen
   (geht vor und wird ans Team mitgegeben). Ohne erkennbare Adresse kein Knopf.

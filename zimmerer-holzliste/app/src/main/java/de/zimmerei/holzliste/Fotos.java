@@ -29,7 +29,7 @@ final class Fotos {
 
     static final int REQ_FOTO = 79;
     static final String ORDNER = "Materialliste/Fotos/";
-    private static final String TRENN = "__";
+    static final String TRENN = "__";
     /** Gerade aufgenommene Datei (Kamera schreibt hierhin) und Zähler dieser Runde. */
     private static String kameraDatei;
     private static int dieseRunde;

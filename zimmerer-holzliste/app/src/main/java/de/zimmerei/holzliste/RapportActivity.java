@@ -873,6 +873,16 @@ public class RapportActivity extends Activity {
         r.addView(kam, halb(true));
         r.addView(gal, halb(false));
         k.addView(r, zeile(0));
+        // 👥 aus den Baustellen-Fotos (📷-Knopf der Baustelle → Team „Materialliste/Fotos“)
+        Button bau = knopf("👥  Aus Baustellen-Fotos", Ui.WEISS, Ui.GRUEN, true);
+        bau.setTextSize(15);
+        bau.setOnClickListener(v -> FotoAuswahl.zeigen(this, baustelle, dateien -> {
+            for (File f : dateien) fotoUebernehmen(Uri.fromFile(f));
+            Toast.makeText(this, "📷 " + dateien.size() + (dateien.size() == 1 ? " Foto" : " Fotos") + " übernommen", Toast.LENGTH_SHORT).show();
+            geaendert();
+            speichern(true);
+        }));
+        k.addView(bau, zeile(0));
         return k;
     }
 

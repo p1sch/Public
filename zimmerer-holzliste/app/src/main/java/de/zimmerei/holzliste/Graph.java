@@ -434,6 +434,34 @@ public class Graph {
         anfrage("PUT", BASIS + "/me/drive/root:/Apps/Materialliste/" + name + ":/content", inhalt, "application/json", null);
     }
 
+    /** Inhalt eines Unterordners per Pfad (z. B. „Materialliste/Fotos“); leer, wenn es ihn nicht gibt. */
+    public List<JSONObject> kinder(String drive, String ordner, String pfad) throws IOException {
+        List<JSONObject> out = new ArrayList<>();
+        String url = item(drive, ordner, pfad) + ":/children?$select=id,name,size,folder,file,lastModifiedDateTime&$top=200";
+        try {
+            while (url != null) {
+                JSONObject o = anfrage("GET", url, null, null, null).json();
+                JSONArray a = o.optJSONArray("value");
+                if (a != null) for (int i = 0; i < a.length(); i++) if (a.optJSONObject(i) != null) out.add(a.optJSONObject(i));
+                url = o.optString("@odata.nextLink", null);
+                if ("".equals(url)) url = null;
+            }
+        } catch (Fehler f) {
+            if (f.code == 404) return out;
+            throw f;
+        }
+        return out;
+    }
+
+    /** Kleines Vorschaubild einer Datei (Microsoft rechnet es aus); null, wenn es keins gibt. */
+    public byte[] vorschau(String drive, String itemId) throws IOException {
+        try {
+            return anfrage("GET", BASIS + "/drives/" + drive + "/items/" + itemId + "/thumbnails/0/medium/content", null, null, null).body;
+        } catch (Fehler f) {
+            return null;
+        }
+    }
+
     public byte[] laden(String drive, String itemId) throws IOException {
         return anfrage("GET", BASIS + "/drives/" + drive + "/items/" + itemId + "/content", null, null, null).body;
     }

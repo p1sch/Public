@@ -115,6 +115,24 @@ public class TeamsTest {
                 for (Eintrag e : dateien.values()) if (ohneQuery.contains("/items/" + e.id + "/")) return new Graph.Antwort(200, e.daten, null);
                 return json(404, "{}");
             }
+            if (ohneQuery.contains("/thumbnails/")) return json(404, "{}"); // Vorschaubilder kann das Nachbau-M365 nicht
+            if (ohneQuery.startsWith("/drives/") && ohneQuery.endsWith(":/children")) {
+                String drive = ohneQuery.split("/")[2];
+                String rest = ohneQuery.substring(ohneQuery.indexOf(":/") + 2, ohneQuery.length() - ":/children".length());
+                String prefix = drive + "/" + URLDecoder.decode(rest.replace("+", "%2B"), "UTF-8") + "/";
+                try {
+                JSONArray v = new JSONArray();
+                java.util.Set<String> ordner = new java.util.LinkedHashSet<>();
+                for (Map.Entry<String, Eintrag> d : dateien.entrySet()) {
+                    if (!d.getKey().startsWith(prefix)) continue;
+                    String r = d.getKey().substring(prefix.length());
+                    if (r.contains("/")) { if (ordner.add(r.substring(0, r.indexOf('/')))) v.put(new JSONObject().put("name", r.substring(0, r.indexOf('/'))).put("folder", new JSONObject())); }
+                    else v.put(new JSONObject().put("id", d.getValue().id).put("name", r).put("file", new JSONObject()).put("size", d.getValue().daten.length));
+                }
+                if (v.length() == 0) return json(404, "{\"error\":{\"message\":\"itemNotFound\"}}");
+                return json(200, new JSONObject().put("value", v).toString());
+                } catch (org.json.JSONException ex) { throw new IOException(ex); }
+            }
             if (ohneQuery.startsWith("/drives/") && ohneQuery.contains(":/")) {
                 String drive = ohneQuery.split("/")[2];
                 String rest = ohneQuery.substring(ohneQuery.indexOf(":/") + 2);
