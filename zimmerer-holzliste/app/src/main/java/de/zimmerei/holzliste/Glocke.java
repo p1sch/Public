@@ -391,7 +391,8 @@ public final class Glocke {
             return;
         }
         Map<String, String[]> kanaele = new LinkedHashMap<>(); // teamId/kanal → {teamId, kanalId, teamName}
-        String chatSchluessel = Chat.eingerichtet(c) ? Chat.teamId(c) + "/" + Chat.kanalId(c) : "";
+        try { Chat.festEinrichten(c, g); } catch (IOException ignoriert) { /* nächstes Mal */ }
+        String chatSchluessel = Chat.festEingerichtet(c) ? Chat.teamId(c) + "/" + Chat.kanalId(c) : "";
         if (!chatSchluessel.isEmpty()) kanaele.put(chatSchluessel, new String[]{Chat.teamId(c), Chat.kanalId(c), "💬 " + Chat.name(c)});
         for (Holzliste h : Storage.alle(c))
             if (TeamSync.verknuepft(h)) kanaele.put(h.teamId + "/" + h.teamKanal, new String[]{h.teamId, h.teamKanal, h.teamName});

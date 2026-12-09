@@ -130,6 +130,7 @@ public class FreigabeTest {
         // Der Chef: Glocke zeigt die Anfrage, auffällige Benachrichtigung (bleibt stehen)
         Activity chef = als("chef-1", "Leo Chef");
         Chat.einrichten(chef, "t1", "k1", "Firma");
+        Einstellungen.prefs(chef).edit().putBoolean(Chat.FEST, true).apply();
         Glocke.Stand s = Glocke.abrufen(chef);
         Glocke.Eintrag e = null;
         for (Glocke.Eintrag x : s.eintraege) if (Glocke.FREIGABE.equals(x.art)) e = x;
@@ -213,6 +214,7 @@ public class FreigabeTest {
         Freigabe.anfragen(c, TeamSync.graph(c), "t1", "k1", "Firma", "Kran für Donnerstag mieten?", new Graph.Person("chef-1", "Leo Chef"));
         Activity chef = als("chef-1", "Leo Chef");
         Chat.einrichten(chef, "t1", "k1", "Firma › Mitarbeiter-Chat");
+        Einstellungen.prefs(chef).edit().putBoolean(Chat.FEST, true).apply();
         ChatActivity a = Robolectric.buildActivity(ChatActivity.class).setup().get();
         ErstesUpdateTest.warten(() -> {
             for (View x : TeamsTest.alle(a.getWindow().getDecorView()))

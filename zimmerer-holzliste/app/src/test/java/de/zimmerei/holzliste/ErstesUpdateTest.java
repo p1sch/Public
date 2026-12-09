@@ -203,6 +203,7 @@ public class ErstesUpdateTest {
     public void teamChatAusDerBaustelleMitUmschalter() throws Exception {
         Activity c = ctx();
         Chat.einrichten(c, "firma", "chat-kanal", "Firma › Mitarbeiter-Chat");
+        Einstellungen.prefs(c).edit().putBoolean(Chat.FEST, true).apply();
         ChatActivity.testGraph = new Graph(chatFake, () -> "a");
         Intent i = new Intent(c, ChatActivity.class).putExtra(ChatActivity.EXTRA_TEAM, "bv-team")
                 .putExtra(ChatActivity.EXTRA_KANAL, "bv-kanal").putExtra(ChatActivity.EXTRA_NAME, "EFH Huber – Dachstuhl");

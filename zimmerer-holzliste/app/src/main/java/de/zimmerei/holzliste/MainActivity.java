@@ -353,7 +353,7 @@ public class MainActivity extends Activity {
             gross.setOnClickListener(v -> neueBaustelleWaehlen());
             return;
         }
-        int n = Chat.eingerichtet(this) ? Chat.ungelesen(this) : 0;
+        int n = Chat.festEingerichtet(this) ? Chat.ungelesen(this) : 0;
         gross.setText(n > 0 ? "💬  Chat   ·   " + (n > 99 ? "99+" : n) + " neu" : "💬  Chat");
         gross.setBackground(Ui.rounded(n > 0 ? CHAT_GRUEN_DUNKEL : CHAT_GRUEN, 0, Ui.dp(this, 12), 0));
         gross.setOnClickListener(v -> startActivity(new Intent(this, ChatActivity.class)));

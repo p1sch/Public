@@ -177,10 +177,10 @@ public class EinstellungenActivity extends Activity {
                         .setMessage("Die Baustellen bleiben auf dem Handy. Der Abgleich mit den Teams pausiert, bis du dich wieder anmeldest.")
                         .setPositiveButton("Abmelden", (d, w) -> { TeamsKonto.abmelden(this); aufbauen(); })
                         .setNegativeButton("Abbrechen", null).show());
-        zeile(k, "💬 Firmen-Chat: Kanal wählen", Chat.eingerichtet(this) ? Chat.name(this)
-                : "Noch keiner – z. B. einen Kanal „Mitarbeiter-Chat“ im Firmen-Team", v -> {
+        zeile(k, "💬 Firmen-Chat", "Fest im Team „" + Chat.FEST_TEAM + "“ › General"
+                + (Chat.festEingerichtet(this) ? " ✓" : " – wird beim ersten Öffnen eingerichtet"), v -> {
             if (!TeamsKonto.angemeldet(this)) { startActivity(new Intent(this, TeamsActivity.class)); return; }
-            startActivity(new Intent(this, ChatActivity.class).putExtra(ChatActivity.EXTRA_KANAL_WAEHLEN, true));
+            startActivity(new Intent(this, ChatActivity.class));
         });
         Graph.Person fa = Einstellungen.freigabeAn(this);
         zeile(k, "🟠 Freigaben gehen an", fa == null ? "Wird bei der ersten Anfrage gewählt" : fa.name + " (antippen zum Zurücksetzen)", v -> {
@@ -253,6 +253,8 @@ public class EinstellungenActivity extends Activity {
         k = karte("⏱  Stunden");
         zeile(k, "Soll-Stunden pro Woche", Fmt.num(Zeiten.sollWoche(this)) + " h (0 = keine Soll-Anzeige)", v -> zahlDialog("Soll-Stunden pro Woche",
                 Zeiten.sollWoche(this), "h", x -> { Zeiten.setSollWoche(this, x); aufbauen(); }));
+        uhrzeit(k, "Vorauswahl Beginn", "beim Stunden-Eintragen", Einstellungen.ZEIT_VON, Einstellungen.zeitVon(this));
+        uhrzeit(k, "Vorauswahl Ende", "beim Stunden-Eintragen", Einstellungen.ZEIT_BIS, Einstellungen.zeitBis(this));
         schalter(k, "▶ Stoppuhr (Kommen / Gehen live)", "Ein: beim Kommen und Gehen stempeln. Aus: nach Feierabend die Stunden in einem Rutsch eintragen",
                 Einstellungen.STOPPUHR, false);
         schalter(k, "⏱ „Stunden geschrieben?“", "Mo–Fr nach Feierabend erinnern – nur wenn noch eingestempelt oder nichts eingetragen",
@@ -505,5 +507,14 @@ public class EinstellungenActivity extends Activity {
                         .setPositiveButton("OK", null).show();
             }
         }
+    }
+
+    /** Zeile mit Uhrzeit, antippen öffnet die Uhr. */
+    private void uhrzeit(LinearLayout k, String titel, String info, String key, int min) {
+        zeile(k, titel, String.format(java.util.Locale.GERMANY, "%02d:%02d Uhr – %s", min / 60, min % 60, info), v ->
+                new android.app.TimePickerDialog(this, (tp, h, m) -> {
+                    Einstellungen.setzeZeit(this, key, h * 60 + m);
+                    aufbauen();
+                }, min / 60, min % 60, true).show());
     }
 }

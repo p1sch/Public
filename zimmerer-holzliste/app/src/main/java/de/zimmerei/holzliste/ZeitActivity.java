@@ -480,17 +480,12 @@ public class ZeitActivity extends Activity {
             z = new Zeiteintrag();
             Calendar c = Calendar.getInstance(Locale.GERMANY);
             c.setTimeInMillis(jetzt());
-            // Vorschlag: Zeiten wie beim letzten Arbeitstag (sonst 7–16 Uhr, 30 min Pause) – meist nur noch bestätigen
+            // Vorschlag: Beginn und Ende aus den Einstellungen (Vorauswahl, Standard 7–16 Uhr), Pause wie beim
+            // letzten Arbeitstag (sonst 30 min) – meist nur noch bestätigen
             Zeiteintrag letzter = null;
             for (Zeiteintrag x : alle) if (!x.istAbwesenheit() && !x.laeuft() && (letzter == null || x.start > letzter.start)) letzter = x;
-            int vonMin = 7 * 60, bisMin = 16 * 60, pauseMin = 30;
-            if (letzter != null) {
-                Calendar a = Calendar.getInstance(Locale.GERMANY); a.setTimeInMillis(letzter.start);
-                Calendar b = Calendar.getInstance(Locale.GERMANY); b.setTimeInMillis(letzter.ende);
-                vonMin = a.get(Calendar.HOUR_OF_DAY) * 60 + a.get(Calendar.MINUTE);
-                bisMin = b.get(Calendar.HOUR_OF_DAY) * 60 + b.get(Calendar.MINUTE);
-                pauseMin = letzter.pauseMin;
-            }
+            int vonMin = Einstellungen.zeitVon(this), bisMin = Einstellungen.zeitBis(this);
+            int pauseMin = letzter != null ? letzter.pauseMin : 30;
             c.set(Calendar.HOUR_OF_DAY, vonMin / 60); c.set(Calendar.MINUTE, vonMin % 60); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
             z.start = c.getTimeInMillis();
             c.set(Calendar.HOUR_OF_DAY, bisMin / 60); c.set(Calendar.MINUTE, bisMin % 60);

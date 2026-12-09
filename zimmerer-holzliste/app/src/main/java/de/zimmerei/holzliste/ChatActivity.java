@@ -36,7 +36,6 @@ import java.util.Locale;
 /** 💬 Firmen-Chat wie eine WhatsApp-Gruppe – im Hintergrund ein Kanal in Microsoft Teams. */
 public class ChatActivity extends Activity {
 
-    static final String EXTRA_KANAL_WAEHLEN = "kanal_waehlen";
     static final long TAKT = 5000;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -75,7 +74,7 @@ public class ChatActivity extends Activity {
     private String aktTeam() { return imTeam ? teamT : Chat.teamId(this); }
     private String aktKanal() { return imTeam ? kanalT : Chat.kanalId(this); }
     private String aktName() { return imTeam ? nameT : Chat.name(this); }
-    private boolean aktiv() { return imTeam ? hatTeam() : Chat.eingerichtet(this); }
+    private boolean aktiv() { return imTeam ? hatTeam() : Chat.festEingerichtet(this); }
 
     /** Zwischen Team-Chat und Firmen-Chat umschalten. */
     void umschalten(boolean team) {
@@ -130,7 +129,7 @@ public class ChatActivity extends Activity {
             }
             knopfTeam.setOnClickListener(v -> umschalten(true));
             knopfAlle.setOnClickListener(v -> {
-                if (!Chat.eingerichtet(this)) { Toast.makeText(this, "Firmen-Chat erst in den Einstellungen wählen (⚙️ → Microsoft Teams)", Toast.LENGTH_LONG).show(); return; }
+                if (!Chat.festEingerichtet(this)) { Toast.makeText(this, "Firmen-Chat noch nicht bereit (Team „" + Chat.FEST_TEAM + "“ › General)", Toast.LENGTH_LONG).show(); return; }
                 umschalten(false);
             });
             LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, Ui.dp(this, 38), 2);
@@ -220,7 +219,7 @@ public class ChatActivity extends Activity {
         root.addView(leiste);
         setContentView(root);
 
-        if (getIntent().getBooleanExtra(EXTRA_KANAL_WAEHLEN, false) || (!imTeam && TeamsKonto.angemeldet(this) && !Chat.eingerichtet(this))) kanalWaehlen();
+        festEinrichten();
     }
 
     @Override
@@ -243,7 +242,8 @@ public class ChatActivity extends Activity {
         boolean an = TeamsKonto.angemeldet(this) || testGraph != null;
         eingabe.setEnabled(an && aktiv());
         if (!an) leer.setText("Für den Chat mit Microsoft anmelden:\nauf der Startseite den Teams-Knopf antippen.");
-        else if (!aktiv()) leer.setText("Noch kein Chat-Kanal gewählt.\n⋮ → „Kanal wählen“");
+        else if (!aktiv()) leer.setText(festFehlt ? "Firmen-Chat: Du bist nicht im Team „" + Chat.FEST_TEAM + "“.\nBitte im Büro aufnehmen lassen."
+                : "Firmen-Chat wird eingerichtet …\n(Team „" + Chat.FEST_TEAM + "“ › General)");
         else if (nachrichten.isEmpty()) leer.setText(laedt ? "Wird geladen …" : "Noch keine Nachrichten.\nSchreib die erste!");
         leer.setVisibility(nachrichten.isEmpty() ? View.VISIBLE : View.GONE);
     }
@@ -366,7 +366,7 @@ public class ChatActivity extends Activity {
 
     /** 📎: Foto, Bild, Datei – oder eine Freigabe anfragen. */
     void anhangMenue() {
-        if (!aktiv()) { Toast.makeText(this, "Erst einen Chat-Kanal wählen", Toast.LENGTH_SHORT).show(); return; }
+        if (!aktiv()) { Toast.makeText(this, "Firmen-Chat noch nicht bereit", Toast.LENGTH_SHORT).show(); return; }
         String[] w = {"📷  Foto aufnehmen", "🖼  Bild aus der Galerie", "📄  Datei (PDF, Excel …)", "🟠  Freigabe anfragen …", "📋  Freigaben-Archiv"};
         new AlertDialog.Builder(this).setItems(w, (d, i) -> {
             if (i == 0) kamera();
@@ -536,44 +536,28 @@ public class ChatActivity extends Activity {
                 }).show();
     }
 
-    /** Team und Kanal für den Chat wählen (z. B. „Firma › Mitarbeiter-Chat“). */
-    void kanalWaehlen() {
-        if (!TeamsKonto.angemeldet(this) && testGraph == null) {
-            startActivity(new Intent(this, TeamsActivity.class));
-            return;
-        }
-        Toast.makeText(this, "Teams werden geladen …", Toast.LENGTH_SHORT).show();
-        TeamSync.imHintergrund(() -> graph().meineTeams(), (teams, f) -> {
-            if (f != null || teams == null) { Toast.makeText(this, "Teams nicht erreichbar: " + (f == null ? "" : f.getMessage()), Toast.LENGTH_LONG).show(); return; }
-            String[] namen = new String[teams.size()];
-            for (int i = 0; i < teams.size(); i++) namen[i] = teams.get(i).name;
-            new AlertDialog.Builder(this).setTitle("In welchem Team ist der Chat?")
-                    .setItems(namen, (d, w) -> {
-                        Graph.Team t = teams.get(w);
-                        TeamSync.imHintergrund(() -> graph().kanaele(t.id), (kanaele, f2) -> {
-                            if (f2 != null || kanaele == null) { Toast.makeText(this, "Kanäle nicht erreichbar", Toast.LENGTH_LONG).show(); return; }
-                            String[] kn = new String[kanaele.size()];
-                            for (int i = 0; i < kanaele.size(); i++) kn[i] = kanaele.get(i).optString("displayName");
-                            new AlertDialog.Builder(this).setTitle("Welcher Kanal ist der Chat?")
-                                    .setMessage(kanaele.isEmpty() ? "Tipp: In Teams einen Kanal „Mitarbeiter-Chat“ anlegen." : null)
-                                    .setItems(kn, (d2, w2) -> {
-                                        Chat.einrichten(this, t.id, kanaele.get(w2).optString("id"), t.name + " › " + kn[w2]);
-                                        imTeam = false;
-                                        schalterZeigen();
-                                        nachrichten.clear();
-                                        adapter.notifyDataSetChanged();
-                                        setTitle("💬 " + aktName());
-                                        zustandZeigen();
-                                        abrufen();
-                                    }).setNegativeButton("Abbrechen", null).show();
-                        });
-                    }).setNegativeButton("Abbrechen", null).show();
+    /** Firmen-Chat fest auf Team „Mitarbeiter“ › General stellen (einmalig, im Hintergrund). */
+    private boolean festSucht, festFehlt;
+
+    void festEinrichten() {
+        if (Chat.festEingerichtet(this) || (!TeamsKonto.angemeldet(this) && testGraph == null)) return;
+        festSucht = true;
+        TeamSync.imHintergrund(() -> Chat.festEinrichten(this, graph()), (ok, f) -> {
+            festSucht = false;
+            festFehlt = f == null && !Boolean.TRUE.equals(ok);
+            if (f != null) Toast.makeText(this, "Teams nicht erreichbar: " + f.getMessage(), Toast.LENGTH_LONG).show();
+            if (Boolean.TRUE.equals(ok) && !imTeam) {
+                nachrichten.clear();
+                adapter.notifyDataSetChanged();
+                setTitle("💬 " + aktName());
+                abrufen();
+            }
+            zustandZeigen();
         });
     }
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(0, 1, 0, "Kanal wählen …");
         menu.add(0, 2, 1, "In Teams öffnen");
         menu.add(0, 3, 2, "📋 Freigaben-Archiv");
         return true;
@@ -582,7 +566,6 @@ public class ChatActivity extends Activity {
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         if (item.getItemId() == android.R.id.home) { finish(); return true; }
-        if (item.getItemId() == 1) { kanalWaehlen(); return true; }
         if (item.getItemId() == 3) { startActivity(new Intent(this, FreigabenActivity.class)); return true; }
         if (item.getItemId() == 2) {
             Intent app = getPackageManager().getLaunchIntentForPackage("com.microsoft.teams");

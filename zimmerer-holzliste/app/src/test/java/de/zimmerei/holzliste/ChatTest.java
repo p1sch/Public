@@ -107,6 +107,7 @@ public class ChatTest {
         ChatActivity.testGraph = g;
         Glocke.testModus = true;
         Chat.einrichten(c, "firma", "chat-kanal", "Firma › Mitarbeiter-Chat");
+        Einstellungen.prefs(c).edit().putBoolean(Chat.FEST, true).apply();
         return c;
     }
 

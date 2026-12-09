@@ -181,7 +181,8 @@ Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
 - **📝 Notiz oben** (Vorschau): Die Notiz steht direkt unter der Arbeitsanweisung über die ganze Breite, gut lesbar bis zu
   4 Zeilen; Material rückt dafür nach unten. Ist sie leer, steht dort ein schmales Feld „📝 Notiz – antippen zum Schreiben“.
 - **✍ Stunden nach Feierabend** (Vorschau): Statt live Kommen/Gehen zu stempeln, trägt man abends die Stunden in einem
-  Rutsch ein (Tag, Kommen, Gehen, Pause, Baustelle, Tätigkeit) – vorgeschlagen werden die Zeiten vom letzten Arbeitstag.
+  Rutsch ein (Tag, Kommen, Gehen, Pause, Baustelle, Tätigkeit) – Beginn und Ende sind vorausgewählt (⚙️ Einstellungen →
+  Stunden → „Vorauswahl Beginn/Ende“, Standard 7:00–16:00), die Pause wie am letzten Arbeitstag.
   Die Stunden-Kachel auf der Baustelle öffnet gleich das Eintragen und bleibt klein unter „Weitere Bereiche“. Die
   Feierabend-Erinnerung öffnet ebenfalls direkt das Eintragen. Wer die Stoppuhr will: Einstellungen → Stunden → „▶ Stoppuhr“.
 - **📷 Fotoknopf** (Vorschau): Oben rechts auf der Baustellen-Seite. Öffnet direkt die Kamera; jedes Foto geht verkleinert
@@ -224,8 +225,9 @@ lange auf eine Nachricht drücken zum **Antworten** oder Kopieren. Neue Nachrich
 solange der Chat offen ist; der Chat-Knopf zeigt die Zahl der ungelesenen Nachrichten.
 
 Im Hintergrund ist der Chat ein **Kanal in Microsoft Teams** (kein eigener Server, alles bleibt in Microsoft 365,
-keine zusätzlichen Rechte nötig). Einmalig unter ⚙️ Einstellungen → 👥 Microsoft Teams → **💬 Firmen-Chat: Kanal wählen**
-das Team und den Kanal auswählen (z. B. in Teams einen Kanal „Mitarbeiter-Chat“ im Firmen-Team anlegen).
+keine zusätzlichen Rechte nötig). Der Chat läuft **fest im Team „Mitarbeiter“, Kanal „General“** (Allgemein) – die App
+richtet ihn beim ersten Öffnen selbst ein, eine Auswahl gibt es nicht mehr. Wer nicht Mitglied im Team „Mitarbeiter“ ist,
+sieht einen Hinweis.
 Wer nur Teams benutzt, schreibt im selben Kanal mit. **@Erwähnungen im Chat sind echte Teams-Erwähnungen** –
 sie erscheinen in der 🔔 Glocke, im 📱 Widget und auch in der Teams-App wie jede andere Erwähnung.
 

@@ -180,6 +180,35 @@ public final class Chat {
     public static String kanalId(Context c) { return prefs(c).getString(KANAL, ""); }
     public static String name(Context c) { return prefs(c).getString(NAME, "Firmen-Chat"); }
 
+    /** Der Firmen-Chat läuft fest im Team „Mitarbeiter“, Kanal „General“ (Allgemein) – keine Auswahl mehr. */
+    public static final String FEST_TEAM = "Mitarbeiter";
+    static final String FEST = "chat_fest";
+
+    public static boolean festEingerichtet(Context c) { return eingerichtet(c) && prefs(c).getBoolean(FEST, false); }
+
+    /**
+     * Team „Mitarbeiter“ und dessen Kanal „General“ suchen und als Firmen-Chat eintragen (im Hintergrund aufrufen).
+     * false, wenn es das Team für den Angemeldeten nicht gibt (kein Mitglied).
+     */
+    public static boolean festEinrichten(Context c, Graph g) throws java.io.IOException {
+        if (festEingerichtet(c)) return true;
+        Graph.Team t = null;
+        for (Graph.Team x : g.meineTeams()) if (x.name != null && x.name.trim().equalsIgnoreCase(FEST_TEAM)) { t = x; break; }
+        if (t == null) return false;
+        JSONObject k = null;
+        for (JSONObject x : g.kanaele(t.id)) {
+            String n = x.optString("displayName").trim();
+            if (n.equalsIgnoreCase("General") || n.equalsIgnoreCase("Allgemein")) { k = x; break; }
+        }
+        if (k == null) k = g.standardKanal(t.id); // Standardkanal heißt je nach Sprache anders
+        String kanal = k.optString("id");
+        if (kanal.isEmpty()) return false;
+        if (t.id.equals(teamId(c)) && kanal.equals(kanalId(c))) prefs(c).edit().putString(NAME, t.name + " › " + k.optString("displayName", "General")).apply();
+        else einrichten(c, t.id, kanal, t.name + " › " + k.optString("displayName", "General"));
+        prefs(c).edit().putBoolean(FEST, true).apply();
+        return true;
+    }
+
     public static void einrichten(Context c, String teamId, String kanalId, String name) {
         prefs(c).edit().putString(TEAM, teamId).putString(KANAL, kanalId).putString(NAME, name).apply();
         speicher(c).edit().clear().apply();

@@ -73,4 +73,19 @@ public class FeierabendTest {
         assertTrue(ShadowDialog.getLatestDialog() != null && ShadowDialog.getLatestDialog().isShowing());
         ScreenshotTest.png(ShadowDialog.getLatestDialog().getWindow().getDecorView(), "61_stunden_eintragen_dialog");
     }
+
+    @Test
+    public void vorauswahlAusDenEinstellungen() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        Einstellungen.setzeZeit(c, Einstellungen.ZEIT_VON, 6 * 60 + 30);
+        Einstellungen.setzeZeit(c, Einstellungen.ZEIT_BIS, 15 * 60 + 15);
+        ZeitActivity a = Robolectric.buildActivity(ZeitActivity.class,
+                new Intent(c, ZeitActivity.class).putExtra(ZeitActivity.EXTRA_EINTRAGEN, true)).setup().get();
+        ShadowLooper.idleMainLooper();
+        android.app.Dialog d = ShadowDialog.getLatestDialog();
+        assertNotNull(d);
+        View w = d.getWindow().getDecorView();
+        assertNotNull("Beginn vorausgewählt", GlockeTest.textMit(w, "06:30"));
+        assertNotNull("Ende vorausgewählt", GlockeTest.textMit(w, "15:15"));
+    }
 }
