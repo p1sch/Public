@@ -146,6 +146,7 @@ public class MainActivity extends Activity {
         knoepfeAnzeigen();
         glockeAbrufen();
         Fotos.hochladenImHintergrund(this, null);
+        TaetigkeitWahl.abgleichenImHintergrund(this, null); // gemeinsame Tätigkeiten aus dem Team „Mitarbeiter“
         erinnerungEinrichten();
         if (Einstellungen.teamsAutomatisch(this)) TeamSync.anstossen(this); // offene Änderungen und Postausgang ins Team
     }

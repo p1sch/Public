@@ -24,35 +24,128 @@ import java.util.Set;
 
 /**
  * 🔨 Tätigkeit wählen: oben Suche, darunter die 4 zuletzt benutzten, dann alle (A–Z). Was es noch nicht gibt,
- * fügt man über die Suche mit „＋ hinzufügen“ dazu – eigene bleiben in der Liste (lange drücken = entfernen).
+ * fügt man über die Suche mit „＋ hinzufügen“ dazu. Die Liste ist eine gemeinsame Firmenliste im Team „Mitarbeiter“
+ * (lange drücken = für alle entfernen).
  */
 final class TaetigkeitWahl {
     private TaetigkeitWahl() {}
 
     interface Gewaehlt { void gewaehlt(String taetigkeit); }
 
-    static final String EIGENE = "taetigkeiten_eigene";
     static final int ZULETZT = 4;
 
-    // ---------------------------------------------------------------- Daten
+    // ---------------------------------------------------------------- Daten: gemeinsame Firmenliste
 
-    static List<String> eigene(Context c) {
+    /**
+     * Die Firmenliste liegt im Team „Mitarbeiter“ (Dateien → General → Materialliste/Taetigkeiten.json) und gilt für alle.
+     * Auf dem Handy: zuletzt geladener Stand plus noch nicht hochgeladene Änderungen (ohne Netz wird später nachgeholt).
+     */
+    static final String PFAD = "Materialliste/Taetigkeiten.json";
+    static final String FIRMA = "taetigkeiten_firma", NEU = "taetigkeiten_neu", WEG = "taetigkeiten_weg";
+    /** Früher: nur auf diesem Handy – wird einmalig in die Firmenliste übernommen. */
+    static final String EIGENE = "taetigkeiten_eigene";
+
+    private static List<String> liste(Context c, String key) {
         List<String> l = new ArrayList<>();
-        for (String s : Einstellungen.prefs(c).getString(EIGENE, "").split("\n")) if (!s.trim().isEmpty()) l.add(s.trim());
+        for (String s : Einstellungen.prefs(c).getString(key, "").split("\n")) if (!s.trim().isEmpty()) l.add(s.trim());
         return l;
     }
 
-    static void hinzufuegen(Context c, String t) {
-        List<String> l = eigene(c);
-        for (String x : l) if (x.equalsIgnoreCase(t)) return;
-        l.add(t);
-        Einstellungen.prefs(c).edit().putString(EIGENE, android.text.TextUtils.join("\n", l)).apply();
+    private static void speichern(Context c, String key, List<String> l) {
+        Einstellungen.prefs(c).edit().putString(key, android.text.TextUtils.join("\n", l)).apply();
     }
 
-    static void entfernen(Context c, String t) {
-        List<String> l = eigene(c);
-        l.remove(t);
-        Einstellungen.prefs(c).edit().putString(EIGENE, android.text.TextUtils.join("\n", l)).apply();
+    private static boolean enthaelt(List<String> l, String t) {
+        for (String x : l) if (x.equalsIgnoreCase(t)) return true;
+        return false;
+    }
+
+    private static void weg(List<String> l, String t) {
+        for (int i = l.size() - 1; i >= 0; i--) if (l.get(i).equalsIgnoreCase(t)) l.remove(i);
+    }
+
+    private static synchronized void altesUebernehmen(Context c) {
+        List<String> alt = liste(c, EIGENE);
+        if (alt.isEmpty()) return;
+        List<String> neu = liste(c, NEU);
+        for (String t : alt) if (!enthaelt(neu, t)) neu.add(t);
+        speichern(c, NEU, neu);
+        Einstellungen.prefs(c).edit().remove(EIGENE).apply();
+    }
+
+    /** Die Firmenliste, wie sie dieses Handy gerade kennt (inkl. eigener, noch nicht hochgeladener Änderungen). */
+    static synchronized List<String> firma(Context c) {
+        altesUebernehmen(c);
+        List<String> l = liste(c, FIRMA);
+        for (String t : liste(c, NEU)) if (!enthaelt(l, t)) l.add(t);
+        for (String t : liste(c, WEG)) weg(l, t);
+        return l;
+    }
+
+    static synchronized void hinzufuegen(Context c, String t) {
+        List<String> w = liste(c, WEG); weg(w, t); speichern(c, WEG, w);
+        List<String> n = liste(c, NEU); if (!enthaelt(n, t)) n.add(t); speichern(c, NEU, n);
+    }
+
+    static synchronized void entfernen(Context c, String t) {
+        List<String> n = liste(c, NEU); weg(n, t); speichern(c, NEU, n);
+        List<String> w = liste(c, WEG); if (!enthaelt(w, t)) w.add(t); speichern(c, WEG, w);
+    }
+
+    /** Mit dem Team „Mitarbeiter“ abgleichen (im Hintergrund aufrufen). false = Team nicht da. */
+    static boolean abgleichen(Context c, Graph g) throws java.io.IOException {
+        altesUebernehmen(c);
+        String[] o = Chat.firmenOrdner(c, g);
+        if (o == null) return false;
+        for (int versuch = 0; versuch < 3; versuch++) {
+            List<String> neu, wegL;
+            synchronized (TaetigkeitWahl.class) { neu = liste(c, NEU); wegL = liste(c, WEG); }
+            Graph.Datei d = g.datei(o[0], o[1], PFAD);
+            List<String> team = new ArrayList<>();
+            if (d != null) {
+                try {
+                    org.json.JSONArray a = new org.json.JSONObject(new String(g.laden(o[0], d.id), java.nio.charset.StandardCharsets.UTF_8))
+                            .optJSONArray("taetigkeiten");
+                    if (a != null) for (int i = 0; i < a.length(); i++) if (!a.optString(i).trim().isEmpty()) team.add(a.optString(i).trim());
+                } catch (org.json.JSONException e) { /* kaputt – wird neu geschrieben */ }
+            }
+            List<String> ziel = new ArrayList<>(team);
+            for (String t : neu) if (!enthaelt(ziel, t)) ziel.add(t);
+            for (String t : wegL) weg(ziel, t);
+            if (!ziel.equals(team) || d == null) {
+                try {
+                    org.json.JSONObject j = new org.json.JSONObject();
+                    j.put("taetigkeiten", new org.json.JSONArray(ziel));
+                    j.put("hinweis", "Gemeinsame Tätigkeiten der Materialliste-App – bitte nur in der App ändern.");
+                    g.hochladen(o[0], o[1], PFAD, j.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8), "application/json",
+                            d == null ? "" : d.eTag);
+                } catch (Graph.Fehler f) {
+                    if (f.code == 412 || f.code == 409) continue; // gleichzeitig geändert – neu lesen und nochmal
+                    throw f;
+                } catch (org.json.JSONException e) {
+                    throw new java.io.IOException(e);
+                }
+            }
+            synchronized (TaetigkeitWahl.class) {
+                speichern(c, FIRMA, ziel);
+                List<String> n2 = liste(c, NEU); n2.removeAll(neu); speichern(c, NEU, n2);
+                List<String> w2 = liste(c, WEG); w2.removeAll(wegL); speichern(c, WEG, w2);
+            }
+            return true;
+        }
+        return true;
+    }
+
+    private static volatile boolean laeuft;
+
+    static void abgleichenImHintergrund(Context c, Runnable danach) {
+        if (laeuft || (!TeamsKonto.angemeldet(c) && TeamSync.testGraph == null)) return;
+        laeuft = true;
+        Context app = c.getApplicationContext();
+        TeamSync.imHintergrund(() -> abgleichen(app, TeamSync.graph(app)), (ok, f) -> {
+            laeuft = false;
+            if (danach != null) danach.run();
+        });
     }
 
     /** Die zuletzt benutzten Tätigkeiten (neueste zuerst, ohne Doppelte). */
@@ -71,7 +164,7 @@ final class TaetigkeitWahl {
     static List<String> alle(Context c, List<Zeiteintrag> eintraege) {
         Set<String> s = new LinkedHashSet<>();
         Collections.addAll(s, Zeiten.TAETIGKEITEN);
-        s.addAll(eigene(c));
+        s.addAll(firma(c));
         for (Zeiteintrag z : eintraege) if (z.taetigkeit != null && !z.taetigkeit.trim().isEmpty()) s.add(z.taetigkeit.trim());
         List<String> l = new ArrayList<>(s);
         Collator col = Collator.getInstance(Locale.GERMANY);
@@ -105,7 +198,7 @@ final class TaetigkeitWahl {
             liste.removeAllViews();
             String q = suche.getText().toString().trim();
             String ql = q.toLowerCase(Locale.GERMANY);
-            List<String> eigene = eigene(a);
+            List<String> eigene = firma(a);
             if (q.isEmpty()) {
                 List<String> z = zuletzt(eintraege, ZULETZT);
                 if (!z.isEmpty()) {
@@ -120,15 +213,16 @@ final class TaetigkeitWahl {
                 if (t.equalsIgnoreCase(q)) genau = true;
                 boolean eigen = eigene.contains(t);
                 liste.addView(zeile(a, t, false, () -> { d.dismiss(); ok.gewaehlt(t); }, !eigen ? null : () ->
-                        new AlertDialog.Builder(a).setTitle("„" + t + "“ aus der Liste entfernen?")
-                                .setMessage("Bereits eingetragene Stunden behalten ihre Tätigkeit.")
-                                .setPositiveButton("Entfernen", (x, w) -> { entfernen(a, t); neu[0].run(); })
+                        new AlertDialog.Builder(a).setTitle("„" + t + "“ aus der Firmenliste entfernen?")
+                                .setMessage("Die Liste gilt für alle in der Firma. Bereits eingetragene Stunden behalten ihre Tätigkeit.")
+                                .setPositiveButton("Entfernen", (x, w) -> { entfernen(a, t); neu[0].run(); abgleichenImHintergrund(a, null); })
                                 .setNegativeButton("Abbrechen", null).show()));
             }
             if (!q.isEmpty() && !genau) {
                 liste.addView(zeile(a, "＋  „" + q + "“ hinzufügen", true, () -> {
                     hinzufuegen(a, q);
-                    Toast.makeText(a, "„" + q + "“ zur Liste hinzugefügt", Toast.LENGTH_SHORT).show();
+                    abgleichenImHintergrund(a, null);
+                    Toast.makeText(a, "„" + q + "“ zur Firmenliste hinzugefügt", Toast.LENGTH_SHORT).show();
                     d.dismiss();
                     ok.gewaehlt(q);
                 }, null), 0);
@@ -141,6 +235,8 @@ final class TaetigkeitWahl {
         });
         neu[0].run();
         d.show();
+        // neuesten Stand der Firmenliste holen und Liste auffrischen
+        abgleichenImHintergrund(a, () -> { if (d.isShowing()) neu[0].run(); });
         return d;
     }
 

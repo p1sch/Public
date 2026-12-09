@@ -95,6 +95,8 @@ public class TeamsTest {
             }
             if (ohneQuery.matches("/teams/[^/]+/members")) return json(200, "{\"value\":[{\"userId\":\"max-1\",\"displayName\":\"Max Muster\"},"
                     + "{\"userId\":\"azubi-2\",\"displayName\":\"Tim Azubi\"},{\"userId\":\"eva-3\",\"displayName\":\"Eva Büro\"}]}");
+            if (ohneQuery.matches("/teams/[^/]+/channels") && m.equals("GET"))
+                return json(200, "{\"value\":[" + obj("id", "kanal-" + ohneQuery.split("/")[2], "displayName", "General") + "]}");
             if (ohneQuery.matches("/teams/[^/]+/primaryChannel")) return json(200, obj("id", "kanal-" + ohneQuery.split("/")[2], "displayName", "Allgemein").toString());
             if (ohneQuery.matches("/teams/[^/]+/channels/[^/]+/filesFolder")) {
                 String t = ohneQuery.split("/")[2];

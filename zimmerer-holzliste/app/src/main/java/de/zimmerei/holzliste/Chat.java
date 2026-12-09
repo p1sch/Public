@@ -196,10 +196,12 @@ public final class Chat {
         for (Graph.Team x : g.meineTeams()) if (x.name != null && x.name.trim().equalsIgnoreCase(FEST_TEAM)) { t = x; break; }
         if (t == null) return false;
         JSONObject k = null;
-        for (JSONObject x : g.kanaele(t.id)) {
-            String n = x.optString("displayName").trim();
-            if (n.equalsIgnoreCase("General") || n.equalsIgnoreCase("Allgemein")) { k = x; break; }
-        }
+        try {
+            for (JSONObject x : g.kanaele(t.id)) {
+                String n = x.optString("displayName").trim();
+                if (n.equalsIgnoreCase("General") || n.equalsIgnoreCase("Allgemein")) { k = x; break; }
+            }
+        } catch (Graph.Fehler f) { /* Kanalliste nicht lesbar – dann den Standardkanal nehmen */ }
         if (k == null) k = g.standardKanal(t.id); // Standardkanal heißt je nach Sprache anders
         String kanal = k.optString("id");
         if (kanal.isEmpty()) return false;
@@ -207,6 +209,18 @@ public final class Chat {
         else einrichten(c, t.id, kanal, t.name + " › " + k.optString("displayName", "General"));
         prefs(c).edit().putBoolean(FEST, true).apply();
         return true;
+    }
+
+    /** Dateiordner des Teams „Mitarbeiter“ (Kanal General) – dort liegen gemeinsame Firmen-Daten wie die Tätigkeiten. */
+    static String[] firmenOrdner(Context c, Graph g) throws java.io.IOException {
+        if (!festEinrichten(c, g)) return null;
+        String schluessel = teamId(c) + "/" + kanalId(c);
+        SharedPreferences p = prefs(c);
+        if (schluessel.equals(p.getString("chat_ordner_fuer", "")) && !p.getString("chat_drive", "").isEmpty())
+            return new String[]{p.getString("chat_drive", ""), p.getString("chat_ordner", "")};
+        String[] o = g.dateiOrdner(teamId(c), kanalId(c));
+        p.edit().putString("chat_ordner_fuer", schluessel).putString("chat_drive", o[0]).putString("chat_ordner", o[1]).apply();
+        return o;
     }
 
     public static void einrichten(Context c, String teamId, String kanalId, String name) {

@@ -71,7 +71,7 @@ public class TaetigkeitWahlTest {
         ShadowLooper.idleMainLooper();
         GlockeTest.textMit(w, "＋  „Gerüst stellen“ hinzufügen").performClick();
         assertEquals("Gerüst stellen", gewaehlt[0]);
-        assertTrue(TaetigkeitWahl.eigene(c).contains("Gerüst stellen"));
+        assertTrue(TaetigkeitWahl.firma(c).contains("Gerüst stellen"));
         assertTrue(TaetigkeitWahl.alle(c, new ArrayList<>()).contains("Gerüst stellen"));
     }
 
@@ -82,5 +82,47 @@ public class TaetigkeitWahlTest {
             for (int i = 0; i < g.getChildCount(); i++) { EditText e = findeSuche(g.getChildAt(i)); if (e != null) return e; }
         }
         return null;
+    }
+
+    @Test
+    public void firmenlisteUeberTeamMitarbeiter() throws Exception {
+        Context c = RuntimeEnvironment.getApplication();
+        TeamsTest.FakeM365 m365 = new TeamsTest.FakeM365();
+        m365.team("ma", "Mitarbeiter");
+        m365.team("t1", "EFH Huber");
+        TeamSync.testGraph = new Graph(m365, () -> "zugang");
+        try {
+            Graph g = TeamSync.testGraph;
+            // Handy A: altes eigenes wird übernommen, Neues hinzugefügt
+            Einstellungen.prefs(c).edit().putString(TaetigkeitWahl.EIGENE, "Gaube").apply();
+            TaetigkeitWahl.hinzufuegen(c, "Gerüst stellen");
+            assertTrue(TaetigkeitWahl.abgleichen(c, g));
+            String datei = null;
+            for (String k : m365.dateien.keySet()) if (k.endsWith("Materialliste/Taetigkeiten.json")) datei = k;
+            assertNotNull("Datei im Team Mitarbeiter: " + m365.dateien.keySet(), datei);
+            String inhalt = new String(m365.dateien.get(datei).daten, java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(inhalt, inhalt.contains("Gerüst stellen") && inhalt.contains("Gaube"));
+
+            // Handy B (frisch): bekommt die Liste, entfernt „Gaube“
+            Einstellungen.prefs(c).edit().remove(TaetigkeitWahl.FIRMA).remove(TaetigkeitWahl.NEU).remove(TaetigkeitWahl.WEG).apply();
+            assertTrue(TaetigkeitWahl.abgleichen(c, g));
+            assertTrue(TaetigkeitWahl.firma(c).contains("Gerüst stellen"));
+            TaetigkeitWahl.entfernen(c, "Gaube");
+            assertTrue(TaetigkeitWahl.abgleichen(c, g));
+            inhalt = new String(m365.dateien.get(datei).daten, java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(inhalt, !inhalt.contains("Gaube") && inhalt.contains("Gerüst stellen"));
+
+            // ohne Netz: bleibt vorgemerkt und geht beim nächsten Mal hoch
+            TaetigkeitWahl.hinzufuegen(c, "Kranarbeit");
+            m365.offline = true;
+            try { TaetigkeitWahl.abgleichen(c, g); } catch (java.io.IOException erwartet) { /* kein Netz */ }
+            assertTrue(TaetigkeitWahl.firma(c).contains("Kranarbeit"));
+            m365.offline = false;
+            assertTrue(TaetigkeitWahl.abgleichen(c, g));
+            inhalt = new String(m365.dateien.get(datei).daten, java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(inhalt, inhalt.contains("Kranarbeit"));
+        } finally {
+            TeamSync.testGraph = null;
+        }
     }
 }
