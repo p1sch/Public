@@ -25,6 +25,8 @@ Der Schwerpunkt liegt jetzt auf **2D-Detailzeichnungen und Eingabeplänen**. Der
   - Automatische Sicherung jede Minute; nach einem Absturz wird die Wiederherstellung angeboten.
   - `.bak`-Kopie beim Speichern.
 - **Ausgabe:**
+  - **Planblätter:** mehrere Zeichnungen in verschiedenen Maßstäben auf einem Blatt (Reiter „Pläne“).
+  - **Drucken** im Maßstab über den Windows-Druckdialog.
   - **PDF** mit Rahmen und Plankopf, DIN A4 bis A0, als Vektorgrafik.
   - **DXF** (R12) für Architekt und Statiker.
 - **Beispiele:** im Menü Zeichnung gibt es einen Wandaufbau in Holzrahmenbau (Detail) und einen Grundriss (Plan).

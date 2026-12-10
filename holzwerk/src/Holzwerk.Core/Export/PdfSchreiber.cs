@@ -7,7 +7,7 @@ namespace Holzwerk.Core.Export;
 /// Minimaler PDF-Schreiber (PDF 1.4) für Vektorpläne: Linien, Bézierkurven, Flächen, Text in Helvetica.
 /// Koordinaten in Millimetern, Ursprung unten links.
 /// </summary>
-public sealed class PdfSchreiber
+public sealed class PdfSchreiber : IPlanZeichner
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     private const double Pt = 72 / 25.4;
@@ -24,7 +24,7 @@ public sealed class PdfSchreiber
 
     private static string F(double v) => Math.Round(v, 4).ToString("0.####", Inv);
 
-    public PdfSchreiber Farbe(string hex, bool fuellung = false)
+    public IPlanZeichner Farbe(string hex, bool fuellung = false)
     {
         var (r, g, b) = Rgb(hex);
         _s.Append($"{F(r)} {F(g)} {F(b)} {(fuellung ? "rg" : "RG")}\n");
@@ -39,28 +39,28 @@ public sealed class PdfSchreiber
         return (H(0) / 255.0, H(2) / 255.0, H(4) / 255.0);
     }
 
-    public PdfSchreiber Strich(double breiteMm) { _s.Append($"{F(breiteMm)} w\n"); return this; }
+    public IPlanZeichner Strich(double breiteMm) { _s.Append($"{F(breiteMm)} w\n"); return this; }
 
     /// <summary>Strichmuster in mm; leer = durchgezogen.</summary>
-    public PdfSchreiber Muster(params double[] mm)
+    public IPlanZeichner Muster(params double[] mm)
     {
         _s.Append('[').Append(string.Join(' ', mm.Select(F))).Append("] 0 d\n");
         return this;
     }
 
-    public PdfSchreiber Linie(double x1, double y1, double x2, double y2)
+    public IPlanZeichner Linie(double x1, double y1, double x2, double y2)
     {
         _s.Append($"{F(x1)} {F(y1)} m {F(x2)} {F(y2)} l S\n");
         return this;
     }
 
-    public PdfSchreiber Rechteck(double x, double y, double b, double h, bool fuellen = false)
+    public IPlanZeichner Rechteck(double x, double y, double b, double h, bool fuellen = false)
     {
         _s.Append($"{F(x)} {F(y)} {F(b)} {F(h)} re {(fuellen ? "f" : "S")}\n");
         return this;
     }
 
-    public PdfSchreiber Pfad(IReadOnlyList<(double x, double y)> p, bool schliessen, bool fuellen)
+    public IPlanZeichner Pfad(IReadOnlyList<(double x, double y)> p, bool schliessen, bool fuellen)
     {
         if (p.Count == 0) return this;
         _s.Append($"{F(p[0].x)} {F(p[0].y)} m\n");
@@ -70,7 +70,7 @@ public sealed class PdfSchreiber
     }
 
     /// <summary>Kreisbogen gegen den Uhrzeigersinn (Bogenmaß) als Bézierkurven.</summary>
-    public PdfSchreiber Bogen(double mx, double my, double r, double start, double ende)
+    public IPlanZeichner Bogen(double mx, double my, double r, double start, double ende)
     {
         var n = Math.Max(1, (int)Math.Ceiling((ende - start) / (Math.PI / 2) - 1e-9));
         var d = (ende - start) / n;
@@ -90,7 +90,7 @@ public sealed class PdfSchreiber
     }
 
     /// <summary>Text, Größe = Schriftgröße in mm (nicht Versalhöhe), Position = Grundlinie, ausgerichtet nach ausrichtung (0 links, 0,5 Mitte, 1 rechts).</summary>
-    public PdfSchreiber Text(double x, double y, string text, double groesseMm, double winkelRad = 0, double ausrichtung = 0, bool fett = false)
+    public IPlanZeichner Text(double x, double y, string text, double groesseMm, double winkelRad = 0, double ausrichtung = 0, bool fett = false)
     {
         if (string.IsNullOrEmpty(text)) return this;
         var breite = text.Sum(Zeichnen.Schrift.Zeichenbreite) * groesseMm;

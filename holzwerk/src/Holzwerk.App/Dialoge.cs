@@ -65,7 +65,7 @@ public static class Dialoge
     }
 
     /// <summary>Plan-Einstellungen und Plankopf. Rückgabe null = abgebrochen.</summary>
-    public static PlanEinstellungen? Plan(Window? owner, Projekt p, string planinhalt)
+    public static PlanEinstellungen? Plan(Window? owner, Projekt p, string planinhalt, string titel = "Plan als PDF")
     {
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
@@ -98,7 +98,7 @@ public static class Dialoge
         var nr = Feld("Plan-Nr.", new TextBox { Text = k.PlanNummer });
         var idx = Feld("Index", new TextBox { Text = k.Index });
 
-        var w = Fenster(owner, "Plan als PDF", grid, out _, 480);
+        var w = Fenster(owner, titel, grid, out _, 480);
         if (w.ShowDialog() != true) return null;
         k.Bauvorhaben = bv.Text;
         k.Bauort = ort.Text;
@@ -113,6 +113,34 @@ public static class Dialoge
             Format = (Blattformat)format.SelectedItem, Hochformat = hoch.IsChecked == true,
             MitPlankopf = kopf.IsChecked == true, Planinhalt = inhalt.Text,
         };
+    }
+
+    /// <summary>Angaben im Plankopf, die für alle Blätter gelten. Rückgabe false = abgebrochen.</summary>
+    public static bool Plankopf(Window? owner, Projekt p)
+    {
+        var panel = new StackPanel();
+        TextBox Feld(string name, string wert)
+        {
+            panel.Children.Add(new TextBlock { Text = name, Margin = new Thickness(0, 5, 0, 1) });
+            var tb = new TextBox { Text = wert };
+            panel.Children.Add(tb);
+            return tb;
+        }
+        var k = p.Plankopf;
+        var bv = Feld("Bauvorhaben", string.IsNullOrWhiteSpace(k.Bauvorhaben) ? p.Name : k.Bauvorhaben);
+        var ort = Feld("Bauort", k.Bauort);
+        var bh = Feld("Bauherr", p.Bauherr);
+        var ev = Feld("Entwurfsverfasser", k.Entwurfsverfasser);
+        var firma = Feld("Firma", k.Firma);
+        var gez = Feld("Gezeichnet", k.Gezeichnet);
+        if (Fenster(owner, "Plankopf", panel, out _).ShowDialog() != true) return false;
+        k.Bauvorhaben = bv.Text;
+        k.Bauort = ort.Text;
+        p.Bauherr = bh.Text;
+        k.Entwurfsverfasser = ev.Text;
+        k.Firma = firma.Text;
+        k.Gezeichnet = gez.Text;
+        return true;
     }
 
     public sealed record DxfWahl(double Einheit, bool AlsUnterlage, bool ZumNullpunkt);

@@ -66,6 +66,7 @@ public partial class MainWindow : Window
         _editor.Geaendert += Aktualisiere;
         _editor.TextGewuenscht += TextEingeben;
         Flaeche.Editor = _editor;
+        Blattansicht.Editor = _editor;
         Flaeche.MausBewegt += p => Koordinaten.Text = $"x {p.X,9:0.#}  y {p.Y,9:0.#}";
         Flaeche.TextDoppelklick += TextBearbeiten;
         Flaeche.RaumDoppelklick += RaumBearbeiten;
@@ -404,6 +405,7 @@ public partial class MainWindow : Window
                 case Key.S: Speichern(false); e.Handled = true; return;
                 case Key.O: Oeffnen_Click(this, e); e.Handled = true; return;
                 case Key.N: Neu_Click(this, e); e.Handled = true; return;
+                case Key.P when Keyboard.Modifiers.HasFlag(ModifierKeys.Shift): Drucken_Click(this, e); e.Handled = true; return;
                 case Key.P: PdfExport_Click(this, e); e.Handled = true; return;
                 case Key.I: DxfImport_Click(this, e); e.Handled = true; return;
                 case Key.A when !FokusInTextfeld && ZeichnenAktiv: _editor.AllesAuswaehlen(); e.Handled = true; return;
@@ -553,6 +555,7 @@ public partial class MainWindow : Window
         if (Projekt.Zeichnungen.Count <= 1) { MessageBox.Show("Die letzte Zeichnung kann nicht gelöscht werden.", "Holzwerk"); return; }
         if (MessageBox.Show($"Zeichnung „{z.Name}“ löschen?", "Holzwerk", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         Projekt.Zeichnungen.Remove(z);
+        foreach (var b in Projekt.Blaetter) b.Fenster.RemoveAll(f => f.Zeichnung == z.Id);
         _editor.Waehle(Projekt.Zeichnungen[0]);
         _editor.Fertig($"Zeichnung „{z.Name}“ gelöscht");
         Flaeche.AllesZeigen();
@@ -725,6 +728,10 @@ public partial class MainWindow : Window
         Kantholz: 60;160 ändert den Querschnitt · Parallele: Zahl = Abstand
         Kreis: Zahl = Radius · Drehen: Zahl = Winkel · Maß: Zahl = Abstand der Maßlinie
 
+        PLÄNE (Reiter „Pläne (Blatt)“)
+        Mehrere Zeichnungen in eigenem Maßstab auf ein Blatt setzen, mit der Maus verschieben,
+        Entf nimmt sie vom Blatt · Strg+P PDF · Strg+Umschalt+P Drucken
+
         ANSICHT
         Mausrad: Zoom · Mittlere Maustaste oder Leertaste + linke Maustaste: verschieben
         Pos1: alles zeigen · F3 Fang · F8 Ortho · F9 Raster
@@ -801,8 +808,24 @@ public partial class MainWindow : Window
     private void SpeichernUnter_Click(object sender, RoutedEventArgs e) => Speichern(true);
     private void Beenden_Click(object sender, RoutedEventArgs e) => Close();
 
+    private bool BlattAktiv => BlattReiter.IsSelected && Projekt.Blaetter.Count > 0;
+
+    /// <summary>Im Reiter „Pläne“ das Blatt drucken, sonst die aktive Zeichnung.</summary>
+    private void Drucken_Click(object sender, RoutedEventArgs e)
+    {
+        if (BlattAktiv) { Blattansicht.Drucken(); return; }
+        var z = _editor.Zeichnung;
+        if (Dialoge.Plan(this, Projekt, z.Name, "Drucken") is not { } einst) return;
+        _editor.Fertig("Plankopf geändert");
+        if (Plan.Pruefe(z, einst) is { } warnung &&
+            MessageBox.Show(warnung + "\n\nTrotzdem drucken?", "Holzwerk", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+        Druck.Drucke(this, $"{Projekt.Name} - {z.Name}", einst.Format, einst.Hochformat, ziel => Plan.Inhalt(ziel, Projekt, z, einst));
+    }
+
     private void PdfExport_Click(object sender, RoutedEventArgs e)
     {
+        if (BlattAktiv) { Blattansicht.Pdf(false); return; }
         var z = _editor.Zeichnung;
         var einst = Dialoge.Plan(this, Projekt, z.Name);
         if (einst is null) return;
@@ -938,8 +961,8 @@ public partial class MainWindow : Window
     private void Reiter_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!ReferenceEquals(e.OriginalSource, Reiter)) return;
-        if (Reiter.SelectedIndex == 1) Lade3D();
-        else Flaeche.Focus();
+        if (Reiter.SelectedIndex == 2) Lade3D();
+        else if (ZeichnenAktiv) Flaeche.Focus();
     }
 
     private void Lade3D()

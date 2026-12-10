@@ -1,4 +1,5 @@
 using Holzwerk.Core.Assistenten;
+using Holzwerk.Core.Export;
 using Holzwerk.Core.Zeichnen;
 
 namespace Holzwerk.Core.Modell;
@@ -13,6 +14,9 @@ public sealed class Projekt
 
     /// <summary>2D-Zeichnungen: Details, Grundrisse, Schnitte, Ansichten.</summary>
     public List<Zeichnung> Zeichnungen { get; set; } = [];
+
+    /// <summary>Planblätter mit einer oder mehreren Zeichnungen.</summary>
+    public List<Blatt> Blaetter { get; set; } = [];
 
     /// <summary>Angaben für den Plankopf.</summary>
     public Plankopf Plankopf { get; set; } = new();

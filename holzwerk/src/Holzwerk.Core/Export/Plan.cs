@@ -73,12 +73,15 @@ public static class Plan
     {
         var (bb, hh) = Groesse(e.Format, e.Hochformat);
         pdf.NeueSeite(bb, hh);
+        Inhalt(pdf, p, z, e);
+    }
+
+    /// <summary>Plan auf ein leeres Blatt zeichnen (PDF, Druck).</summary>
+    public static void Inhalt(IPlanZeichner pdf, Projekt p, Zeichnung z, PlanEinstellungen e)
+    {
         var bereich = Zeichenbereich(e);
 
-        // Rahmen
-        pdf.Farbe("#000000").Strich(0.5).Muster().Rechteck(bereich.MinX, bereich.MinY, bereich.Breite, bereich.Hoehe);
-        // Schnittmarke / Faltmarke für Heftrand
-        pdf.Strich(0.18).Linie(5, hh / 2, 10, hh / 2);
+        ZeichneRahmen(pdf, Groesse(e.Format, e.Hochformat).h, bereich);
 
         // Platz für die Zeichnung: über dem Plankopf, oder links daneben, je nachdem, wo mehr Platz ist
         var aus = e.Ausschnitt ?? z.Ausdehnung();
@@ -96,13 +99,20 @@ public static class Plan
             }
             var ursprung = new Vec2(nutz.Mitte.X - b / 2, nutz.Mitte.Y - h / 2);
             Vec2 T(Vec2 w) => ursprung + (w - new Vec2(aus.MinX, aus.MinY)) * (1 / m);
-            ZeichnePrimitive(pdf, Darstellung.Alle(z), T, m, aus.Erweitert(1));
+            ZeichnePrimitive(pdf, Darstellung.Alle(z), T, m);
         }
 
-        if (e.MitPlankopf) ZeichneKopf(pdf, p, z, e, bereich);
+        if (e.MitPlankopf) ZeichneKopf(pdf, p, e.Planinhalt ?? z.Name, $"1:{z.Massstab:0.##}", p.Plankopf.PlanNummer, p.Plankopf.Index, e.Datum, bereich);
     }
 
-    private static void ZeichnePrimitive(PdfSchreiber pdf, IEnumerable<Primitiv> prims, Func<Vec2, Vec2> T, double m, Rahmen clip)
+    internal static void ZeichneRahmen(IPlanZeichner pdf, double hoehe, Rahmen bereich)
+    {
+        pdf.Farbe("#000000").Strich(0.5).Muster().Rechteck(bereich.MinX, bereich.MinY, bereich.Breite, bereich.Hoehe);
+        // Schnittmarke / Faltmarke für Heftrand
+        pdf.Strich(0.18).Linie(5, hoehe / 2, 10, hoehe / 2);
+    }
+
+    internal static void ZeichnePrimitive(IPlanZeichner pdf, IEnumerable<Primitiv> prims, Func<Vec2, Vec2> T, double m)
     {
         foreach (var pr in prims)
         {
@@ -139,7 +149,7 @@ public static class Plan
     }
 
     /// <summary>Schreibt Text; ein abschließendes „⁵“ (Baumaß) wird klein und hochgestellt gesetzt.</summary>
-    private static void TextMitHochzahl(PdfSchreiber pdf, double x, double y, string text, double groesse, double w, double ausr)
+    private static void TextMitHochzahl(IPlanZeichner pdf, double x, double y, string text, double groesse, double w, double ausr)
     {
         if (!text.EndsWith(Masszahl.Hoch5))
         {
@@ -160,7 +170,7 @@ public static class Plan
         pdf.Text(p1.X, p1.Y, "5", klein, w);
     }
 
-    private static void ZeichneKopf(PdfSchreiber pdf, Projekt p, Zeichnung z, PlanEinstellungen e, Rahmen bereich)
+    internal static void ZeichneKopf(IPlanZeichner pdf, Projekt p, string planinhalt, string massstab, string planNummer, string index, DateTime datum, Rahmen bereich)
     {
         var x0 = bereich.MaxX - KopfBreite;
         var y0 = bereich.MinY;
@@ -180,11 +190,11 @@ public static class Plan
         Feld("Bauvorhaben", bv + (string.IsNullOrWhiteSpace(k.Bauort) ? "" : ", " + k.Bauort), x0, KopfBreite, y, zeilen[0], true); y -= zeilen[0];
         Feld("Bauherr", p.Bauherr, x0, 100, y, zeilen[1]);
         Feld("Entwurfsverfasser", k.Entwurfsverfasser, x0 + 100, 80, y, zeilen[1]); y -= zeilen[1];
-        Feld("Planinhalt", e.Planinhalt ?? z.Name, x0, KopfBreite, y, zeilen[2], true); y -= zeilen[2];
-        Feld("Maßstab", $"1:{z.Massstab:0.##}", x0, 40, y, zeilen[3]);
-        Feld("Datum", e.Datum.ToString("dd.MM.yyyy"), x0 + 40, 45, y, zeilen[3]);
-        Feld("Plan-Nr.", k.PlanNummer, x0 + 85, 55, y, zeilen[3]);
-        Feld("Index", k.Index, x0 + 140, 40, y, zeilen[3]); y -= zeilen[3];
+        Feld("Planinhalt", planinhalt, x0, KopfBreite, y, zeilen[2], true); y -= zeilen[2];
+        Feld("Maßstab", massstab, x0, 40, y, zeilen[3]);
+        Feld("Datum", datum.ToString("dd.MM.yyyy"), x0 + 40, 45, y, zeilen[3]);
+        Feld("Plan-Nr.", planNummer, x0 + 85, 55, y, zeilen[3]);
+        Feld("Index", index, x0 + 140, 40, y, zeilen[3]); y -= zeilen[3];
         Feld("Firma", k.Firma, x0, 120, y, zeilen[4]);
         Feld("Gezeichnet", k.Gezeichnet, x0 + 120, 60, y, zeilen[4]);
 

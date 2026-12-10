@@ -26,6 +26,7 @@
                 <MenuItem Header="Speichern _unter …" Click="SpeichernUnter_Click" />
                 <Separator />
                 <MenuItem Header="Plan als _PDF …" InputGestureText="Strg+P" Click="PdfExport_Click" />
+                <MenuItem Header="D_rucken …" InputGestureText="Strg+Umschalt+P" Click="Drucken_Click" />
                 <MenuItem Header="DXF-Plan als _Unterlage einlesen …" InputGestureText="Strg+I" Click="DxfImport_Click" />
                 <MenuItem Header="Unterlage entfernen" Click="UnterlageEntfernen_Click" />
                 <MenuItem Header="Zeichnung als _DXF …" Click="DxfExport_Click" />
@@ -295,6 +296,10 @@
                         </Border>
                     </Grid>
                 </DockPanel>
+            </TabItem>
+
+            <TabItem x:Name="BlattReiter" Header="Pläne (Blatt)">
+                <local:BlattAnsicht x:Name="Blattansicht" />
             </TabItem>
 
             <!-- ================================================= 3D (Vorschau, ruht) -->
