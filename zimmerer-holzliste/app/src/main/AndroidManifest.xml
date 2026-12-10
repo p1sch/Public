@@ -3,6 +3,8 @@
 
     <!-- Microsoft Teams: Anmeldung und Abgleich -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- nur Android 8/9: Fotos in die Galerie speichern (ab Android 10 ohne Recht) -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <!-- Widget: Hintergrund-Aktualisierung bleibt nach einem Neustart des Handys eingeplant -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

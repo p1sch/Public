@@ -115,7 +115,12 @@ public class TeamsTest {
                 for (Eintrag e : dateien.values()) if (ohneQuery.contains("/items/" + e.id + "/")) return new Graph.Antwort(200, e.daten, null);
                 return json(404, "{}");
             }
-            if (ohneQuery.contains("/thumbnails/")) return json(404, "{}"); // Vorschaubilder kann das Nachbau-M365 nicht
+            if (ohneQuery.contains("/thumbnails/")) return json(404, "{}");
+            if (m.equals("DELETE") && ohneQuery.matches("/drives/[^/]+/items/[^/:]+")) {
+                String id = ohneQuery.substring(ohneQuery.lastIndexOf('/') + 1);
+                if (!dateien.values().removeIf(e -> id.equals(e.id))) return json(404, "{}");
+                return new Graph.Antwort(204, new byte[0], new HashMap<>());
+            } // Vorschaubilder kann das Nachbau-M365 nicht
             if (ohneQuery.startsWith("/drives/") && ohneQuery.endsWith(":/children")) {
                 String drive = ohneQuery.split("/")[2];
                 String rest = ohneQuery.substring(ohneQuery.indexOf(":/") + 2, ohneQuery.length() - ":/children".length());

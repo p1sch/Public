@@ -348,8 +348,8 @@ public class BaustelleActivity extends Activity {
         TextView foto = Ui.text(this, "📷", 24, Ui.TEXT, false);
         foto.setGravity(Gravity.CENTER);
         foto.setBackground(Ui.rounded(Ui.SUMME, Ui.LINIE, Ui.dp(this, 12), Ui.dp(this, 1)));
-        foto.setContentDescription("Foto aufnehmen – geht ins Team nach Materialliste/Fotos");
-        foto.setOnClickListener(v -> Fotos.aufnehmen(this, liste));
+        foto.setContentDescription("Fotos der Baustelle – nochmal 📷 tippen für die Kamera");
+        foto.setOnClickListener(v -> fotoVerwaltung());
         LinearLayout.LayoutParams lf = new LinearLayout.LayoutParams(g, g);
         lf.setMarginStart(Ui.dp(this, 12));
         zeile.addView(foto, lf);
@@ -568,6 +568,7 @@ public class BaustelleActivity extends Activity {
     protected void onDestroy() {
         if (awDialog != null && awDialog.isShowing()) awDialog.dismiss();
         awDialog = null;
+        if (fotoDialog != null && fotoDialog.isShowing()) fotoDialog.dismiss();
         super.onDestroy();
     }
 
@@ -621,7 +622,20 @@ public class BaustelleActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (Fotos.onActivityResult(this, req, res, liste, () -> { if (!isFinishing()) render(); })) return;
+        if (Fotos.onActivityResult(this, req, res, liste, () -> {
+            if (isFinishing()) return;
+            render();
+            if (Fotos.zurVerwaltung()) fotoVerwaltung(); // nach der Kamera zurück zu den Fotos
+        })) return;
         AwImport.onActivityResult(this, req, res, data, liste, this::speichern);
+    }
+
+    /** 📷: erst die Fotos der Baustelle (ansehen, speichern, senden, löschen), dort oben rechts 📷 = Kamera. */
+    private android.app.Dialog fotoDialog;
+
+    void fotoVerwaltung() {
+        if (!TeamSync.verknuepft(liste)) { Fotos.aufnehmen(this, liste); return; } // zeigt den Hinweis zum Verknüpfen
+        if (fotoDialog != null && fotoDialog.isShowing()) fotoDialog.dismiss();
+        fotoDialog = FotoAuswahl.verwalten(this, liste, () -> Fotos.aufnehmen(this, liste, true));
     }
 }

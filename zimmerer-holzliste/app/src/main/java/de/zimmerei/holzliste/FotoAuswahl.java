@@ -35,7 +35,8 @@ import java.util.concurrent.Executors;
 /**
  * 👥 Baustellen-Fotos auswählen (für Rapport und Doku): alle Fotos aus „Materialliste/Fotos“ im Team der Baustelle
  * plus die, die auf diesem Handy noch aufs Hochladen warten – als Vorschaubilder nach Tagen, neueste zuerst.
- * Antippen = auswählen, lange drücken = groß ansehen.
+ * Antippen = auswählen, lange drücken = groß ansehen. Als Verwaltung (📷 auf der Baustelle) zusätzlich: speichern
+ * in die Galerie, als Nachricht in den Team-Chat senden (mit @), löschen – und oben rechts wieder 📷 für die Kamera.
  */
 final class FotoAuswahl {
     private FotoAuswahl() {}
@@ -98,9 +99,38 @@ final class FotoAuswahl {
         return BitmapFactory.decodeByteArray(b, 0, b.length, o2);
     }
 
+    // ---------------------------------------------------------------- Aktionen der Verwaltung
+
+    static void loeschen(android.content.Context c, Foto f) throws IOException {
+        if (f.wartet()) { f.lokal.delete(); return; }
+        TeamSync.graph(c).loeschen(f.drive, f.id);
+    }
+
+    /** In die Galerie des Handys (Bilder/Materialliste). */
+    static void inGalerie(android.content.Context c, Foto f, byte[] daten) throws IOException {
+        android.content.ContentValues v = new android.content.ContentValues();
+        v.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, f.name);
+        v.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+        if (android.os.Build.VERSION.SDK_INT >= 29)
+            v.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/Materialliste");
+        android.net.Uri u = c.getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+        if (u == null) throw new IOException("Galerie nicht erreichbar");
+        try (java.io.OutputStream o = c.getContentResolver().openOutputStream(u)) {
+            if (o == null) throw new IOException("Galerie nicht erreichbar");
+            o.write(daten);
+        }
+    }
+
     // ---------------------------------------------------------------- Oberfläche
 
-    static Dialog zeigen(Activity a, Holzliste h, Uebernehmen ok) {
+    /** Rapport/Doku: Fotos auswählen und übernehmen. */
+    static Dialog zeigen(Activity a, Holzliste h, Uebernehmen ok) { return oeffnen(a, h, ok, null); }
+
+    /** 📷 auf der Baustelle: Fotos ansehen, speichern, senden, löschen – oben rechts wieder 📷 für die Kamera. */
+    static Dialog verwalten(Activity a, Holzliste h, Runnable kamera) { return oeffnen(a, h, null, kamera); }
+
+    private static Dialog oeffnen(Activity a, Holzliste h, Uebernehmen ok, Runnable kamera) {
+        boolean verwaltung = ok == null;
         Dialog d = new Dialog(a, android.R.style.Theme_Material_Light_NoActionBar);
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -110,16 +140,26 @@ final class FotoAuswahl {
         kopf.setGravity(Gravity.CENTER_VERTICAL);
         kopf.setBackgroundColor(Ui.PRIMAER);
         int p = Ui.dp(a, 16);
-        kopf.setPadding(p, Ui.dp(a, 12), Ui.dp(a, 4), Ui.dp(a, 12));
-        LinearLayout titel = new LinearLayout(a);
-        titel.setOrientation(LinearLayout.VERTICAL);
-        titel.addView(Ui.text(a, "👥 Baustellen-Fotos", 20, Ui.WEISS, true));
-        titel.addView(Ui.text(a, "Antippen = auswählen · lange drücken = groß", 13, Ui.HELL, false));
-        kopf.addView(titel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextView zu = Ui.text(a, "✕", 22, Ui.WEISS, true);
+        kopf.setPadding(Ui.dp(a, 4), Ui.dp(a, 12), p, Ui.dp(a, 12));
+        TextView zu = Ui.text(a, verwaltung ? "←" : "✕", 22, Ui.WEISS, true);
         zu.setGravity(Gravity.CENTER);
+        zu.setContentDescription("Schließen");
         zu.setOnClickListener(v -> d.dismiss());
         kopf.addView(zu, new LinearLayout.LayoutParams(Ui.dp(a, 48), Ui.dp(a, 48)));
+        LinearLayout titel = new LinearLayout(a);
+        titel.setOrientation(LinearLayout.VERTICAL);
+        titel.addView(Ui.text(a, verwaltung ? "📷 Fotos der Baustelle" : "👥 Baustellen-Fotos", 20, Ui.WEISS, true));
+        titel.addView(Ui.text(a, "Antippen = auswählen · lange drücken = groß", 13, Ui.HELL, false));
+        kopf.addView(titel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (verwaltung) {
+            // gleiche Stelle wie der 📷-Knopf der Baustelle: zweimal tippen = Kamera
+            TextView kam = Ui.text(a, "📷", 24, Ui.TEXT, false);
+            kam.setGravity(Gravity.CENTER);
+            kam.setBackground(Ui.rounded(Ui.SUMME, Ui.LINIE, Ui.dp(a, 12), Ui.dp(a, 1)));
+            kam.setContentDescription("Kamera öffnen");
+            kam.setOnClickListener(v -> { d.dismiss(); kamera.run(); });
+            kopf.addView(kam, new LinearLayout.LayoutParams(Ui.dp(a, 48), Ui.dp(a, 48)));
+        }
         root.addView(kopf);
 
         TextView status = Ui.text(a, "Fotos werden geladen …", 15, Ui.GRAU, false);
@@ -132,16 +172,23 @@ final class FotoAuswahl {
         sv.addView(inhalt);
         root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
-        Button nehmen = new Button(a);
-        nehmen.setAllCaps(false);
-        nehmen.setTextSize(17);
-        nehmen.setTextColor(Ui.WEISS);
-        nehmen.setBackground(Ui.rounded(Ui.GRUEN, Ui.GRUEN, Ui.dp(a, 12), 0));
-        nehmen.setEnabled(false);
-        nehmen.setText("Fotos antippen zum Auswählen");
+        // unten: Übernehmen (Rapport) bzw. 📷 Foto aufnehmen / Aktionen für die Auswahl (Verwaltung)
+        Button nehmen = breit(a, Ui.GRUEN);
+        LinearLayout aktionen = new LinearLayout(a);
+        Button speichern = klein(a, "⬇  Speichern", Ui.BLAU), senden = klein(a, "💬  Senden", Ui.GRUEN), weg = klein(a, "🗑  Löschen", 0xFFC62828);
+        LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, Ui.dp(a, 56), 1);
+        lp1.setMarginEnd(Ui.dp(a, 8));
+        aktionen.addView(speichern, lp1);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, Ui.dp(a, 56), 1);
+        lp2.setMarginEnd(Ui.dp(a, 8));
+        aktionen.addView(senden, lp2);
+        aktionen.addView(weg, new LinearLayout.LayoutParams(0, Ui.dp(a, 56), 1));
         LinearLayout.LayoutParams ln = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(a, 56));
         ln.setMargins(p, Ui.dp(a, 8), p, p);
         root.addView(nehmen, ln);
+        LinearLayout.LayoutParams la = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(a, 56));
+        la.setMargins(p, Ui.dp(a, 8), p, p);
+        root.addView(aktionen, la);
         d.setContentView(root);
         d.show(); // vor dem Laden – das Ergebnis prüft isShowing()
 
@@ -151,21 +198,41 @@ final class FotoAuswahl {
         d.setOnDismissListener(x -> bilder.shutdownNow());
         Runnable zaehlen = () -> {
             int n = gewaehlt.size();
-            nehmen.setEnabled(n > 0);
-            nehmen.setAlpha(n > 0 ? 1f : 0.5f);
-            nehmen.setText(n == 0 ? "Fotos antippen zum Auswählen" : "✓  " + n + (n == 1 ? " Foto" : " Fotos") + " übernehmen");
+            if (verwaltung) {
+                aktionen.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
+                nehmen.setVisibility(n > 0 ? View.GONE : View.VISIBLE);
+                nehmen.setEnabled(true);
+                nehmen.setAlpha(1f);
+                nehmen.setText("📷  Foto aufnehmen");
+                senden.setAlpha(n == 1 ? 1f : 0.5f);
+                status.setText(n == 0 ? status.getTag() == null ? status.getText() : status.getTag().toString()
+                        : n + (n == 1 ? " Foto ausgewählt" : " Fotos ausgewählt") + (n > 1 ? " · Senden geht mit einem Foto" : ""));
+            } else {
+                aktionen.setVisibility(View.GONE);
+                nehmen.setEnabled(n > 0);
+                nehmen.setAlpha(n > 0 ? 1f : 0.5f);
+                nehmen.setText(n == 0 ? "Fotos antippen zum Auswählen" : "✓  " + n + (n == 1 ? " Foto" : " Fotos") + " übernehmen");
+            }
         };
         zaehlen.run();
 
-        TeamSync.imHintergrund(() -> liste(a, h), (fotos, f) -> {
+        Runnable[] laden = {null};
+        laden[0] = () -> TeamSync.imHintergrund(() -> liste(a, h), (fotos, f) -> {
             if (!d.isShowing()) return;
-            if (f != null && (fotos == null || fotos.isEmpty())) { status.setText("Fotos nicht erreichbar: " + f.getMessage()); return; }
-            if (fotos == null || fotos.isEmpty()) {
-                status.setText(TeamSync.verknuepft(h) ? "Noch keine Fotos auf dieser Baustelle.\nOben auf der Baustellen-Seite mit 📷 aufnehmen."
-                        : "Diese Baustelle ist mit keinem Team verknüpft – Fotos aus dem 📷-Knopf landen im Team.");
-                return;
-            }
-            status.setText(fotos.size() + (fotos.size() == 1 ? " Foto" : " Fotos") + (f != null ? " (Team gerade nicht erreichbar)" : ""));
+            inhalt.removeAllViews();
+            gewaehlt.clear();
+            String text;
+            if (f != null && (fotos == null || fotos.isEmpty())) text = "Fotos nicht erreichbar: " + f.getMessage();
+            else if (fotos == null || fotos.isEmpty()) text = !TeamSync.verknuepft(h)
+                    ? "Diese Baustelle ist mit keinem Team verknüpft – Fotos aus dem 📷-Knopf landen im Team."
+                    : verwaltung ? "Noch keine Fotos auf dieser Baustelle.\nUnten oder oben rechts 📷 – los geht's."
+                    : "Noch keine Fotos auf dieser Baustelle.\nOben auf der Baustellen-Seite mit 📷 aufnehmen.";
+            else text = fotos.size() + (fotos.size() == 1 ? " Foto" : " Fotos") + " im Team unter „Materialliste/Fotos“"
+                        + (f != null ? " (Team gerade nicht erreichbar)" : "");
+            status.setText(text);
+            status.setTag(text);
+            zaehlen.run();
+            if (fotos == null || fotos.isEmpty()) return;
             int breite = a.getResources().getDisplayMetrics().widthPixels - Ui.dp(a, 14);
             int kachel = breite / 3 - Ui.dp(a, 6);
             String tagAlt = null;
@@ -218,31 +285,23 @@ final class FotoAuswahl {
                 lp.setMargins(0, 0, Ui.dp(a, 6), Ui.dp(a, 6));
                 reihe.addView(fl, lp);
                 inReihe++;
-                Runnable laden = () -> {
+                Runnable vorschauLaden = () -> {
                     try {
                         Bitmap b = vorschau(a, x, 360);
                         if (b != null) ui.post(() -> { if (d.isShowing()) iv.setImageBitmap(b); });
                     } catch (IOException | RuntimeException e) { /* bleibt grau */ }
                 };
-                if (TeamSync.synchron) laden.run(); else bilder.execute(laden);
+                if (TeamSync.synchron) vorschauLaden.run(); else if (!bilder.isShutdown()) bilder.execute(vorschauLaden);
             }
         });
+        laden[0].run();
 
         nehmen.setOnClickListener(v -> {
+            if (verwaltung) { d.dismiss(); kamera.run(); return; }
             nehmen.setEnabled(false);
             nehmen.setText("Wird übernommen …");
             List<Foto> wahl = new ArrayList<>(gewaehlt);
-            TeamSync.imHintergrund(() -> {
-                List<File> out = new ArrayList<>();
-                File dir = new File(a.getCacheDir(), "export");
-                if (!dir.exists()) dir.mkdirs();
-                for (Foto x : wahl) {
-                    File f = new File(dir, "auswahl_" + System.nanoTime() + ".jpg");
-                    try (FileOutputStream o = new FileOutputStream(f)) { o.write(daten(a, x)); }
-                    out.add(f);
-                }
-                return out;
-            }, (dateien, f) -> {
+            TeamSync.imHintergrund(() -> herunterladen(a, wahl), (dateien, f) -> {
                 if (f != null) {
                     Toast.makeText(a, "Fotos konnten nicht geladen werden: " + f.getMessage(), Toast.LENGTH_LONG).show();
                     zaehlen.run();
@@ -253,7 +312,91 @@ final class FotoAuswahl {
                 for (File x : dateien) x.delete();
             });
         });
+
+        speichern.setOnClickListener(v -> {
+            List<Foto> wahl = new ArrayList<>(gewaehlt);
+            if (android.os.Build.VERSION.SDK_INT < 29 && a.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                a.requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, 80);
+                Toast.makeText(a, "Bitte Zugriff erlauben und nochmal „Speichern“ tippen", Toast.LENGTH_LONG).show();
+                return;
+            }
+            Toast.makeText(a, "⬇ Wird gespeichert …", Toast.LENGTH_SHORT).show();
+            TeamSync.imHintergrund(() -> {
+                for (Foto x : wahl) inGalerie(a, x, daten(a, x));
+                return wahl.size();
+            }, (n, f) -> Toast.makeText(a, f != null ? "Speichern fehlgeschlagen: " + f.getMessage()
+                    : "⬇ " + n + (n == 1 ? " Foto" : " Fotos") + " in der Galerie gespeichert (Ordner „Materialliste“)", Toast.LENGTH_LONG).show());
+        });
+
+        senden.setOnClickListener(v -> {
+            if (gewaehlt.size() != 1) {
+                Toast.makeText(a, "Zum Senden genau ein Foto auswählen", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (!TeamSync.verknuepft(h)) { Toast.makeText(a, "Die Baustelle hat keinen Team-Chat", Toast.LENGTH_SHORT).show(); return; }
+            Foto x = gewaehlt.iterator().next();
+            TeamSync.imHintergrund(() -> herunterladen(a, java.util.Collections.singletonList(x)), (dateien, f) -> {
+                if (f != null) { Toast.makeText(a, "Foto nicht erreichbar: " + f.getMessage(), Toast.LENGTH_LONG).show(); return; }
+                d.dismiss();
+                // Team-Chat der Baustelle mit dem Foto als Anhang und „@“ in der Eingabe – für Fragen an jemanden
+                a.startActivity(new android.content.Intent(a, ChatActivity.class)
+                        .putExtra(ChatActivity.EXTRA_TEAM, h.teamId).putExtra(ChatActivity.EXTRA_KANAL, h.teamKanal)
+                        .putExtra(ChatActivity.EXTRA_NAME, h.teamName)
+                        .putExtra(ChatActivity.EXTRA_ANHANG, dateien.get(0).getPath())
+                        .putExtra(ChatActivity.EXTRA_ANHANG_NAME, "Foto_" + x.name));
+            });
+        });
+
+        weg.setOnClickListener(v -> {
+            List<Foto> wahl = new ArrayList<>(gewaehlt);
+            int n = wahl.size();
+            new android.app.AlertDialog.Builder(a)
+                    .setTitle(n == 1 ? "Foto löschen?" : n + " Fotos löschen?")
+                    .setMessage("Die Fotos werden auch im Team gelöscht – für alle. (In Teams/SharePoint bleibt der Papierkorb.)")
+                    .setPositiveButton("🗑  Löschen", (x, w) -> TeamSync.imHintergrund(() -> {
+                        for (Foto f : wahl) loeschen(a, f);
+                        return n;
+                    }, (r, f) -> {
+                        Toast.makeText(a, f != null ? "Löschen fehlgeschlagen: " + f.getMessage()
+                                : "🗑 " + n + (n == 1 ? " Foto" : " Fotos") + " gelöscht", Toast.LENGTH_SHORT).show();
+                        laden[0].run();
+                    }))
+                    .setNegativeButton("Abbrechen", null).show();
+        });
         return d;
+    }
+
+    private static List<File> herunterladen(android.content.Context a, List<Foto> wahl) throws IOException {
+        List<File> out = new ArrayList<>();
+        File dir = new File(a.getCacheDir(), "export");
+        if (!dir.exists()) dir.mkdirs();
+        for (Foto x : wahl) {
+            File f = new File(dir, "auswahl_" + System.nanoTime() + ".jpg");
+            try (FileOutputStream o = new FileOutputStream(f)) { o.write(daten(a, x)); }
+            out.add(f);
+        }
+        return out;
+    }
+
+    private static Button breit(Activity a, int farbe) {
+        Button b = new Button(a);
+        b.setAllCaps(false);
+        b.setTextSize(17);
+        b.setTextColor(Ui.WEISS);
+        b.setBackground(Ui.rounded(farbe, farbe, Ui.dp(a, 12), 0));
+        return b;
+    }
+
+    private static Button klein(Activity a, String text, int farbe) {
+        Button b = new Button(a);
+        b.setAllCaps(false);
+        b.setTextSize(15);
+        b.setText(text);
+        b.setTextColor(farbe);
+        b.setBackground(Ui.rounded(Ui.WEISS, farbe, Ui.dp(a, 12), Ui.dp(a, 2)));
+        b.setPadding(0, 0, 0, 0);
+        return b;
     }
 
     /** „2026-12-09“ → „Mittwoch, 09.12.2026“. */

@@ -61,6 +61,8 @@ public class ChatActivity extends Activity {
 
     /** Aus einer Baustelle geöffnet: deren Team-Kanal (dann gibt es den Schalter Team-Chat / Alle). */
     static final String EXTRA_TEAM = "team", EXTRA_KANAL = "kanal", EXTRA_NAME = "name";
+    /** Foto aus der Foto-Verwaltung: als Anhang vorbereitet, „@“ in der Eingabe (Frage an jemanden). */
+    static final String EXTRA_ANHANG = "anhang", EXTRA_ANHANG_NAME = "anhang_name";
     private String teamT = "", kanalT = "", nameT = "";
     /** true = Team-Chat der Baustelle, false = Firmen-Chat (alle). */
     private boolean imTeam;
@@ -220,6 +222,15 @@ public class ChatActivity extends Activity {
         setContentView(root);
 
         festEinrichten();
+        String vorab = in.getStringExtra(EXTRA_ANHANG);
+        if (state == null && vorab != null && new java.io.File(vorab).exists()) {
+            String n = in.getStringExtra(EXTRA_ANHANG_NAME);
+            anhangSetzen(android.net.Uri.fromFile(new java.io.File(vorab)), n == null ? "Foto.jpg" : n, true);
+            eingabe.setText("@");
+            eingabe.setSelection(1);
+            eingabe.requestFocus();
+            getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        }
     }
 
     @Override

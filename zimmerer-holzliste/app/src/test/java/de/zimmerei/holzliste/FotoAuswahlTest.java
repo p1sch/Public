@@ -69,6 +69,15 @@ public class FotoAuswahlTest {
         if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) drucke(((ViewGroup) v).getChildAt(i));
     }
 
+    static View mitBeschreibung(View v, String b) {
+        if (v.getContentDescription() != null && b.contentEquals(v.getContentDescription())) return v;
+        if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
+            View x = mitBeschreibung(((ViewGroup) v).getChildAt(i), b);
+            if (x != null) return x;
+        }
+        return null;
+    }
+
     @Test
     public void auswaehlenUndUebernehmen() throws Exception {
         Holzliste h = new Holzliste();
@@ -104,5 +113,58 @@ public class FotoAuswahlTest {
         GlockeTest.textMit(w, "✓  2 Fotos übernehmen").performClick();
         ShadowLooper.idleMainLooper();
         assertEquals(2, bekommen.size());
+    }
+
+    @Test
+    public void verwaltenSendenSpeichernLoeschen() throws Exception {
+        Holzliste h = new Holzliste();
+        h.projekt = "EFH Huber";
+        h.teamId = "t1"; h.teamName = "EFH Huber"; h.teamKanal = "k"; h.teamDrive = "d"; h.teamOrdner = "o";
+        Storage.speichern(c, h);
+        Fotos.ablegen(c, h.id, bild(0xFF8D5A2B), java.sql.Timestamp.valueOf("2026-12-08 09:15:00").getTime());
+        Fotos.ablegen(c, h.id, bild(0xFF2E7D32), java.sql.Timestamp.valueOf("2026-12-10 07:40:00").getTime());
+        assertEquals(2, Fotos.hochladen(c));
+
+        Activity a = Robolectric.buildActivity(Activity.class).setup().get();
+        boolean[] kamera = {false};
+        Dialog d = FotoAuswahl.verwalten(a, h, () -> kamera[0] = true);
+        ShadowLooper.idleMainLooper();
+        View w = d.getWindow().getDecorView();
+        assertNotNull("ohne Auswahl: Foto aufnehmen", GlockeTest.textMit(w, "📷  Foto aufnehmen"));
+        List<View> k = fotoKacheln(w, new ArrayList<>());
+        assertEquals(2, k.size());
+        k.get(0).performClick();
+        ShadowLooper.idleMainLooper();
+        assertNotNull(GlockeTest.textMit(w, "1 Foto ausgewählt"));
+        ScreenshotTest.png(w, "56_foto_verwaltung");
+
+        // 💬 Senden: Team-Chat der Baustelle mit dem Foto als Anhang und „@“
+        GlockeTest.textMit(w, "💬  Senden").performClick();
+        ShadowLooper.idleMainLooper();
+        android.content.Intent chat = org.robolectric.Shadows.shadowOf(a).getNextStartedActivity();
+        assertEquals(ChatActivity.class.getName(), chat.getComponent().getClassName());
+        assertEquals("t1", chat.getStringExtra(ChatActivity.EXTRA_TEAM));
+        assertEquals("Foto_2026-12-10_07-40-00.jpg", chat.getStringExtra(ChatActivity.EXTRA_ANHANG_NAME));
+        assertTrue(new File(chat.getStringExtra(ChatActivity.EXTRA_ANHANG)).length() > 0);
+        ChatActivity ca = Robolectric.buildActivity(ChatActivity.class, chat).setup().get();
+        ShadowLooper.idleMainLooper();
+        assertNotNull(GlockeTest.textMit(ca.getWindow().getDecorView(), "🖼  Foto_2026-12-10_07-40-00.jpg"));
+
+        // 🗑 Löschen: weg aus dem Team
+        d = FotoAuswahl.verwalten(a, h, () -> kamera[0] = true);
+        ShadowLooper.idleMainLooper();
+        w = d.getWindow().getDecorView();
+        fotoKacheln(w, new ArrayList<>()).get(1).performClick();
+        GlockeTest.textMit(w, "🗑  Löschen").performClick();
+        ShadowLooper.idleMainLooper();
+        android.app.AlertDialog frage = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        frage.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+        ShadowLooper.idleMainLooper();
+        assertEquals(1, FotoAuswahl.liste(c, h).size());
+        assertEquals(1, fotoKacheln(w, new ArrayList<>()).size());
+
+        // 📷 Foto aufnehmen unten → Kamera
+        GlockeTest.textMit(w, "📷  Foto aufnehmen").performClick();
+        assertTrue(kamera[0]);
     }
 }

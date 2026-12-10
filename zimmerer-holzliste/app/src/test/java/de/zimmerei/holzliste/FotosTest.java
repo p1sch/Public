@@ -112,6 +112,12 @@ public class FotosTest {
                 new Intent(c, BaustelleActivity.class).putExtra(BaustelleActivity.EXTRA_ID, h.id)).setup().get();
         ShadowLooper.idleMainLooper();
         GlockeTest.textMit(b.getWindow().getDecorView(), "📷").performClick();
+        ShadowLooper.idleMainLooper();
+        // erster Tipp: Foto-Verwaltung, zweiter Tipp (gleiche Stelle oben rechts): Kamera
+        assertNull("noch keine Kamera", shadowOf(b).getNextStartedActivity());
+        android.app.Dialog verw = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertNotNull(GlockeTest.textMit(verw.getWindow().getDecorView(), "📷 Fotos der Baustelle"));
+        FotoAuswahlTest.mitBeschreibung(verw.getWindow().getDecorView(), "Kamera öffnen").performClick();
         Intent kamera = shadowOf(b).getNextStartedActivity();
         assertEquals(MediaStore.ACTION_IMAGE_CAPTURE, kamera.getAction());
         assertNotNull(kamera.getParcelableExtra(MediaStore.EXTRA_OUTPUT));

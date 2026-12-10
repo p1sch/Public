@@ -453,6 +453,15 @@ public class Graph {
         return out;
     }
 
+    /** Datei im Team löschen (landet im Papierkorb von SharePoint). */
+    public void loeschen(String drive, String itemId) throws IOException {
+        try {
+            anfrage("DELETE", BASIS + "/drives/" + drive + "/items/" + itemId, null, null, null);
+        } catch (Fehler f) {
+            if (f.code != 404) throw f; // schon weg
+        }
+    }
+
     /** Kleines Vorschaubild einer Datei (Microsoft rechnet es aus); null, wenn es keins gibt. */
     public byte[] vorschau(String drive, String itemId) throws IOException {
         try {

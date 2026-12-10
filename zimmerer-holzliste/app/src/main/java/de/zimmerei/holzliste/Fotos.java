@@ -33,6 +33,12 @@ final class Fotos {
     /** Gerade aufgenommene Datei (Kamera schreibt hierhin) und Zähler dieser Runde. */
     private static String kameraDatei;
     private static int dieseRunde;
+    /** Kamera wurde aus der Foto-Verwaltung geöffnet → danach dorthin zurück. */
+    static boolean ausVerwaltung;
+    private static boolean zurueck;
+
+    /** Nach der Kamera-Runde wieder die Verwaltung zeigen? (einmalig) */
+    static boolean zurVerwaltung() { boolean z = zurueck; zurueck = false; return z; }
 
     /** Wartende Fotos: Dateien „<baustelleId>__<Name>.jpg“. */
     static File warteOrdner(Context c) {
@@ -49,7 +55,9 @@ final class Fotos {
     }
 
     /** Knopf gedrückt: Kamera öffnen (nur bei Team-Baustellen – die Fotos gehen ins Team). */
-    static void aufnehmen(Activity act, Holzliste h) {
+    static void aufnehmen(Activity act, Holzliste h) { aufnehmen(act, h, false); }
+
+    static void aufnehmen(Activity act, Holzliste h, boolean ausVerw) {
         if (!TeamSync.verknuepft(h)) {
             new android.app.AlertDialog.Builder(act).setTitle("📷 Fotos ins Team")
                     .setMessage("Die Fotos landen im Team der Baustelle unter „Materialliste/Fotos“. Diese Baustelle ist noch mit "
@@ -58,6 +66,7 @@ final class Fotos {
             return;
         }
         dieseRunde = 0;
+        ausVerwaltung = ausVerw;
         kamera(act);
     }
 
@@ -99,6 +108,8 @@ final class Fotos {
         if (dieseRunde > 0) Toast.makeText(act, "📷 " + dieseRunde + (dieseRunde == 1 ? " Foto" : " Fotos")
                 + " fürs Team gespeichert", Toast.LENGTH_SHORT).show();
         dieseRunde = 0;
+        zurueck = ausVerwaltung;
+        ausVerwaltung = false;
         geaendert.run();
         return true;
     }

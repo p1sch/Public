@@ -189,7 +189,11 @@ Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
   die Änderung vorgemerkt und später hochgeladen.
   Die Stunden-Kachel auf der Baustelle öffnet gleich das Eintragen und bleibt klein unter „Weitere Bereiche“. Die
   Feierabend-Erinnerung öffnet ebenfalls direkt das Eintragen. Wer die Stoppuhr will: Einstellungen → Stunden → „▶ Stoppuhr“.
-- **📷 Fotoknopf** (Vorschau): Oben rechts auf der Baustellen-Seite. Öffnet direkt die Kamera; jedes Foto geht verkleinert
+- **📷 Fotoknopf** (Vorschau): Oben rechts auf der Baustellen-Seite. **Erster Tipp: „📷 Fotos der Baustelle“** – alle Fotos aus
+  dem Team nach Tagen; antippen = auswählen, lange drücken = groß. Mit Auswahl unten **⬇ Speichern** (in die Galerie,
+  Ordner „Materialliste“), **💬 Senden** (ein Foto in den Team-Chat der Baustelle, mit „@“ für eine Frage an jemanden) und
+  **🗑 Löschen** (auch im Team, für alle). **Zweiter Tipp** (oben rechts an derselben Stelle) oder „📷 Foto aufnehmen“:
+  Kamera; danach geht es zurück zu den Fotos. Die Kamera speichert jedes Foto verkleinert
   (1600 px) ins Team der Baustelle nach `Materialliste/Fotos/JJJJ-MM-TT/`. Nach dem Foto geht die Kamera gleich wieder
   auf, „Zurück“ beendet. Ohne Netz warten die Fotos auf dem Handy und gehen später automatisch hoch.
   Im Rapport und in der Doku holt **„👥 Aus Baustellen-Fotos“** sie wieder: Vorschaubilder nach Tagen (neueste zuerst),
