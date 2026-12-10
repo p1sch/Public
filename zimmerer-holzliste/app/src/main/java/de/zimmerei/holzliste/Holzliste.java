@@ -24,6 +24,8 @@ public class Holzliste {
     /** Eingelesene Arbeitsanweisung: Dateiname und Datum (die PDF selbst liegt privat in der App, siehe AwImport.pdfDatei). */
     public String awDatei = "";
     public String awDatum = "";
+    /** Team-Baustelle: die Arbeitsanweisungs-PDF liegt im Team (Datei-ID im Team-Laufwerk) – so hat jeder Zugriff. */
+    public String awItem = "";
     public long geaendert;
     /** Stempel-Stand beim Laden (nicht gespeichert) – siehe Stempel.basis. */
     java.util.Map<String, java.util.List<String[]>> stempelBasis;
@@ -152,7 +154,7 @@ public class Holzliste {
     /** Felder, die diese Version nicht kennt – werden beim Speichern zurückgeschrieben. */
     JSONObject unbekannt;
     static final java.util.Set<String> BEKANNT = Unbekannt.keys("version", "id", "projekt", "kunde", "adresse", "bauteil",
-            "datum", "bearbeiter", "notiz", "awDatei", "awDatum", "geaendert", "team", "positionen", "werkzeug", "aufgaben", "rapporte", "vorschlaege");
+            "datum", "bearbeiter", "notiz", "awDatei", "awDatum", "awItem", "geaendert", "team", "positionen", "werkzeug", "aufgaben", "rapporte", "vorschlaege");
 
     public JSONObject toJson() throws JSONException {
         JSONObject o = new JSONObject();
@@ -167,6 +169,7 @@ public class Holzliste {
         o.put("notiz", notiz);
         o.put("awDatei", awDatei);
         o.put("awDatum", awDatum);
+        if (awItem != null && !awItem.isEmpty()) o.put("awItem", awItem);
         o.put("geaendert", geaendert);
         if (teamId != null && !teamId.isEmpty()) {
             JSONObject t = new JSONObject();
@@ -216,6 +219,7 @@ public class Holzliste {
         h.notiz = o.optString("notiz", "");
         h.awDatei = o.optString("awDatei", "");
         h.awDatum = o.optString("awDatum", "");
+        h.awItem = o.optString("awItem", "");
         h.geaendert = o.optLong("geaendert", 0);
         JSONObject t = o.optJSONObject("team");
         if (t != null) {

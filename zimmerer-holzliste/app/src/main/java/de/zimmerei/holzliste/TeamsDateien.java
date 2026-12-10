@@ -15,7 +15,7 @@ public final class TeamsDateien {
 
     private TeamsDateien() {}
 
-    public interface Gewaehlt { void datei(String name, byte[] inhalt); }
+    public interface Gewaehlt { void datei(String name, String id, byte[] inhalt); }
 
     /** Für Tests: statt Graph aus TeamSync. */
     static Graph testGraph;
@@ -74,7 +74,7 @@ public final class TeamsDateien {
                                     Toast.makeText(act, "PDF konnte nicht geladen werden: " + (f2 == null ? "" : f2.getMessage()), Toast.LENGTH_LONG).show();
                                     return;
                                 }
-                                gewaehlt.datei(x.optString("name"), bytes);
+                                gewaehlt.datei(x.optString("name"), x.optString("id"), bytes);
                             });
                         }
                     })

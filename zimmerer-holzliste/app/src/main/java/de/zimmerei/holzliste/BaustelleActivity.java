@@ -64,10 +64,12 @@ public class BaustelleActivity extends Activity {
         Fotos.hochladenImHintergrund(this, () -> { if (!isFinishing()) render(); });
         Holzliste neu = liste == null ? null : Storage.laden(this, liste.id);
         boolean anders = neu != null && neu.geaendert != liste.geaendert;
-        if (!astOffen && !anders) return;
-        astOffen = false;
-        if (neu != null) liste = neu;
-        render();
+        if (astOffen || anders) {
+            astOffen = false;
+            if (neu != null) liste = neu;
+            render();
+        }
+        AwImport.abgleichen(this, liste, this::speichern); // Arbeitsanweisung: fürs Team hochladen bzw. vom Team holen
     }
 
     private void speichern() {
@@ -547,6 +549,10 @@ public class BaustelleActivity extends Activity {
         }
         boolean pdf = AwImport.hatPdf(this, liste);
         if (pdf) { awAnsicht(); return; }
+        if (AwImport.imTeamZuHolen(this, liste)) { // ein Kollege hat sie eingelesen – liegt im Team
+            AwImport.holen(this, liste, true, () -> { if (!isFinishing()) awAnsicht(); });
+            return;
+        }
         java.util.List<String> punkte = new java.util.ArrayList<>();
         java.util.List<Runnable> tun = new java.util.ArrayList<>();
         if (pdf) { punkte.add("📄 PDF ansehen"); tun.add(() -> AwImport.pdfOeffnen(this, liste)); }

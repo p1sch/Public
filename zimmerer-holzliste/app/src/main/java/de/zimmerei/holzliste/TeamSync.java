@@ -193,6 +193,7 @@ public final class TeamSync {
     public static Ergebnis verknuepfen(Context c, Holzliste h, Graph.Team t) throws IOException {
         ortErmitteln(c, h, t);
         if (h.projekt == null || h.projekt.trim().isEmpty()) h.projekt = t.name;
+        h.awItem = ""; // die PDF liegt (noch) nicht in diesem Team – wird beim nächsten Öffnen hochgeladen
         Storage.schreiben(c, h, false);
         JSONObject z = new JSONObject();
         try { z.put("offen", true); } catch (JSONException ignored) {}
@@ -209,6 +210,7 @@ public final class TeamSync {
     public static void trennen(Context c, Holzliste h) {
         String id = h.id;
         h.teamId = h.teamName = h.teamKanal = h.teamDrive = h.teamOrdner = "";
+        h.awItem = "";
         Storage.schreiben(c, h, false);
         prefs(c).edit().remove(id).commit();
     }

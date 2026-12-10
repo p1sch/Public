@@ -56,7 +56,8 @@ final class AwAnsicht {
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         titel.addView(name);
-        TextView unter = Ui.text(act, "Arbeitsanweisung" + (liste.awDatum.isEmpty() ? "" : " · eingelesen am " + liste.awDatum),
+        TextView unter = Ui.text(act, "Arbeitsanweisung" + (liste.awDatum.isEmpty() ? "" : " · eingelesen am " + liste.awDatum)
+                + (liste.awItem == null || liste.awItem.isEmpty() ? "" : " · 👥 im Team"),
                 13, Ui.HELL, false);
         titel.addView(unter);
         kopf.addView(titel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));

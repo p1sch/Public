@@ -110,6 +110,7 @@ public final class Storage {
         if (h != null) for (Rapport r : h.rapporte) RapportDateien.loeschen(c, r);
         new File(dir(c), id + ".json").delete();
         new File(new File(c.getFilesDir(), "aw"), id + ".pdf").delete();
+        new File(new File(c.getFilesDir(), "aw"), id + ".item").delete();
     }
 
     public static Holzliste duplizieren(Context c, Holzliste h) {
@@ -120,6 +121,7 @@ public final class Storage {
         for (Aufgabe x : copy.aufgaben) { x.erledigt = false; x.heute = false; }
         copy.awDatei = ""; // die PDF gehört zur Original-Baustelle
         copy.awDatum = "";
+        copy.awItem = "";
         copy.vorschlagMaterial.clear(); // Vorschläge gehören zur PDF der Original-Baustelle
         copy.vorschlagAufgaben.clear();
         copy.rapporte.clear(); // Rapporte (mit Fotos und Unterschrift) gehören zur Original-Baustelle

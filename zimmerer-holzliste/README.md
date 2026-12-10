@@ -198,6 +198,11 @@ Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
   auf, „Zurück“ beendet. Ohne Netz warten die Fotos auf dem Handy und gehen später automatisch hoch.
   Im Rapport und in der Doku holt **„👥 Aus Baustellen-Fotos“** sie wieder: Vorschaubilder nach Tagen (neueste zuerst),
   antippen = auswählen, lange drücken = groß ansehen, dann „✓ n Fotos übernehmen“. Noch wartende Fotos (⏳) sind auch dabei.
+- **📄 Arbeitsanweisung fürs ganze Team** (Vorschau): Einer liest die AW ein, alle haben sie. Bei einer Team-Baustelle
+  geht die PDF (vom Handy eingelesen) ins Team nach `Materialliste/Arbeitsanweisung/`; kam sie schon aus den Team-Dateien,
+  merkt sich die App nur diese Datei. Die Kollegen bekommen die PDF beim Öffnen der Baustelle automatisch aufs Handy
+  (danach auch ohne Netz) bzw. spätestens beim Antippen von „Arbeitsanweisung“. Liest jemand eine neue AW ein, holen sich
+  alle anderen die neue. Oben in der Ansicht steht dann „👥 im Team“.
 - **📍 Objektadresse → Google Maps:** oben links auf der Baustellen-Seite. Die Adresse liest die App aus dem Teamnamen
   („25-00661 - BV Ahornstr. 11 Eichenau …“ → „Ahornstr. 11 Eichenau“); in den Kopfdaten kann man sie von Hand eintragen
   (geht vor und wird ans Team mitgegeben). Ohne erkennbare Adresse kein Knopf.

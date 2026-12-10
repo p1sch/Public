@@ -43,6 +43,7 @@ public final class AwImport {
 
     public static void starten(Activity act, int index) {
         einfuegenBei = index;
+        quelleItem = null; // vom Handy → wird nach dem Einlesen ins Team hochgeladen
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("application/pdf");
@@ -60,8 +61,9 @@ public final class AwImport {
     public static void starten(Activity act, int index, Holzliste liste, Fertig fertig) {
         if (liste != null && TeamSync.verknuepft(liste) && liste.teamDrive != null && !liste.teamDrive.isEmpty()) {
             einfuegenBei = index;
-            TeamsDateien.pdfWaehlen(act, liste, null, "Dateien · " + liste.teamName, (name, bytes) -> {
+            TeamsDateien.pdfWaehlen(act, liste, null, "Dateien · " + liste.teamName, (name, itemId, bytes) -> {
                 try {
+                    quelleItem = itemId; // liegt schon im Team – nicht nochmal hochladen
                     java.io.File f = new java.io.File(act.getCacheDir(), "aw_aus_team.pdf");
                     try (FileOutputStream out = new FileOutputStream(f)) { out.write(bytes); }
                     einlesen(act, Uri.fromFile(f), name, liste, fertig);
@@ -245,7 +247,7 @@ public final class AwImport {
                         for (Aufgabe a : erg.aufgaben) liste.aufgaben.add(a.copy());
                         aufAnz = erg.aufgaben.size();
                     }
-                    pdfUebernehmen(act, liste, dateiname);
+                    pdfUebernehmen(act, liste, dateiname, fertig);
                     fertig.geaendert();
                     int anz = 0;
                     for (Position x : neu) if (!x.isTitel()) anz++;
@@ -266,7 +268,7 @@ public final class AwImport {
         if (leer(liste.projekt)) liste.projekt = erg.projekt;
         if (leer(liste.kunde)) liste.kunde = erg.kunde;
         if (leer(liste.bauteil)) liste.bauteil = erg.bauteil;
-        pdfUebernehmen(act, liste, dateiname);
+        pdfUebernehmen(act, liste, dateiname, fertig);
         fertig.geaendert();
         int m = Vorschlaege.anzahlMaterial(liste) - vorM, a = Vorschlaege.anzahlAufgaben(liste) - vorA;
         Runnable neu = fertig::geaendert;
@@ -281,7 +283,7 @@ public final class AwImport {
         b.show();
     }
 
-    private static void pdfUebernehmen(Activity act, Holzliste liste, String dateiname) {
+    private static void pdfUebernehmen(Activity act, Holzliste liste, String dateiname, Fertig fertig) {
         File tmp = tempDatei(act, liste);
         if (dateiname != null && tmp.exists()) {
             File ziel = pdfDatei(act, liste);
@@ -289,8 +291,129 @@ public final class AwImport {
             if (tmp.renameTo(ziel)) {
                 liste.awDatei = dateiname;
                 liste.awDatum = new SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(new Date());
+                liste.awItem = quelleItem != null && TeamSync.verknuepft(liste) ? quelleItem : "";
+                merke(act, liste, liste.awItem);
+                abgleichen(act, liste, fertig); // vom Handy: gleich fürs Team hochladen
             }
         }
+        quelleItem = null;
+    }
+
+    // ------------------------------------------------------------ PDF im Team: einer liest ein, alle haben sie
+
+    /** Team-Datei, aus der gerade eingelesen wird (null = vom Handy). */
+    private static String quelleItem;
+    static final String TEAM_ORDNER = "Materialliste/Arbeitsanweisung/";
+    private static final java.util.Set<String> laufend = new java.util.HashSet<>();
+
+    /** Welche Team-Datei die PDF auf diesem Handy ist (leer = unbekannt / nur hier eingelesen). */
+    private static File merker(Context c, Holzliste liste) {
+        return new File(pdfDatei(c, liste).getParentFile(), liste.id + ".item");
+    }
+
+    private static String gemerkt(Context c, Holzliste liste) {
+        try {
+            return new String(java.nio.file.Files.readAllBytes(merker(c, liste).toPath()), "UTF-8").trim();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static void merke(Context c, Holzliste liste, String itemId) {
+        File m = merker(c, liste);
+        if (leer(itemId)) { m.delete(); return; }
+        try (FileOutputStream out = new FileOutputStream(m)) {
+            out.write(itemId.getBytes("UTF-8"));
+        } catch (Exception ignored) {}
+    }
+
+    private static boolean imTeam(Holzliste liste) {
+        return liste != null && TeamSync.verknuepft(liste) && !leer(liste.teamDrive);
+    }
+
+    /** Liegt im Team eine (neuere) PDF, die hier noch fehlt? */
+    static boolean imTeamZuHolen(Context c, Holzliste liste) {
+        return imTeam(liste) && !leer(liste.awDatei) && !leer(liste.awItem)
+                && !(pdfDatei(c, liste).exists() && liste.awItem.equals(gemerkt(c, liste)));
+    }
+
+    /** Hier eingelesen, aber noch nicht im Team? */
+    static boolean insTeamZuLaden(Context c, Holzliste liste) {
+        return imTeam(liste) && !leer(liste.awDatei) && leer(liste.awItem) && pdfDatei(c, liste).exists();
+    }
+
+    /** PDF hochladen (Ordner „Materialliste/Arbeitsanweisung“ im Team). @return Datei-ID im Team */
+    static String hochladen(Context c, Holzliste liste) throws java.io.IOException {
+        byte[] daten = java.nio.file.Files.readAllBytes(pdfDatei(c, liste).toPath());
+        String name = liste.awDatei.replaceAll("[\\\\/:*?\"<>|#%]", "_").trim();
+        if (!name.toLowerCase(Locale.ROOT).endsWith(".pdf")) name += ".pdf";
+        Graph.Datei d = TeamSync.graph(c).hochladen(liste.teamDrive, liste.teamOrdner, TEAM_ORDNER + name, daten, "application/pdf", null);
+        merke(c, liste, d.id);
+        return d.id;
+    }
+
+    /** PDF aus dem Team aufs Handy holen (für die Ansicht, auch ohne Netz auf der Baustelle). */
+    static void herunterladen(Context c, Holzliste liste) throws java.io.IOException {
+        byte[] daten = TeamSync.graph(c).laden(liste.teamDrive, liste.awItem);
+        File ziel = pdfDatei(c, liste), neu = File.createTempFile(liste.id, ".laden", ziel.getParentFile());
+        try (FileOutputStream out = new FileOutputStream(neu)) { out.write(daten); }
+        ziel.delete();
+        if (!neu.renameTo(ziel)) throw new java.io.IOException("PDF konnte nicht gespeichert werden");
+        merke(c, liste, liste.awItem);
+    }
+
+    /**
+     * Im Hintergrund: selbst eingelesene PDF ins Team hochladen bzw. die PDF eines Kollegen holen.
+     * Beim Öffnen der Baustelle aufrufen – ohne Netz passiert nichts, beim nächsten Mal klappt es.
+     */
+    static void abgleichen(Activity act, Holzliste liste, Fertig fertig) {
+        if (liste == null || !TeamsKonto.angemeldet(act) || Glocke.testModus) return;
+        if (imTeamZuHolen(act, liste)) { holen(act, liste, false, null); return; }
+        if (!insTeamZuLaden(act, liste)) return;
+        String schluessel = liste.id + "+";
+        synchronized (laufend) { if (!laufend.add(schluessel)) return; }
+        Context app = act.getApplicationContext();
+        String awDatei = liste.awDatei;
+        TeamSync.imHintergrund(() -> hochladen(app, liste), (id, f) -> {
+            synchronized (laufend) { laufend.remove(schluessel); }
+            if (f != null || id == null || !awDatei.equals(liste.awDatei) || !leer(liste.awItem)) return;
+            liste.awItem = id;
+            if (!act.isFinishing()) fertig.geaendert();
+            else try { Storage.speichern(app, liste); } catch (RuntimeException ignored) {}
+        });
+    }
+
+    /** PDF aus dem Team holen; sichtbar = mit Warte-Hinweis und Meldung bei Fehler. */
+    static void holen(Activity act, Holzliste liste, boolean sichtbar, Runnable danach) {
+        String schluessel = liste.id + "-";
+        synchronized (laufend) { if (!laufend.add(schluessel) && !sichtbar) return; }
+        AlertDialog warte = null;
+        if (sichtbar) {
+            LinearLayout l = new LinearLayout(act);
+            int p = Ui.dp(act, 24);
+            l.setPadding(p, p, p, p);
+            l.addView(new ProgressBar(act));
+            TextView t = Ui.text(act, "  Arbeitsanweisung wird aus dem Team geladen …", 15, Ui.TEXT, false);
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            l.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            warte = new AlertDialog.Builder(act).setView(l).setCancelable(false).create();
+            warte.show();
+        }
+        AlertDialog w = warte;
+        Context app = act.getApplicationContext();
+        TeamSync.imHintergrund(() -> { herunterladen(app, liste); return true; }, (ok, f) -> {
+            synchronized (laufend) { laufend.remove(schluessel); }
+            if (w != null && w.isShowing()) w.dismiss();
+            if (act.isFinishing() || !sichtbar) return;
+            if (f != null) {
+                new AlertDialog.Builder(act).setTitle("📄 " + liste.awDatei)
+                        .setMessage("Die Arbeitsanweisung liegt im Team, konnte aber gerade nicht geladen werden:\n"
+                                + f.getMessage() + "\n\nMit Netz nochmal antippen.")
+                        .setPositiveButton("OK", null).show();
+            } else if (danach != null) {
+                danach.run();
+            }
+        });
     }
 
     // ------------------------------------------------------------ PDF der Baustelle (nur privat in der App)
@@ -307,7 +430,7 @@ public final class AwImport {
     }
 
     static boolean hatPdf(Context c, Holzliste liste) {
-        return !leer(liste.awDatei) && pdfDatei(c, liste).exists();
+        return !leer(liste.awDatei) && pdfDatei(c, liste).exists() && !imTeamZuHolen(c, liste);
     }
 
     private static void kopieren(Context c, Uri von, File nach) {
