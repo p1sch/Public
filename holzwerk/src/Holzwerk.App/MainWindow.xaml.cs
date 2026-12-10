@@ -69,6 +69,7 @@ public partial class MainWindow : Window
         Flaeche.MausBewegt += p => Koordinaten.Text = $"x {p.X,9:0.#}  y {p.Y,9:0.#}";
         Flaeche.TextDoppelklick += TextBearbeiten;
         Flaeche.RaumDoppelklick += RaumBearbeiten;
+        Flaeche.AufbauDoppelklick += AufbauBearbeiten;
 
         _autosave.Tick += (_, _) => AutoSpeichern();
         _autosave.Start();
@@ -210,6 +211,7 @@ public partial class MainWindow : Window
         RaumWerkzeug => "Raum",
         WandWerkzeug => "Wand",
         SymbolWerkzeug => "Symbol",
+        AufbauWerkzeug => "Aufbau",
         MessenWerkzeug => "Messen",
         _ => "",
     };
@@ -281,6 +283,17 @@ public partial class MainWindow : Window
             Aktualisiere();
             return;
         }
+        if (tag == "Aufbau")
+        {
+            if (AufbauDialog.Zeige(this, _letzterAufbau, Projekt) is { } neu)
+            {
+                _letzterAufbau = neu;
+                _editor.Starte(new AufbauWerkzeug(neu));
+            }
+            Aktualisiere();
+            Flaeche.Focus();
+            return;
+        }
         if (NeuesWerkzeug(tag) is { } w) _editor.Starte(w);
         Aktualisiere();
         Flaeche.Focus();
@@ -334,6 +347,19 @@ public partial class MainWindow : Window
         if (!string.IsNullOrWhiteSpace(name)) r.Name = name.Trim();
         if (anteil is not null && Zahl(anteil.Replace("%", "")) is double pz && pz is >= 0 and <= 100) r.Faktor = pz / 100;
         _editor.Fertig($"Raum „{r.Name}“ geändert");
+    }
+
+    private Aufbau? _letzterAufbau;
+
+    private void AufbauBearbeiten(Aufbau a)
+    {
+        if (AufbauDialog.Zeige(this, a, Projekt) is not { } neu) return;
+        a.Name = neu.Name;
+        a.Schichten = neu.Schichten;
+        a.MitText = neu.MitText;
+        a.MitMass = neu.MitMass;
+        _editor.Fertig("Schichtaufbau geändert");
+        Flaeche.Focus();
     }
 
     private void Wohnflaeche_Click(object sender, RoutedEventArgs e)
@@ -409,10 +435,11 @@ public partial class MainWindow : Window
         {
             Key.L => "Linie", Key.P => "Polylinie", Key.R => "Rechteck", Key.K => "Kreis", Key.B => "Bogen",
             Key.M => "Mass", Key.T => "Text", Key.H => "Schraffur", Key.Q => "Kantholz",
-            Key.V => "Verschieben", Key.C => "Kopieren", Key.O => "Parallele", Key.X => "Stutzen", Key.D => "Dehnen", Key.A => "Abrunden", Key.F => "Fase", Key.G => "Raum", Key.W => "Wand", Key.Y => "Symbol",
+            Key.V => "Verschieben", Key.C => "Kopieren", Key.O => "Parallele", Key.X => "Stutzen", Key.D => "Dehnen", Key.A => "Abrunden", Key.F => "Fase", Key.G => "Raum", Key.W => "Wand", Key.Y => "Symbol", Key.U => "Aufbau",
             _ => null,
         };
         if (e.Key == Key.S && _editor.Werkzeug is PolylinienWerkzeug) { _editor.Eingabe("s"); e.Handled = true; return; }
+        if (e.Key == Key.S && _editor.Werkzeug is AufbauWerkzeug) { _editor.Eingabe("s"); Aktualisiere(); e.Handled = true; return; }
         if (_editor.Werkzeug is SymbolWerkzeug)
         {
             // a = Anschlag, u = andere Seite; b/l/d/h/n/k beginnen eine Maßeingabe (z. B. b1010)
@@ -684,6 +711,7 @@ public partial class MainWindow : Window
         Doppelklick auf einen Raumstempel ändert Name und Anrechnung
         Y Symbol: Tür/Fenster in eine Wand klicken (a = Anschlag, u = Seite, b885 = Breite), sonst Punkt + Richtung;
           Maße vorher eintippen: d8 l200 (Verbindungsmittel), h2750 n16 (Treppe), h2,75 (Höhenmarke)
+        U Schichtaufbau: Schichten wählen, Innenseite zeichnen (s = andere Seite) · Doppelklick auf den Aufbau ändert ihn
         Griffe: Element auswählen, blauen Griff ziehen (grüner Griff = Maßzahl)
         Esc: Schritt abbrechen, zweimal: Werkzeug beenden / Auswahl aufheben
         Enter oder rechte Maustaste: fertig (z. B. Polylinie)

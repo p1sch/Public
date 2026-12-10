@@ -72,6 +72,11 @@ public static class Griffe
                 yield return new(w.B, 1, GriffArt.Punkt);
                 yield return new(Vec2.Mitte(w.A, w.B), 2, GriffArt.Verschieben);
                 break;
+            case Aufbau au:
+                yield return new(au.A, 0, GriffArt.Punkt);
+                yield return new(au.B, 1, GriffArt.Punkt);
+                yield return new(Vec2.Mitte(au.A, au.B), 2, GriffArt.Verschieben);
+                break;
             case Symbol sy:
                 yield return new(sy.Position, 0, GriffArt.Verschieben);
                 break;
@@ -177,6 +182,13 @@ public static class Griffe
                     case 1: n.B = neu; break;
                     default: return w.Abgebildet(Abbildung.Verschiebung(neu - Vec2.Mitte(w.A, w.B)));
                 }
+                return n.Laenge > 1e-6 ? n : null;
+            }
+            case Aufbau au:
+            {
+                if (index == 2) return au.Abgebildet(Abbildung.Verschiebung(neu - Vec2.Mitte(au.A, au.B)));
+                var n = (Aufbau)au.Abgebildet(Abbildung.Identitaet);
+                if (index == 0) n.A = neu; else n.B = neu;
                 return n.Laenge > 1e-6 ? n : null;
             }
             case Symbol sy:

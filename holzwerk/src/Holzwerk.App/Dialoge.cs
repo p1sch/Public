@@ -8,7 +8,7 @@ namespace Holzwerk.App;
 /// <summary>Kleine Dialoge, ohne XAML gebaut.</summary>
 public static class Dialoge
 {
-    private static Window Fenster(Window? owner, string titel, UIElement inhalt, out Button ok, double breite = 420)
+    internal static Window Fenster(Window? owner, string titel, UIElement inhalt, out Button ok, double breite = 420)
     {
         var w = new Window
         {

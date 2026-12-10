@@ -95,6 +95,7 @@ public sealed class Editor
                 Raum => "Räume",
                 Wand => "Wände",
                 Symbol s => s.Ebene,
+                Aufbau => "Konstruktion",
                 _ => null,
             };
             // Ältere Zeichnungen kennen manche Standardebene noch nicht: dann anlegen
@@ -187,10 +188,20 @@ public sealed class Editor
         else Meldung = "Keine verschobene Maßzahl ausgewählt.";
     }
 
-    /// <summary>Polylinien der Auswahl in einzelne Linien zerlegen.</summary>
+    /// <summary>Polylinien der Auswahl in Linien und Schichtaufbauten in ihre Einzelteile zerlegen.</summary>
     public void Zerlegen()
     {
+        var aufbauten = Ausgewaehlt().OfType<Aufbau>().ToList();
         var polys = Ausgewaehlt().OfType<Polylinie>().ToList();
+        foreach (var a in aufbauten)
+        {
+            var teile = a.Teile(Zeichnung).ToList();
+            var i = Zeichnung.Elemente.IndexOf(a);
+            Zeichnung.Elemente.RemoveAt(i);
+            Zeichnung.Elemente.InsertRange(i, teile);
+            Auswahl.Remove(a.Id);
+            foreach (var t in teile) Auswahl.Add(t.Id);
+        }
         foreach (var p in polys)
         {
             var linien = p.Strecken().Select(s => (Element)new Linie
@@ -203,8 +214,8 @@ public sealed class Editor
             Auswahl.Remove(p.Id);
             foreach (var l in linien) Auswahl.Add(l.Id);
         }
-        if (polys.Count > 0) Fertig($"{polys.Count} Polylinie(n) zerlegt");
-        else Meldung = "Keine Polylinie ausgewählt.";
+        if (polys.Count + aufbauten.Count > 0) Fertig($"{polys.Count + aufbauten.Count} Element(e) zerlegt");
+        else Meldung = "Keine Polylinie und kein Schichtaufbau ausgewählt.";
     }
 
     public static string Beschreibung(Element e) => e switch
@@ -219,6 +230,7 @@ public sealed class Editor
         Raum r => $"Raum „{r.Name}“",
         Wand => "Wand",
         Symbol s => Symbol.Name(s.Art),
+        Aufbau => "Schichtaufbau",
         _ => "Element",
     };
 

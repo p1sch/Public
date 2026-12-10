@@ -57,7 +57,9 @@ public static class DxfExport
         G(0, "ENDSEC");
 
         G(0, "SECTION"); G(2, "ENTITIES");
-        foreach (var el in z.Elemente.Where(z.Sichtbar))
+        // Schichtaufbauten in Einzelteilen, damit Holz, Dämmung und Text auf ihren Ebenen landen
+        IEnumerable<Element> Einzeln(Element e) => e is Aufbau a ? a.Teile(z).Where(z.Sichtbar) : [e];
+        foreach (var el in z.Elemente.Where(z.Sichtbar).SelectMany(Einzeln))
         {
             var ebene = Name(el.Ebene);
             foreach (var pr in Darstellung.Von(z, el))

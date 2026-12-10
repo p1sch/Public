@@ -116,6 +116,7 @@
                         <ToggleButton Style="{StaticResource Wz}" Tag="Messen" Content="📏 Messen" ToolTip="Abstand messen" />
                         <ToggleButton Style="{StaticResource Wz}" Tag="Wand" Content="▬ Wand" ToolTip="Wände zeichnen (W) – d240 = Dicke, l/m/r = Lage zur Linie, s = Füllung; Ecken und T-Stöße werden sauber verschnitten" />
                         <ToggleButton Style="{StaticResource Wz}" Tag="Raum" Content="▭ Raum" ToolTip="Raum mit Fläche und Raumstempel (G) – in eine geschlossene Fläche klicken oder Umriss setzen; Anrechnung z. B. 50% eintippen" />
+                        <ToggleButton Style="{StaticResource Wz}" Tag="Aufbau" Content="≣ Aufbau" ToolTip="Schichtaufbau für Wand, Dach oder Decke (U) – Schichten wählen, dann Innenseite mit zwei Klicks zeichnen; s = andere Seite, Doppelklick = ändern" />
                         <ToggleButton x:Name="WzSymbol" Style="{StaticResource Wz}" Tag="Symbol" Content="⚑ Symbol ▾" ToolTip="Symbol aus der Bibliothek einsetzen (Y): Tür, Fenster, Treppe, Verbindungsmittel, Höhenmarke …">
                             <ToggleButton.ContextMenu>
                                 <ContextMenu>

@@ -85,6 +85,11 @@ public static class Darstellung
                 foreach (var p in Von(z, teil))
                     yield return p with { Quelle = e };
                 break;
+            case Aufbau au:
+                foreach (var teil in au.Teile(z).Where(z.Sichtbar))
+                foreach (var p in Von(z, teil))
+                    yield return p with { Quelle = e };
+                break;
             case Raum r:
             {
                 foreach (var s in r.Rand()) yield return new StrichP(s.A, s.B, st, e);

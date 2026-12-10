@@ -11,6 +11,7 @@ Der Schwerpunkt liegt jetzt auf **2D-Detailzeichnungen und Eingabeplänen**. Der
 - **Werkzeuge:** Linie, Polylinie, Rechteck, Kreis, Bogen, Bemaßung (mit Maßkette), Text, Schraffur und Kantholz.
   - Verschieben, Kopieren, Drehen und Spiegeln.
   - Parallele, Stutzen, Dehnen und Messen.
+- **Schichtaufbau (Taste U):** Wand, Dach oder Decke als Liste von Schichten. Holzwerk zeichnet Hölzer, Dämmung, Beschriftung und Gesamtdicke; Doppelklick ändert den Aufbau.
 - **Fang:** Endpunkt, Mitte, Schnittpunkt, Lot, auf Linie und Raster, dazu Ortho (F8).
 - **Zahleneingabe:** einfach lostippen.
   - `1250` ist eine Länge in Mausrichtung.
