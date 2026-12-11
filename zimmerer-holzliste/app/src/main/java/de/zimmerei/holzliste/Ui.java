@@ -27,12 +27,14 @@ public final class Ui {
     public static final int DUNKEL = Color.parseColor("#12324F");
     public static final int HELL = Color.parseColor("#C5D5E4");
     public static final int FLAECHE = Color.parseColor("#E8F0F7");
-    public static final int HINTERGRUND = Color.parseColor("#F1F4F7");
-    public static final int ZEBRA = Color.parseColor("#F8FAFB");
+    public static final int HINTERGRUND = Color.parseColor("#DFE3E8");
+    public static final int ZEBRA = Color.parseColor("#E6E9ED");
     public static final int WEISS = Color.WHITE;
-    public static final int TEXT = Color.parseColor("#1B1F23");
-    public static final int GRAU = Color.parseColor("#66707A");
-    public static final int LINIE = Color.parseColor("#DCE2E8");
+    /** Karten, Kacheln, Felder: helles Grau statt Weiß (Wunsch Flo) – Weiß als Füllung wird automatisch dazu. */
+    public static final int KARTE = Color.parseColor("#F0F2F5");
+    public static final int TEXT = Color.parseColor("#111417");
+    public static final int GRAU = Color.parseColor("#4A535C");
+    public static final int LINIE = Color.parseColor("#C8CFD7");
     public static final int AKZENT = Color.parseColor("#E67E22");
     public static final int BLAU = Color.parseColor("#1565C0");
     public static final int GRUEN = Color.parseColor("#2E7D32");
@@ -65,12 +67,15 @@ public final class Ui {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, c.getResources().getDisplayMetrics()));
     }
 
+    static final Typeface MITTEL = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+
     public static TextView text(Context c, String s, float sp, int color, boolean bold) {
         TextView t = new TextView(c);
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        // kräftigere Schrift für besseren Kontrast auf Grau: normal = „medium“, fett bleibt fett
+        t.setTypeface(bold ? Typeface.DEFAULT_BOLD : MITTEL);
         return t;
     }
 
@@ -88,12 +93,12 @@ public final class Ui {
     /** Hintergrund mit Berührungs-Effekt. */
     public static Drawable touchBg(int color) {
         return new RippleDrawable(ColorStateList.valueOf(Color.parseColor("#331E4E79")),
-                new ColorDrawable(color), new ColorDrawable(Color.WHITE));
+                new ColorDrawable(color == WEISS ? KARTE : color), new ColorDrawable(Color.WHITE));
     }
 
     public static GradientDrawable rounded(int fill, int stroke, float radiusPx, int strokePx) {
         GradientDrawable g = new GradientDrawable();
-        g.setColor(fill);
+        g.setColor(fill == WEISS ? KARTE : fill);
         g.setCornerRadius(radiusPx);
         if (stroke != 0) g.setStroke(strokePx, stroke);
         return g;

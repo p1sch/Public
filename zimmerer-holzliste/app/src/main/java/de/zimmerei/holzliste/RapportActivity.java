@@ -929,7 +929,7 @@ public class RapportActivity extends Activity {
         sv.addView(seiten);
         root.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         LinearLayout leiste = new LinearLayout(this);
-        leiste.setBackgroundColor(Ui.WEISS);
+        leiste.setBackgroundColor(Ui.KARTE);
         leiste.setPadding(p, p, p, p);
         Button zu = knopf("✕", Ui.WEISS, Ui.GRAU, true);
         zu.setOnClickListener(v -> d.dismiss());

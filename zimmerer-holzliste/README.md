@@ -198,6 +198,8 @@ Ohne Netz wartet die Nachricht und geht beim nächsten Abgleich raus.
   auf, „Zurück“ beendet. Ohne Netz warten die Fotos auf dem Handy und gehen später automatisch hoch.
   Im Rapport und in der Doku holt **„👥 Aus Baustellen-Fotos“** sie wieder: Vorschaubilder nach Tagen (neueste zuerst),
   antippen = auswählen, lange drücken = groß ansehen, dann „✓ n Fotos übernehmen“. Noch wartende Fotos (⏳) sind auch dabei.
+- **Farben** (Vorschau): Aufbau wie bisher, aber Hintergrund, Karten und Felder in hellem Grau statt Weiß;
+  normale Schrift etwas kräftiger („medium“), Grau-Text dunkler – besser lesbar, auch draußen.
 - **📄 Arbeitsanweisung fürs ganze Team** (Vorschau): Einer liest die AW ein, alle haben sie. Bei einer Team-Baustelle
   geht die PDF (vom Handy eingelesen) ins Team nach `Materialliste/Arbeitsanweisung/`; kam sie schon aus den Team-Dateien,
   merkt sich die App nur diese Datei. Die Kollegen bekommen die PDF beim Öffnen der Baustelle automatisch aufs Handy

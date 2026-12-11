@@ -119,7 +119,7 @@ public class ChatActivity extends Activity {
         root.setBackgroundColor(0xFFECE5DD);
         if (hatTeam()) { // Schalter: 👥 Team-Chat | 🏢 Alle
             LinearLayout sch = new LinearLayout(this);
-            sch.setBackgroundColor(Ui.WEISS);
+            sch.setBackgroundColor(Ui.KARTE);
             sch.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
             knopfTeam = Ui.text(this, "👥  " + nameT, 15, Ui.PRIMAER, true);
             knopfAlle = Ui.text(this, "🏢  Alle", 15, Ui.PRIMAER, true);
@@ -161,7 +161,7 @@ public class ChatActivity extends Activity {
 
         // @-Vorschläge
         vorschlagLeiste = new HorizontalScrollView(this);
-        vorschlagLeiste.setBackgroundColor(Ui.WEISS);
+        vorschlagLeiste.setBackgroundColor(Ui.KARTE);
         vorschlagLeiste.setHorizontalScrollBarEnabled(false);
         vorschlaege = new LinearLayout(this);
         vorschlaege.setPadding(Ui.dp(this, 8), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));

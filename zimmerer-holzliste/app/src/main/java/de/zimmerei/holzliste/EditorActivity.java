@@ -127,7 +127,7 @@ public class EditorActivity extends Activity {
 
         // --- Ein großer Knopf zum Hinzufügen
         LinearLayout bar = new LinearLayout(this);
-        bar.setBackgroundColor(Ui.WEISS);
+        bar.setBackgroundColor(Ui.KARTE);
         int bp = Ui.dp(this, 10);
         bar.setPadding(bp, bp, bp, bp);
         vorschlagBtn = new Button(this);
