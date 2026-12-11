@@ -56,6 +56,8 @@ public sealed class WandWerkzeug : Werkzeug
         return base.Eingabe(text);
     }
 
+    public override bool RechtsklickFertig => _start is not null;
+
     public override void Enter() => _start = null;
 
     public override bool Abbrechen()

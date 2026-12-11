@@ -16,6 +16,8 @@ public sealed class RaumWerkzeug : Werkzeug
     public double Faktor { get; set; } = 1;
 
     public override string Name => "Raum";
+    public override bool RechtsklickFertig => _punkte.Count > 0;
+    public override bool SchrittZurueck() => OhneLetzten(_punkte);
     public override string Hinweis => _punkte.Count == 0
         ? $"Raum (Wohnfläche {Raum.Prozent(Faktor)}): in eine geschlossene Fläche klicken oder Umriss Punkt für Punkt klicken – Anrechnung ändern mit z. B. 50%"
         : $"Raum: weitere Umrisspunkte – Enter: fertig ({Raum.Qm(Math.Abs(Schnitt.Flaeche([.. _punkte, Aktuell])))})";
@@ -29,7 +31,7 @@ public sealed class RaumWerkzeug : Werkzeug
 
     public override void Klick(Vec2 p)
     {
-        if (_punkte.Count == 0 && Editor.LetzterFang.Art == FangArt.Keiner && Konturen.Bei(Z, p) is { } umriss)
+        if (_punkte.Count == 0 && Editor.FreierPunkt(p) is Vec2 frei && Konturen.Bei(Z, frei) is { } umriss)
         {
             Anlegen(umriss);
             return;

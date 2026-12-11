@@ -12,7 +12,8 @@ Der Schwerpunkt liegt jetzt auf **2D-Detailzeichnungen und Eingabeplänen**. Der
   - Verschieben, Kopieren, Drehen und Spiegeln.
   - Parallele, Stutzen, Dehnen und Messen.
 - **Schichtaufbau (Taste U):** Wand, Dach oder Decke als Liste von Schichten. Holzwerk zeichnet Hölzer, Dämmung, Beschriftung und Gesamtdicke; Doppelklick ändert den Aufbau.
-- **Fang:** Endpunkt, Mitte, Schnittpunkt, Lot, auf Linie und Raster, dazu Ortho (F8).
+- **Fang:** Endpunkt, Mitte, Schnittpunkt, Lot und auf Linie (F3), Raster (F9), dazu Ortho (F8) und „Runde Längen“. Alt hält den Fang kurz an.
+- **Raster:** anzeigen mit F7; Abstand, Hauptlinien, Nullpunkt und Drehung je Zeichnung einstellbar, wird nie gedruckt.
 - **Zahleneingabe:** einfach lostippen.
   - `1250` ist eine Länge in Mausrichtung.
   - `600;-300` ist relativ, `1200<30` ist Länge und Winkel, `#0;0` ist ein absoluter Punkt.

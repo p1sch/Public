@@ -25,7 +25,18 @@ public sealed class Editor
     public FangModi Fangmodi { get; set; } = FangModi.Standard;
     public bool FangAn { get; set; } = true;
     public bool Ortho { get; set; }
-    public double Rasterweite { get; set; } = 10;
+
+    /// <summary>Solange Alt gedrückt ist: nichts fangen (Ortho bleibt).</summary>
+    public bool FangPause { get; set; }
+
+    /// <summary>Längen ab dem letzten Punkt auf Vielfache runden (mm), 0 = aus. Gefangene Punkte gehen vor.</summary>
+    public double RundeLaenge { get; set; }
+
+    /// <summary>Fangradius der letzten Mausbewegung (mm Naturmaß).</summary>
+    public double Toleranz { get; private set; }
+
+    /// <summary>Letzte Mausposition ohne Fang und Ortho.</summary>
+    public Vec2 MausRoh { get; private set; }
 
     /// <summary>Zuletzt gefangener Punkt (für die Anzeige).</summary>
     public FangErgebnis LetzterFang { get; private set; }
@@ -41,6 +52,9 @@ public sealed class Editor
 
     /// <summary>Wird nach jeder Änderung am Modell ausgelöst.</summary>
     public event Action? Geaendert;
+
+    /// <summary>Leichtes Ereignis nach Klick und Mausbewegung: Hinweis und Meldung neu anzeigen.</summary>
+    public event Action? HinweisGeaendert;
 
     /// <summary>Wird ausgelöst, wenn das Werkzeug einen Text braucht (Text-Werkzeug): Position → Oberfläche fragt.</summary>
     public event Action<Vec2>? TextGewuenscht;
@@ -144,6 +158,7 @@ public sealed class Editor
 
     public void AuswahlKlick(Vec2 p, double toleranz, bool umschalten)
     {
+        Meldung = null;
         var e = Holzwerk.Core.Zeichnen.Auswahl.Treffer(Zeichnung, p, toleranz);
         if (!umschalten) Auswahl.Clear();
         if (e is not null && !Auswahl.Add(e.Id) && umschalten) Auswahl.Remove(e.Id);
@@ -274,14 +289,30 @@ public sealed class Editor
         Fertig(beschreibung);
     }
 
-    public void Rueckgaengig() => Setze(Verlauf.Rueckgaengig());
+    /// <summary>Während eines Linienzugs erst den letzten Punkt zurücknehmen, sonst die letzte Änderung.</summary>
+    public void Rueckgaengig()
+    {
+        if (Werkzeug?.SchrittZurueck() == true) { Geaendert?.Invoke(); return; }
+        Setze(Verlauf.Rueckgaengig());
+    }
+
+    /// <summary>Nach einer Änderung am Raster: kein Rückgängig-Schritt, aber ungespeichert.</summary>
+    public void RasterGeaendert()
+    {
+        Version++;
+        Geaendert?.Invoke();
+    }
+
     public void Wiederholen() => Setze(Verlauf.Wiederholen());
 
     private void Setze(Projekt? p)
     {
         if (p is null) return;
         var id = Zeichnung.Id;
-        Werkzeug?.Abbrechen();
+        Werkzeug?.Verwerfen();
+        // Das Raster ist eine Einstellung und wird nicht mit zurückgedreht
+        foreach (var alt in Projekt.Zeichnungen)
+            if (p.Zeichnungen.FirstOrDefault(z => z.Id == alt.Id) is { } neu) neu.Raster = alt.Raster;
         Projekt = p;
         Zeichnung = p.Zeichnungen.FirstOrDefault(z => z.Id == id) ?? p.Zeichnungen.FirstOrDefault() ?? Zeichnung.Detail();
         Auswahl.RemoveWhere(g => Zeichnung.Elemente.All(e => e.Id != g));
@@ -339,28 +370,77 @@ public sealed class Editor
     {
         Maus = Fange(maus, toleranz);
         Werkzeug?.Bewegung(Maus);
+        HinweisGeaendert?.Invoke();
         return Maus;
     }
 
     public Vec2 Fange(Vec2 maus, double toleranz)
     {
-        var bezug = Werkzeug?.Bezugspunkt;
-        if (FangAn)
+        MausRoh = maus;
+        Toleranz = toleranz;
+        var w = Werkzeug;
+        if (w?.WaehltElement == true)
         {
-            LetzterFang = Fang.Suche(Zeichnung, maus, toleranz, Fangmodi, bezug, Rasterweite, Werkzeug?.FangZusatz);
-            if (LetzterFang.Art != FangArt.Keiner && LetzterFang.Art != FangArt.Raster) return LetzterFang.Punkt;
+            // Hier zählt, worauf geklickt wird – Fangen würde auf ein anderes Stück springen
+            LetzterFang = new(maus, FangArt.Keiner);
+            return maus;
         }
-        else LetzterFang = new(maus, FangArt.Keiner);
+        var bezug = w?.Bezugspunkt;
+        var raster = Zeichnung.Raster;
+        LetzterFang = FangPause
+            ? new(maus, FangArt.Keiner)
+            : Fang.Suche(Zeichnung, maus, toleranz, FangAn ? Fangmodi : FangModi.Keine, bezug, raster, w?.FangZusatz);
         var p = LetzterFang.Punkt;
-        if (Ortho && bezug is Vec2 b) p = Fang.Winkelfang(b, p, 90);
+        if (bezug is not Vec2 b) return p;
+
+        if (Ortho)
+        {
+            var achse = Fang.Winkelfang(b, maus, 90, raster.WinkelGrad);
+            var r = (achse - b).Normiert();
+            if (LetzterFang.Art == FangArt.AufLinie)
+            {
+                // Schnittpunkt der Ortho-Richtung mit der Linie, sonst frei auf der Ortho-Richtung
+                var strahl = new Strecke(achse - r * (2 * toleranz), achse + r * (2 * toleranz));
+                var treffer = Zeichnung.Elemente.Where(Zeichnung.Sichtbar).Concat(w?.FangZusatz ?? [])
+                    .Where(e => e.Rahmen(Zeichnung).Erweitert(2 * toleranz).Enthaelt(achse))
+                    .SelectMany(e => e.Kurven(Zeichnung)).SelectMany(k => Schnitt.Von(strahl, k))
+                    .OrderBy(q => Vec2.Abstand(q, maus)).Select(q => (Vec2?)q).FirstOrDefault();
+                LetzterFang = treffer is Vec2 t ? new(t, FangArt.AufLinie) : new(achse, FangArt.Keiner);
+                p = LetzterFang.Punkt;
+            }
+            // Auch ein gefangener Punkt gibt nur sein Maß in der Ortho-Richtung vor
+            else p = b + r * Vec2.Skalar(p - b, r);
+        }
+        if (RundeLaenge > 0 && LetzterFang.Art == FangArt.Keiner && !FangPause && w!.RundetLaengen) p = Gerundet(b, p, w.MasseJeSeite);
         return p;
     }
+
+    private Vec2 Gerundet(Vec2 b, Vec2 p, bool jeSeite)
+    {
+        double Runde(double v) => Math.Sign(v) * Math.Max(1, Math.Round(Math.Abs(v) / RundeLaenge)) * RundeLaenge;
+        var d = p - b;
+        if (d.Laenge < 1e-9) return p;
+        return jeSeite ? b + new Vec2(Runde(d.X), Runde(d.Y)) : b + d.Normiert() * Runde(d.Laenge);
+    }
+
+    /// <summary>
+    /// Für „in die Fläche klicken“: der wirkliche Klickpunkt, wenn nur das Raster ihn verschoben hat;
+    /// null, wenn ein Punkt oder eine Linie gefangen wurde (dann ist ein Umrisspunkt gemeint).
+    /// </summary>
+    internal Vec2? FreierPunkt(Vec2 p) => LetzterFang.Art switch
+    {
+        FangArt.Keiner => p,
+        FangArt.Raster => p == Maus ? MausRoh : p,
+        _ => null,
+    };
 
     public void Klick(Vec2 maus, double toleranz)
     {
         var p = Fange(maus, toleranz);
         Maus = p;
-        if (Werkzeug is { } w) w.Klick(p);
+        Meldung = null;
+        Werkzeug?.Klick(p);
+        HinweisGeaendert?.Invoke();
     }
 
     /// <summary>Zahleneingabe aus der Eingabezeile, z. B. "1250", "600;-300", "1200&lt;30" oder "#0;0".</summary>
@@ -414,7 +494,7 @@ public sealed class Editor
         {
             var richtung = Maus - b;
             if (richtung.Laenge < 1e-9) richtung = new Vec2(1, 0);
-            if (Ortho) richtung = Fang.Winkelfang(Vec2.Null, richtung, 90);
+            if (Ortho) richtung = Fang.Winkelfang(Vec2.Null, richtung, 90, Zeichnung.Raster.WinkelGrad);
             return b + richtung.Normiert() * laenge;
         }
         return null;

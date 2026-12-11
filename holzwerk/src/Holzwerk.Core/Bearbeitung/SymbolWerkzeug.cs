@@ -132,6 +132,8 @@ public sealed class SymbolWerkzeug : Werkzeug
         Setzen(Platziert(p)!);
     }
 
+    public override bool RechtsklickFertig => _punkt is not null;
+
     public override void Enter()
     {
         if (_punkt is not Vec2 start) return;

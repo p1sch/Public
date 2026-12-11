@@ -81,7 +81,7 @@ public class ZeichnenTests
         Assert.Equal(FangArt.Schnittpunkt, s.Art);
         Assert.Equal(30, s.Punkt.X, 9);
 
-        var r = Fang.Suche(z, new(200.4, 303.7), 5, FangModi.Raster, rasterweite: 10);
+        var r = Fang.Suche(z, new(200.4, 303.7), 5, FangModi.Keine, raster: new() { X = 10, Fangen = true });
         Assert.Equal(new Vec2(200, 300), r.Punkt);
     }
 

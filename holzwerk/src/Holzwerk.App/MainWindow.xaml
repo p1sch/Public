@@ -56,6 +56,8 @@
             </MenuItem>
             <MenuItem Header="_Ansicht">
                 <MenuItem Header="_Alles zeigen" InputGestureText="Pos1" Click="AllesZeigen_Click" />
+                <MenuItem Header="_Raster anzeigen" InputGestureText="F7" Click="RasterKnopf_Click" />
+                <MenuItem Header="Raster _einstellen …" Click="RasterPfeil_Click" />
                 <MenuItem x:Name="MenuStaerken" Header="_Strichstärken anzeigen" IsCheckable="True" IsChecked="True" Click="Staerken_Click" />
             </MenuItem>
             <MenuItem Header="_Hilfe">
@@ -69,16 +71,25 @@
             </StatusBarItem>
             <Separator />
             <StatusBarItem>
-                <ToggleButton x:Name="FangKnopf" Content="Fang (F3)" IsChecked="True" Padding="6,0" Click="FangKnopf_Click" />
+                <ToggleButton x:Name="FangKnopf" Content="Punktfang (F3)" IsChecked="True" Padding="6,0" Click="FangKnopf_Click" />
             </StatusBarItem>
             <StatusBarItem>
                 <ToggleButton x:Name="OrthoKnopf" Content="Ortho (F8)" Padding="6,0" Click="OrthoKnopf_Click" />
             </StatusBarItem>
             <StatusBarItem>
-                <ToggleButton x:Name="RasterKnopf" Content="Raster (F9)" Padding="6,0" Click="RasterKnopf_Click" />
+                <StackPanel Orientation="Horizontal">
+                    <ToggleButton x:Name="RasterKnopf" Content="Raster (F7)" Padding="6,0" Click="RasterKnopf_Click" ToolTip="Raster anzeigen (F7) – Rechtsklick: einstellen" MouseRightButtonUp="RasterPfeil_Click" />
+                    <Button x:Name="RasterPfeil" Content="▾" Padding="5,0" Click="RasterPfeil_Click" ToolTip="Raster einstellen" />
+                </StackPanel>
             </StatusBarItem>
             <StatusBarItem>
-                <TextBox x:Name="RasterWeite" Width="50" Text="10" LostFocus="RasterWeite_LostFocus" ToolTip="Rasterweite in mm" />
+                <ToggleButton x:Name="RasterfangKnopf" Content="Rasterfang (F9)" Padding="6,0" Click="RasterfangKnopf_Click" ToolTip="Punkte auf das Raster ziehen (F9) – Alt gedrückt halten: kurz aus" />
+            </StatusBarItem>
+            <StatusBarItem>
+                <StackPanel Orientation="Horizontal" ToolTip="Längen ab dem letzten Punkt auf ganze Schritte (mm) runden. Gefangene Punkte gehen vor.">
+                    <TextBlock Text="Runde Längen" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <ComboBox x:Name="RundeWahl" Width="62" SelectionChanged="RundeWahl_Changed" />
+                </StackPanel>
             </StatusBarItem>
             <Separator />
             <StatusBarItem>

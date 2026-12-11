@@ -41,6 +41,15 @@ public sealed class Zeichnung
     public List<Element> Elemente { get; set; } = [];
     public BemassungsStil Bemassung { get; set; } = new();
 
+    private RasterEinstellung? _raster;
+
+    /// <summary>Hilfsraster; Vorgabe 10 mm im Detail, 100 mm im Plan (gilt auch für ältere Dateien).</summary>
+    public RasterEinstellung Raster
+    {
+        get => _raster ??= new RasterEinstellung { X = Massstab > 20 ? 100 : 10 };
+        set => _raster = value;
+    }
+
     public Ebene EbeneVon(Element e) =>
         Ebenen.FirstOrDefault(x => x.Name == e.Ebene) ?? Ebenen.FirstOrDefault() ?? new Ebene();
 

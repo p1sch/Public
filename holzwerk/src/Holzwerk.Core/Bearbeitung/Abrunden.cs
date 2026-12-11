@@ -114,12 +114,13 @@ public sealed class EckWerkzeug(bool fase) : Werkzeug
     /// <summary>Radius (Abrunden) bzw. Abstand (Fase) in mm.</summary>
     public double Mass { get; set; } = fase ? 20 : 50;
 
+    public override bool WaehltElement => true;
     public override string Name => Fase ? "Fase" : "Abrunden";
     public override string Hinweis => _erste is null
         ? $"{Name} ({(Fase ? "Abstand" : "Radius")} {Mm(Mass)}): erste Linie auf dem Stück anklicken, das bleiben soll – anderes Maß einfach eintippen, 0 = Ecke schließen"
         : $"{Name}: zweite Linie anklicken";
 
-    private double Toleranz() => Math.Max(1, Z.Massstab * 1.5);
+    private double Toleranz() => Math.Max(Math.Max(1, Z.Massstab * 1.5), Editor.Toleranz);
 
     public override IEnumerable<Element> Vorschau
     {

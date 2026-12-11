@@ -64,6 +64,13 @@ public partial class MainWindow : Window
         projekt.Zeichnungen.Add(Zeichnung.Detail("Detail 1"));
         _editor = new Editor(projekt);
         _editor.Geaendert += Aktualisiere;
+        _editor.HinweisGeaendert += AktualisiereHinweis;
+        _rasterFenster = new RasterFenster(_editor, RasterPfeil);
+        RundeWahl.ItemsSource = new[] { "aus", "1", "5", "10", "50", "62,5", "100", "125" };
+        RundeWahl.SelectedIndex = 0;
+        Flaeche.MenueGewuenscht += ZeigeMenue;
+        Flaeche.RasterTextGeaendert += () => RasterKnopf.Content = Flaeche.RasterText + " (F7)";
+        Deactivated += (_, _) => _editor.FangPause = false;
         _editor.TextGewuenscht += TextEingeben;
         Flaeche.Editor = _editor;
         Blattansicht.Editor = _editor;
@@ -82,6 +89,9 @@ public partial class MainWindow : Window
         };
         Aktualisiere();
     }
+
+    private readonly RasterFenster _rasterFenster;
+    private string? _letztesWerkzeug;
 
     private bool Ungespeichert => _editor.Version != _gespeichertVersion;
 
@@ -107,10 +117,7 @@ public partial class MainWindow : Window
             if (_editor.Werkzeug is ParalleleWerkzeug pw) ParalleleAbstand.Text = Editor.Zahl(pw.Abstand);
             if (_editor.Werkzeug is KantholzWerkzeug kw) KantholzWahl.Text = $"{Editor.Zahl(kw.Breite)}/{Editor.Zahl(kw.Hoehe)}";
 
-            Hinweis.Text = _editor.Werkzeug?.Hinweis
-                ?? "Auswahl: anklicken (Umschalt = hinzufügen), Rahmen nach rechts = ganz drin, nach links = berührt · Doppelklick auf Text = bearbeiten";
-            Status.Text = _editor.Meldung ?? (_editor.Auswahl.Count > 0 ? $"{_editor.Auswahl.Count} ausgewählt" : "Bereit");
-            Status.Foreground = _editor.Meldung is null ? Brushes.Black : Brushes.DarkRed;
+            AktualisiereHinweis();
 
             MenuRueck.Header = _editor.Verlauf.NaechstesRueckgaengig is { } r ? $"_Rückgängig: {r}" : "_Rückgängig";
             MenuRueck.IsEnabled = _editor.Verlauf.KannRueckgaengig;
@@ -119,7 +126,8 @@ public partial class MainWindow : Window
 
             FangKnopf.IsChecked = _editor.FangAn;
             OrthoKnopf.IsChecked = _editor.Ortho;
-            RasterKnopf.IsChecked = _editor.Fangmodi.HasFlag(FangModi.Raster);
+            RasterKnopf.IsChecked = z.Raster.Anzeigen;
+            RasterfangKnopf.IsChecked = z.Raster.Fangen;
 
             // Zeichnungen
             if (!ReferenceEquals(ZeichnungListe.ItemsSource, Projekt.Zeichnungen) || ZeichnungListe.Items.Count != Projekt.Zeichnungen.Count)
@@ -143,6 +151,15 @@ public partial class MainWindow : Window
         }
         finally { _aktualisiere = false; }
         Flaeche.ModellGeaendert();
+    }
+
+    /// <summary>Hinweiszeile und Meldung; läuft auch bei jeder Mausbewegung, daher nur das Nötigste.</summary>
+    private void AktualisiereHinweis()
+    {
+        Hinweis.Text = _editor.Werkzeug?.Hinweis
+            ?? "Auswahl: anklicken (Umschalt = hinzufügen), Rahmen nach rechts = ganz drin, nach links = berührt · Rechtsklick = Menü";
+        Status.Text = _editor.Meldung ?? (_editor.Auswahl.Count > 0 ? $"{_editor.Auswahl.Count} ausgewählt" : "Bereit");
+        Status.Foreground = _editor.Meldung is null ? Brushes.Black : Brushes.DarkRed;
     }
 
     private static Visibility Sichtbar(bool b) => b ? Visibility.Visible : Visibility.Collapsed;
@@ -295,7 +312,11 @@ public partial class MainWindow : Window
             Flaeche.Focus();
             return;
         }
-        if (NeuesWerkzeug(tag) is { } w) _editor.Starte(w);
+        if (NeuesWerkzeug(tag) is { } w)
+        {
+            _letztesWerkzeug = tag;
+            _editor.Starte(w);
+        }
         Aktualisiere();
         Flaeche.Focus();
     }
@@ -416,7 +437,13 @@ public partial class MainWindow : Window
         {
             case Key.F3: _editor.FangAn = !_editor.FangAn; Aktualisiere(); e.Handled = true; return;
             case Key.F8: _editor.Ortho = !_editor.Ortho; Aktualisiere(); e.Handled = true; return;
-            case Key.F9: RasterUmschalten(); e.Handled = true; return;
+            case Key.F7: RasterUmschalten(); e.Handled = true; return;
+            case Key.F9: RasterfangUmschalten(); e.Handled = true; return;
+            // Alt über der Zeichnung: Fang kurz aus (nicht ins Menü springen)
+            case Key.System when e.SystemKey == Key.LeftAlt && (Flaeche.IsMouseOver || _editor.FangPause):
+                if (!_editor.FangPause) { _editor.FangPause = true; Flaeche.FangNeu(); }
+                e.Handled = true;
+                return;
             case Key.Escape:
                 Eingabe.Clear();
                 _editor.Abbrechen();
@@ -474,6 +501,12 @@ public partial class MainWindow : Window
     private void Window_PreviewKeyUp(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Space) Flaeche.Leertaste(false);
+        if (_editor.FangPause && (e.Key == Key.LeftAlt || e.SystemKey == Key.LeftAlt))
+        {
+            _editor.FangPause = false;
+            Flaeche.FangNeu();
+            e.Handled = true;
+        }
     }
 
     /// <summary>Zahlen, die auf der Zeichenfläche getippt werden, landen in der Eingabezeile.</summary>
@@ -498,6 +531,7 @@ public partial class MainWindow : Window
         Eingabe.Clear();
         if (text.Length == 0) _editor.Enter();
         else _editor.Eingabe(text);
+        Flaeche.Focus(); // Tasten (Entf, L, P …) sollen gleich wieder wirken
         e.Handled = true;
     }
 
@@ -507,17 +541,96 @@ public partial class MainWindow : Window
     private void OrthoKnopf_Click(object sender, RoutedEventArgs e) { _editor.Ortho = OrthoKnopf.IsChecked == true; Aktualisiere(); }
     private void RasterKnopf_Click(object sender, RoutedEventArgs e) => RasterUmschalten();
 
+    private void RasterfangKnopf_Click(object sender, RoutedEventArgs e) => RasterfangUmschalten();
+
     private void RasterUmschalten()
     {
-        _editor.Fangmodi ^= FangModi.Raster;
-        Aktualisiere();
+        var r = _editor.Zeichnung.Raster;
+        r.Anzeigen = !r.Anzeigen;
+        _editor.RasterGeaendert();
     }
 
-    private void RasterWeite_LostFocus(object sender, RoutedEventArgs e)
+    private void RasterfangUmschalten()
     {
-        if (Zahl(RasterWeite.Text) is double r && r > 0) _editor.Rasterweite = r;
-        RasterWeite.Text = Editor.Zahl(_editor.Rasterweite);
-        Flaeche.ModellGeaendert();
+        var r = _editor.Zeichnung.Raster;
+        r.Fangen = !r.Fangen;
+        _editor.RasterGeaendert();
+    }
+
+    private void RasterPfeil_Click(object sender, RoutedEventArgs e)
+    {
+        Reiter.SelectedIndex = 0;
+        _rasterFenster.IsOpen = true;
+        e.Handled = true;
+    }
+
+    private void RundeWahl_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        _editor.RundeLaenge = Zahl(RundeWahl.SelectedItem as string) ?? 0; // „aus“ ist keine Zahl
+        if (IsLoaded) Flaeche.Focus();
+    }
+
+    // =================================================================== Rechte Maustaste
+
+    private void ZeigeMenue()
+    {
+        var m = new ContextMenu { PlacementTarget = Flaeche, Placement = PlacementMode.MousePoint };
+        MenuItem Punkt(string text, Action aktion, string taste = "", bool an = true)
+        {
+            var p = new MenuItem { Header = text, InputGestureText = taste, IsEnabled = an };
+            p.Click += (_, _) => aktion();
+            m.Items.Add(p);
+            return p;
+        }
+        void Strich() => m.Items.Add(new Separator());
+
+        var sel = _editor.Ausgewaehlt().ToList();
+        if (_editor.Werkzeug is { } w)
+        {
+            Punkt($"{w.Name} beenden", () =>
+            {
+                _editor.Abbrechen();
+                if (_editor.Werkzeug is not null) _editor.Abbrechen();
+            }, "Esc");
+        }
+        else if (sel.Count > 0)
+        {
+            if (sel.Count == 1)
+                switch (sel[0])
+                {
+                    case Text t: Punkt("Text bearbeiten …", () => TextBearbeiten(t)); break;
+                    case Raum r: Punkt("Raum bearbeiten …", () => RaumBearbeiten(r)); break;
+                    case Aufbau a: Punkt("Schichtaufbau bearbeiten …", () => AufbauBearbeiten(a)); break;
+                }
+            Punkt("Verschieben", () => StarteWerkzeug("Verschieben"), "V");
+            Punkt("Kopieren", () => StarteWerkzeug("Kopieren"), "C");
+            Punkt("Drehen", () => StarteWerkzeug("Drehen"));
+            Punkt("Spiegeln", () => StarteWerkzeug("Spiegeln"));
+            if (sel.Any(x => x is Polylinie or Aufbau)) Punkt("Zerlegen", () => _editor.Zerlegen());
+            if (sel.Any(x => x is Linie))
+            {
+                Strich();
+                Punkt("Stutzen", () => StarteWerkzeug("Stutzen"), "X");
+                Punkt("Dehnen", () => StarteWerkzeug("Dehnen"), "D");
+                Punkt("Abrunden", () => StarteWerkzeug("Abrunden"), "A");
+            }
+            Strich();
+            Punkt(sel.Count == 1 ? "Löschen" : $"{sel.Count} Elemente löschen", () => _editor.Loeschen(), "Entf");
+        }
+        else
+        {
+            if (_letztesWerkzeug is { } tag) Punkt($"Nochmal: {tag.Replace("Symbol:", "Symbol ").Replace("Mass", "Bemaßung")}", () => StarteWerkzeug(tag));
+            Punkt("Alles auswählen", () => _editor.AllesAuswaehlen(), "Strg+A");
+        }
+        Strich();
+        Punkt("Rückgängig", () => _editor.Rueckgaengig(), "Strg+Z", _editor.Verlauf.KannRueckgaengig);
+        Punkt("Wiederholen", () => _editor.Wiederholen(), "Strg+Y", _editor.Verlauf.KannWiederholen);
+        Strich();
+        Punkt("Raster anzeigen", RasterUmschalten, "F7").IsChecked = _editor.Zeichnung.Raster.Anzeigen;
+        Punkt("Auf Raster fangen", RasterfangUmschalten, "F9").IsChecked = _editor.Zeichnung.Raster.Fangen;
+        Punkt("Raster einstellen …", () => _rasterFenster.IsOpen = true);
+        Punkt("Alles zeigen", () => Flaeche.AllesZeigen(), "Pos1");
+        m.IsOpen = true;
     }
 
     // =================================================================== Zeichnungen und Ebenen
@@ -717,7 +830,7 @@ public partial class MainWindow : Window
         U Schichtaufbau: Schichten wählen, Innenseite zeichnen (s = andere Seite) · Doppelklick auf den Aufbau ändert ihn
         Griffe: Element auswählen, blauen Griff ziehen (grüner Griff = Maßzahl)
         Esc: Schritt abbrechen, zweimal: Werkzeug beenden / Auswahl aufheben
-        Enter oder rechte Maustaste: fertig (z. B. Polylinie)
+        Enter oder rechte Maustaste: Linienzug fertig · sonst öffnet die rechte Maustaste ein Menü
 
         EINGABEN (einfach lostippen, Enter bestätigt)
         1250          Länge in Richtung der Maus
@@ -734,7 +847,8 @@ public partial class MainWindow : Window
 
         ANSICHT
         Mausrad: Zoom · Mittlere Maustaste oder Leertaste + linke Maustaste: verschieben
-        Pos1: alles zeigen · F3 Fang · F8 Ortho · F9 Raster
+        Pos1: alles zeigen · F3 Punktfang · F8 Ortho · F7 Raster anzeigen · F9 auf Raster fangen
+        Alt gedrückt halten: Fang kurz aus · Pfeil neben „Raster“: Abstand, Drehung, Nullpunkt
 
         AUSWAHL
         Klick wählt, Umschalt+Klick fügt hinzu · Rahmen nach rechts: nur ganz Enthaltenes

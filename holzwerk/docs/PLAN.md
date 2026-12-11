@@ -47,7 +47,7 @@ Auf Wunsch des Betriebs liegt der Fokus jetzt auf 2D-Zeichnungen, also Detailzei
 | M3 | Pläne: PDF mit Plankopf, DXF | ✅ v0.2 (DXF-Import fehlt noch) |
 | M4 | 2D-Ausbau: Griffe ziehen, Abrunden und Fase, Maßtext verschieben, Symbolbibliothek (Türen, Fenster, Treppen, Schrauben, Verbinder), Wände im Grundriss, Flächenberechnung (Wohnfläche) | ✅ fertig, Oberfläche unter Windows zu prüfen |
 | M5 | DXF/DWG-Import (Architektenpläne als Unterlage), Druck, Planlayout mit mehreren Zeichnungen auf einem Blatt, Schichtaufbau-Werkzeug (Empfehlung aus der Recherche, docs/recherche/08) | ✅ fertig (ohne DWG), Druck noch nicht auf echtem Drucker geprüft |
-| M6 | Holzliste → Materialliste (Zwischenablage und `.materialliste.json`), xlsx | als Nächstes |
+| M6 | Holzliste → Materialliste (Zwischenablage und `.materialliste.json`), xlsx | zurückgestellt, erst die Basis (siehe unten) |
 | M7 | 3D: Dachsysteme, Schnitte und Ansichten aus dem Modell | |
 | M8 | IFC-Export, BTLx-Export für die Abbundmaschine | |
 
@@ -57,3 +57,18 @@ Auf Wunsch des Betriebs liegt der Fokus jetzt auf 2D-Zeichnungen, also Detailzei
 - Gibt es eine Abbundmaschine bzw. einen Abbundpartner? Welche Software und welches Format nutzen sie (BTLx)?
 - Wie wird in der Holzliste gerundet, und welche Zugaben gelten (z. B. +10 cm je Sparren)?
 - Name des Programms (Holzwerk ist nur ein Arbeitstitel).
+
+## Basis-Runde (vor M6, vom Nutzer gewünscht)
+
+Vorbild im Funktionsumfang ist Allplan. Reihenfolge:
+
+1. ✅ Raster, Rasterfang, Runde Längen, Maße am Mauszeiger, Hervorheben, sofortige Meldungen, rechte Maustaste
+2. Aussehen: eigene Symbole, einheitlicher Stil (Holzton `#B4692B`), Klartext statt Enum-Namen, aufgeräumte Seitenleisten
+3. Bedienen: Spurlinien (F11), Punkthilfen per Rechtsklick, Übernahme, Maße am Element, Stift/Farbe vorab, andere Zeichnung als Unterlage
+4. Schneiden/Löschen: Stutzen, Dehnen, Ecke, Fase auch für Rechteck, Polylinie, Kreis, Bogen; Teilstück löschen; mehrere auf eine Linie trimmen
+5. Ändern: Strecken mit Rahmen, Länge auf Maß, Abstand Paralleler, erst Befehl dann Element; Griff springt nach Klick ohne Ziehen (Fehler)
+6. Vervielfachen: Kopieren mit Anzahl/Abstand, fortlaufende Parallelen, Teilen/Verteilen
+7. Aufräumen: Linien verbinden, doppelte entfernen, Maßketten, Format übertragen, Gleiche auswählen
+
+Bekannte Fehler: Eingabe `1.250` ergibt 1,25; Fang auf unsichtbare Textrahmen; Raumstempel begrenzt Stutzen/Dehnen;
+bei sehr großen Zeichnungen (20.000 Linien) langsamer Zoom.

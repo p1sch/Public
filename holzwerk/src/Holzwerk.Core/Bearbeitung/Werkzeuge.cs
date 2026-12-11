@@ -26,6 +26,32 @@ public abstract class Werkzeug
     /// <summary>Zusätzliche Elemente, auf die gefangen werden darf (z. B. die halb fertige Polylinie).</summary>
     public virtual IEnumerable<Element>? FangZusatz => null;
 
+    /// <summary>Das Werkzeug will ein Element angeklickt haben: Klicks nicht auf Fangpunkte ziehen.</summary>
+    public virtual bool WaehltElement => false;
+
+    /// <summary>„Runde Längen“ gelten ab dem Bezugspunkt …</summary>
+    public virtual bool RundetLaengen => true;
+
+    /// <summary>… und zwar je Seite (Rechteck) statt entlang der Richtung.</summary>
+    public virtual bool MasseJeSeite => false;
+
+    /// <summary>Rechte Maustaste schließt den laufenden Zug ab (sonst zeigt sie das Menü).</summary>
+    public virtual bool RechtsklickFertig => false;
+
+    /// <summary>Maße am Mauszeiger.</summary>
+    public virtual string? Fahne
+    {
+        get
+        {
+            if (Bezugspunkt is not Vec2 b || !RundetLaengen) return null;
+            var d = Aktuell - b;
+            if (d.Laenge < 1e-6) return null;
+            if (MasseJeSeite) return $"{Editor.Zahl(Math.Abs(d.X))} × {Mm(Math.Abs(d.Y))}";
+            var grad = (Math.Round(d.Winkel * 180 / Math.PI, 1) + 360) % 360;
+            return $"{Mm(d.Laenge)}   {Editor.Zahl(grad)}°";
+        }
+    }
+
     public virtual void Gestartet() { }
     public abstract void Klick(Vec2 p);
     public virtual void Bewegung(Vec2 p) => Aktuell = p;
@@ -45,6 +71,19 @@ public abstract class Werkzeug
     /// <summary>Esc. Rückgabe true = Werkzeug beendet; false = nur der laufende Schritt wurde abgebrochen.</summary>
     public virtual bool Abbrechen() => true;
 
+    /// <summary>Angefangenes wegwerfen, ohne am Projekt etwas zu ändern (vor Rückgängig/Wiederholen).</summary>
+    public virtual void Verwerfen() => Abbrechen();
+
+    /// <summary>Strg+Z im laufenden Zug: letzten Punkt zurücknehmen. false = es gab keinen.</summary>
+    public virtual bool SchrittZurueck() => false;
+
+    protected static bool OhneLetzten(List<Vec2> punkte)
+    {
+        if (punkte.Count == 0) return false;
+        punkte.RemoveAt(punkte.Count - 1);
+        return true;
+    }
+
     protected void Beenden() => Editor.WerkzeugBeendet();
 
     protected static string Mm(double v) => Editor.Zahl(v) + " mm";
@@ -55,6 +94,16 @@ public abstract class Werkzeug
 public sealed class LinienWerkzeug : Werkzeug
 {
     private Vec2? _start;
+    private bool _gezeichnet;
+    public override bool RechtsklickFertig => _start is not null;
+
+    public override bool SchrittZurueck()
+    {
+        if (_start is null || _gezeichnet) return false;
+        _start = null;
+        return true;
+    }
+
     public override string Name => "Linie";
     public override string Hinweis => _start is null
         ? "Linie: Anfangspunkt klicken oder #x;y eingeben"
@@ -65,7 +114,11 @@ public sealed class LinienWerkzeug : Werkzeug
     public override void Klick(Vec2 p)
     {
         if (_start is Vec2 s && Vec2.Abstand(s, p) > 1e-6)
+        {
             Editor.Hinzufuegen(new Linie { A = s, B = p });
+            _gezeichnet = true;
+        }
+        else if (_start is null) _gezeichnet = false;
         _start = p; // Linienzug: weiter vom Endpunkt
     }
 
@@ -82,6 +135,9 @@ public sealed class PolylinienWerkzeug : Werkzeug
 {
     private readonly List<Vec2> _punkte = [];
     public override string Name => "Polylinie";
+    public override bool RechtsklickFertig => _punkte.Count > 0;
+    public override bool SchrittZurueck() => OhneLetzten(_punkte);
+    public override void Verwerfen() => _punkte.Clear();
     public override string Hinweis => _punkte.Count == 0
         ? "Polylinie: ersten Punkt klicken"
         : "Polylinie: nächster Punkt / Länge / dx;dy – Enter: fertig, „s“: schließen, Klick auf Startpunkt schließt";
@@ -130,6 +186,7 @@ public sealed class RechteckWerkzeug : Werkzeug
 {
     private Vec2? _a;
     public override string Name => "Rechteck";
+    public override bool MasseJeSeite => true;
     public override string Hinweis => _a is null
         ? "Rechteck: erste Ecke klicken"
         : $"Rechteck: gegenüberliegende Ecke klicken oder Breite;Höhe eingeben ({Mm(Math.Abs(Aktuell.X - _a.Value.X))} × {Mm(Math.Abs(Aktuell.Y - _a.Value.Y))})";
@@ -253,6 +310,7 @@ public sealed class MassWerkzeug : Werkzeug
     private Bemassung? _letztes;
     public MassArt Art { get; set; } = MassArt.Automatisch;
     public override string Name => "Bemaßung";
+    public override bool RundetLaengen => false;
 
     public override string Hinweis =>
         _letztes is not null ? "Maßkette: nächsten Punkt klicken – Esc: Kette beenden"
@@ -353,6 +411,8 @@ public sealed class SchraffurWerkzeug : Werkzeug
     public double? WinkelGrad { get; set; }
     public string? Farbe { get; set; }
     public override string Name => "Schraffur";
+    public override bool RechtsklickFertig => _punkte.Count > 0;
+    public override bool SchrittZurueck() => OhneLetzten(_punkte);
     public override string Hinweis => _punkte.Count == 0
         ? $"Schraffur ({Muster}): in eine geschlossene Fläche klicken oder Umriss Punkt für Punkt klicken"
         : "Schraffur: weitere Umrisspunkte – Enter: fertig";
@@ -363,7 +423,7 @@ public sealed class SchraffurWerkzeug : Werkzeug
 
     public override void Klick(Vec2 p)
     {
-        if (_punkte.Count == 0 && Editor.LetzterFang.Art == FangArt.Keiner && UmrissBei(p) is { } umriss)
+        if (_punkte.Count == 0 && Editor.FreierPunkt(p) is Vec2 frei && UmrissBei(frei) is { } umriss)
         {
             Setze(umriss);
             return;
@@ -538,6 +598,7 @@ public sealed class ParalleleWerkzeug : Werkzeug
     private Element? _vorlage;
     public double Abstand { get; set; } = 100;
     public override string Name => "Parallele";
+    public override bool WaehltElement => true;
     public override string Hinweis => _vorlage is null
         ? $"Parallele im Abstand {Mm(Abstand)}: Linie, Polylinie, Kreis oder Bogen anklicken – anderen Abstand einfach eintippen"
         : "Parallele: Seite klicken";
@@ -562,7 +623,7 @@ public sealed class ParalleleWerkzeug : Werkzeug
         _vorlage = null;
     }
 
-    private double Toleranz() => Math.Max(1, Z.Massstab * 1.5);
+    private double Toleranz() => Math.Max(Math.Max(1, Z.Massstab * 1.5), Editor.Toleranz);
 
     public override bool Eingabe(string text)
     {
@@ -653,11 +714,12 @@ public sealed class ParalleleWerkzeug : Werkzeug
 public sealed class StutzenWerkzeug : Werkzeug
 {
     public override string Name => "Stutzen";
+    public override bool WaehltElement => true;
     public override string Hinweis => "Stutzen: das Stück der Linie anklicken, das weg soll (bis zu den nächsten Schnittpunkten)";
 
     public override void Klick(Vec2 p)
     {
-        var tol = Math.Max(1, Z.Massstab * 1.5);
+        var tol = Math.Max(Math.Max(1, Z.Massstab * 1.5), Editor.Toleranz);
         if (Auswahl.Treffer(Z, p, tol) is not Linie l)
         {
             Editor.Meldung = "Stutzen geht mit Linien. Polylinien vorher zerlegen (Bearbeiten → Zerlegen).";
@@ -702,11 +764,12 @@ public sealed class StutzenWerkzeug : Werkzeug
 public sealed class DehnenWerkzeug : Werkzeug
 {
     public override string Name => "Dehnen";
+    public override bool WaehltElement => true;
     public override string Hinweis => "Dehnen: Linie nahe dem Ende anklicken, das verlängert werden soll";
 
     public override void Klick(Vec2 p)
     {
-        var tol = Math.Max(1, Z.Massstab * 1.5);
+        var tol = Math.Max(Math.Max(1, Z.Massstab * 1.5), Editor.Toleranz);
         if (Auswahl.Treffer(Z, p, tol) is not Linie l)
         {
             Editor.Meldung = "Dehnen geht mit Linien.";
@@ -749,6 +812,8 @@ public sealed class MessenWerkzeug : Werkzeug
 {
     private Vec2? _a;
     public override string Name => "Messen";
+    public override bool RundetLaengen => false;
+    public override string? Fahne => _a is Vec2 a && Vec2.Abstand(a, Aktuell) > 1e-6 ? Mm(Vec2.Abstand(a, Aktuell)) : null;
     public override string Hinweis => _a is null ? "Messen: ersten Punkt klicken" : $"Messen: zweiten Punkt klicken ({Mm(Vec2.Abstand(_a.Value, Aktuell))})";
     public override Vec2? Bezugspunkt => _a;
     public override IEnumerable<Element> Vorschau => _a is Vec2 a ? [new Linie { A = a, B = Aktuell, Ebene = "Hilfslinien" }] : [];
